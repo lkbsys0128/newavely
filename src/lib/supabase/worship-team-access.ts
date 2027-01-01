@@ -5,13 +5,14 @@ import { worshipTeamIds, type WorshipTeam } from "@/lib/worship-workspaces";
 import { isDuty, type Duty } from "@/lib/worship-duties";
 
 // Shared by the layout, home widgets and worship workspace within one request.
-export const myWorshipAccess = cache(async (): Promise<{ teams: WorshipTeam[]; duties: Duty[] } | null> => {
+export const myWorshipAccess = cache(async (): Promise<{ teams: WorshipTeam[]; duties: Duty[]; shared: boolean } | null> => {
   try {
     const { supabase, user } = await getRequestAuth();
     if (!user) return null;
     const { data, error } = await supabase.rpc("my_worship_access");
     if (error || !Array.isArray(data?.teams) || !Array.isArray(data?.duties)) return null;
-    return { teams: worshipTeamIds.filter(team => data.teams.includes(team)), duties: data.duties.filter(isDuty) };
+    return { teams: worshipTeamIds.filter(team => data.teams.includes(team)), duties: data.duties.filter(isDuty),
+      shared: data.shared === true || data.teams.length > 0 };
   } catch {
     return null;
   }

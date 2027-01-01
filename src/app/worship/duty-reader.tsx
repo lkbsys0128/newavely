@@ -1,5 +1,7 @@
 "use client";
 
+import { PageShare } from "@/components/prayer-share";
+
 import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { useEffect } from "react";
@@ -25,7 +27,8 @@ export function DutyReader({ initial: entry, preview }: { initial: DutyView; pre
   }, [preview, router]);
   const href = (date:string) => worshipHref(worshipTaskView(task),date,preview ? {view:"host"} : undefined);
   return <div className={css.board} lang={locale} data-help-mode="duty">
-    <header className={styles.reader}>
+    <header data-help-row className={styles.reader}>
+      {!preview && <Link href={worshipHref({},entry.assigned.includes(day) ? day : entry.assigned[0])} prefetch={false}>{t("wwBackToBoard")}</Link>}
       <small>{preview && t("wwDemo")+" · "}{t("wwReadOnly")} · {day}</small>
       <h1>{t(task==="script"?"wwScriptText":labels[task][0])}<TitleHelp /></h1>
       {entry.assigned.filter(d=>d!==day).map(d=><Link href={href(d)} prefetch={false} key={d}>{t("dutyAssigned")} · {d}</Link>)}
@@ -38,7 +41,7 @@ export function DutyReader({ initial: entry, preview }: { initial: DutyView; pre
     {entry.task==="script" ? <section className={css.hostPage}>
       {entry.published ? <div className={css.finalReader}>
         <div className={css.hostToolbar}><span>{t("mcLive")}</span>
-          <CopyScript text={entry.published}/><ScriptReader text={entry.published}/></div>
+          {preview ? <CopyScript text={entry.published}/> : <PageShare labelled title={t("wwScriptText")} description={t("shareInternal")} text={entry.published} buildLink={origin=>new URL(href(day),origin).href} />}<ScriptReader text={entry.published}/></div>
         <ScriptText text={entry.published}/>
       </div> : <p>{t("mcNoScript")}</p>}
     </section> : <section className={styles.reader}>

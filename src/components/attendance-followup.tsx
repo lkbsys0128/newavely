@@ -1,6 +1,8 @@
 "use client";
 
+import { MemberName } from "@/components/member-name";
 import { useMemo, useState } from "react";
+import { expectsAttendance } from "@/lib/member-participation";
 import { attendanceReasonCategories, buildAttendanceFollowup, completedAttendanceRange, makeAttendanceFollowupUnits, type AttendanceFollowupDetails, type AttendanceReasonFilter } from "@/lib/attendance-followup";
 import type { AttendanceEvent, Group, Member } from "@/lib/types";
 import type { MessageKey } from "@/lib/i18n";
@@ -42,7 +44,7 @@ export function AttendanceFollowup({ members, events, groups, today, onOpenMembe
     (eventType === "all" || eventType === title))),
   [events, start, end, eventType]);
   const rows = useMemo(() => buildAttendanceFollowup(members.filter((member) =>
-    group === "all" || (group === "unassigned" ? !member.groupId : member.groupId === group)), units), [members, group, units]);
+    expectsAttendance(member, today) && (group === "all" || (group === "unassigned" ? !member.groupId : member.groupId === group))), units), [members, group, units, today]);
   const categoryCounts = new Map<AttendanceReasonFilter, number>();
   for (const { excuses } of rows) {
     for (const excuse of excuses) categoryCounts.set(excuse.category, (categoryCounts.get(excuse.category) ?? 0) + 1);
@@ -121,7 +123,7 @@ export function AttendanceFollowup({ members, events, groups, today, onOpenMembe
         const latest = reasons[0];
         return <li key={member.id}>
           <button type="button" onClick={() => onOpenMember(member.id, { weeks: period, start, end, eventType, reasons })} aria-haspopup="dialog">
-            <span><strong>{member.displayName}</strong> <small>{member.groupName}</small></span>
+            <span><strong><MemberName inline id={member.id} name={member.displayName} /></strong> <small>{member.groupName}</small></span>
             <span className={css.followupRate}>{present}/{total} {t("atCount")} <small>{rate}%</small></span>
           </button>
           <div className={css.followupFacts}>

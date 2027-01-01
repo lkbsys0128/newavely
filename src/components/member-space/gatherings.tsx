@@ -1,15 +1,18 @@
 "use client";
 
+import { MemberName } from "@/components/member-name";
 import { TitleHelp } from "@/components/page-help-button";
-import { useEffect, useId, useState } from "react";
+import { Fragment, useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { CalendarCheck, Check, ChevronDown, ChevronRight, Church, CircleCheck, Ellipsis, Heart, LockKeyhole, Plus, RefreshCw, Trash2, Users } from "lucide-react";
 import Link from "next/link";
 import { WaveLine } from "../wave-line";
 import type { Actor, GroupMember, Session, Sessions, Topic } from "@/lib/member-space";
 import { MemberAvatar } from "../member-avatar";
+import { usePwaUpdateBlocker } from "../pwa-update";
 import { useLanguage } from "../language-provider";
 import { Heading, Row, Status, useMutation, usePrivate } from "./common";
+import { GroupPrayerMoment } from "./group-prayer-moment";
 import { GroupPrayerPanel } from "./group-prayers";
 import { PrayerByline, PrayerToolbar } from "./prayer-panel";
 import { ActionOptions } from "../action-tools";
@@ -254,12 +257,23 @@ export function Gatherings({
       ) : (
         <>
           {myGroup && !listing.data.groupName && <p>{t("mxNoGroup")}</p>}
-          {myGroup && items.filter(s => s.today).map(sessionRow)}
-          {myGroup && listing.data.groupName && <GroupPrayerPanel key={listing.data.groupName} actor={actor} />}
+          {myGroup && items.some(s => s.today) && <section className="p2-current-meetings" aria-label={t("bulletinCalendarToday")}>
+            <h2 className="mx-recent-title">{t("bulletinCalendarToday")}</h2>
+            {items.filter(s => s.today).map(sessionRow)}
+          </section>}
+          {myGroup && listing.data.groupName && (
+            <Fragment key={listing.data.groupName}>
+              <GroupPrayerMoment actor={actor} />
+              <GroupPrayerPanel actor={actor} />
+            </Fragment>
+          )}
           {myGroup && listing.data.groupMembers && <GroupMembers members={listing.data.groupMembers} />}
-          {myGroup && items.some(s => !s.today) && <h2>{t("mxGroupMeetings")}</h2>}
+          {myGroup && items.some(s => !s.today) && <details className="p2-meeting-history" open>
+            <summary>{t("mxGroupMeetings")}</summary>
+            {items.filter(s => !s.today).map(sessionRow)}
+          </details>}
           {!items.length && (!myGroup || listing.data.groupName) && <p>{t(shared ? "mxNoSessions" : "mxNone")}</p>}
-          {items.filter(s => !myGroup || !s.today).map(sessionRow)}
+          {!myGroup && items.map(sessionRow)}
           <button type="button" onClick={listing.reload}>
             <RefreshCw size={16} aria-hidden />
             {t("mxRefresh")}
@@ -282,7 +296,7 @@ function GroupMembers({ members }: { members: GroupMember[] }) {
           <li key={index}>
             <MemberAvatar value={member.avatar} />
             <div>
-              <strong>{member.name}</strong>
+              <strong><MemberName name={member.name} /></strong>
               {(member.leader || member.self) && (
                 <small>{[member.leader && t("mxGroupLeader"), member.self && t("mxGroupSelf")].filter(Boolean).join(" · ")}</small>
               )}
@@ -524,7 +538,7 @@ function Roster({
   return result.data.length ? (
     result.data.map((r) => (
       <div key={r.member} className="mx-tools">
-        {r.name}
+        <MemberName id={r.member} name={r.name} />
         {revoke && <button disabled={busy} onClick={() => revoke(r.member)}>
           {t("mxRevoke")}
         </button>}
@@ -586,6 +600,7 @@ function ActivePrayers({ actor, item, title, tools, archiveDate, onMyPrayerChang
   const { busy, error, run } = useMutation(actor);
   const [draft, setDraft] = useState<{ body: string; revision: string | null; member?: string }>();
   const [consent, agree] = useState(false);
+  usePwaUpdateBlocker(!!draft || busy);
   const privacyHintId = useId();
   const deadline = new Date(item.until!);
   const mine = result.data?.find((p) => p.mine);
@@ -604,7 +619,7 @@ function ActivePrayers({ actor, item, title, tools, archiveDate, onMyPrayerChang
   const submit = <button className="mx-primary" disabled={busy || !consent || !edit?.body.trim()}>{t("mxShare")}</button>;
   const editor = edit && (
         <form
-          className={archiveDate ? "mx-group-editor" : undefined}
+          className={archiveDate ? "mx-group-editor" : undefined} data-pwa-managed
           data-editor-active={archiveDate ? "true" : undefined}
           onSubmit={(e) => {
             e.preventDefault();
@@ -654,11 +669,11 @@ function ActivePrayers({ actor, item, title, tools, archiveDate, onMyPrayerChang
     return (
       <article key={p.mine ? "mine" : p.member || p.revision || index} className="mx-topic">
         {archiveDate && p.body ? (
-          <PrayerByline name={p.name} avatar={p.avatar} until={item.until!} busy={busy}
+          <PrayerByline member={p.member} name={p.name} avatar={p.avatar} until={item.until!} busy={busy}
             edit={!edit && (p.mine || delegate) ? startEditing : undefined}
             remove={p.mine ? withdraw : undefined} />
         ) : <div className="mx-topic-line">
-          <h2><MemberAvatar value={p.avatar} /><span>{p.name}</span></h2>
+          <h2><MemberAvatar value={p.avatar} /><MemberName id={p.member} name={p.name} /></h2>
           {!editing && (p.mine || delegate) && (
             <button type="button" disabled={busy || !!draft} onClick={startEditing}>
               {t(p.body ? "mxEdit" : delegate ? "mxAddFor" : "mxAdd")}

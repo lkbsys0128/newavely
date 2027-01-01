@@ -1,3 +1,4 @@
+import { MemberName } from "@/components/member-name";
 import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -30,8 +31,8 @@ export default async function PastoralCarePage({ searchParams }: {
         const phone = person.phone?.trim();
         const callable = phone && /^\+?[0-9() .-]{7,30}$/.test(phone);
         return <li className={pastoral.contactRow} key={person.id}>
-          <div><strong>{person.name}</strong><small><LocalizedText id={statusLabels[person.status]} /></small></div>
-          {callable && <a href={`tel:${phone.replace(/[^+\d]/g, "")}`}>{phone}</a>}
+          <div><strong><MemberName id={person.id} name={person.name} /></strong><small><LocalizedText id={statusLabels[person.status]} /></small></div>
+          {callable && <a className={pastoral.contactCall} href={`tel:${phone.replace(/[^+\d]/g, "")}`}><span>{phone}</span><LocalizedText id="pastoralCareCall" /></a>}
         </li>;
       })}</ul>}
     {list && (page > 1 || data.hasNext) && <nav className={css.controls}>

@@ -1,14 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Sparkles } from "lucide-react";
+import { Sparkles, ChevronDown } from "lucide-react";
+import { AiSkillGuide } from "@/components/ai-skill-guide";
 import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
 import type { Task, Week } from "@/lib/weekly-worship";
-import { adsConfirmed, canDraftFromSheet, type Notice } from "@/lib/worship-materials";
-import { draftFromAnnouncements, hostFields, type Host } from "@/lib/worship-mc";
-import type { Fallback } from "@/lib/worship-script-ai";
+import { adsConfirmed, canPrepareScript, scriptSource, type Notice } from "@/lib/worship-materials";
+import { draftFromAnnouncements, hasSermon, hostFields, splitScript, type Host } from "@/lib/worship-mc";
+import { finalQualityIssues, type Fallback } from "@/lib/worship-script-ai";
 import { hostDraft } from "./actions";
+import { preparePendingScript } from "./prepare-script";
+import { ScriptReview } from "./script-review";
 import { ScriptText } from "./script-reader";
 import css from "./worship.module.css";
 
@@ -22,23 +25,29 @@ export function ScriptWriter({week,previous,preview,sample,busy,setBusy,stale,di
 }) {
   const {t}=useLanguage();
   const [direct,setDirect]=useState(false);
-  const overwrite=direct && !!previous;
+  const confirmed=adsConfirmed(week);
+  const overwrite=confirmed && direct && !!previous;
   const [message,setMessage]=useState<MessageKey>();
   const [proposal,setProposal]=useState<Proposal>();
   const modal=useRef<HTMLDialogElement>(null);
   const running=useRef(false);
-  useEffect(()=>{if (proposal) modal.current?.showModal();},[proposal]);
-  if (!canDraftFromSheet(week) || !adsConfirmed(week)) return null;
+  useEffect(()=>{
+    if (proposal) {
+      modal.current?.showModal();
+      modal.current?.querySelector<HTMLElement>("h2")?.focus({preventScroll:true});
+    }
+  },[proposal]);
+  if (!canPrepareScript(week) || !week.canImport) return null;
 
   async function write() {
     const digest=week.materials?.digest;
-    const source=week.basis?.script;
-    if (!source || !digest || running.current || busy) return;
+    const source=scriptSource(week);
+    if (!source || (confirmed && !digest) || running.current || busy) return;
     setMessage(undefined);
     if (preview) {
-      if (!previous && !sample) {setMessage("mcAiPreview");return;}
-      const host={...hostFields(week.day,week.sermonInfo),source,greeting:"우리의 작은 친절로 이웃을 비춰요!"};
-      const generated=sample ?? {...draftFromAnnouncements(preview,host,"all","",true),issues:[]};
+      const host={...hostFields(week.day,week.sermonInfo),source,greeting:hasSermon(week.sermonInfo)?"우리의 작은 친절로 이웃을 비춰요!":""};
+      const base=draftFromAnnouncements(preview,host,"all","",confirmed,!!week.materials?.managedAds);
+      const generated=confirmed && sample ? sample : {...base,issues:finalQualityIssues(base.text)};
       if (!overwrite) {setProposal({...generated,week});return;}
       const old=week.tasks.script;
       const script:Task={assignee:old?.assignee ?? "",note:old?.note ?? "",state:"review",basis:source,
@@ -52,60 +61,97 @@ export function ScriptWriter({week,previous,preview,sample,busy,setBusy,stale,di
     setBusy(true);
     setMessage("mcWriting");
     try {
-      const result=await hostDraft(week.day,digest,{...hostFields(week.day),source},"all","",
-        {kind:"script",revision:week.tasks.script?.revision ?? 0,overwrite});
+      const revision=week.tasks.script?.revision ?? 0;
+      const result=confirmed ? await hostDraft(week.day,digest!,{...hostFields(week.day),source},"all","",
+        {kind:"script",revision,overwrite}) : await preparePendingScript(week.day,source,"",true,revision);
       if ("error" in result && result.error) {
         setMessage(result.error==="wwCheckAds" && previous ? "mcWaitReapproval" : result.error);
         return;
       }
-      if (!("week" in result) || !result.week || !result.host || !result.text) {setMessage("mcAiFailed");return;}
-      if ("overwritten" in result && result.overwritten) {
+      const generated=result as Partial<Proposal> & {overwritten?:boolean};
+      if (!generated.week || !generated.host || !generated.text || !Array.isArray(generated.issues)) {
+        setMessage("mcAiFailed");return;
+      }
+      if (generated.overwritten) {
         setMessage(undefined);
-        onOverwrite(result.week,result.issues);
+        onOverwrite(generated.week,generated.issues);
         return;
       }
-      if (!result.issues.length && !stale && result.text===previous && result.host.source===source) {setMessage("syncNoChanges");return;}
+      if (!generated.issues.length && !stale && generated.text===previous && generated.host.source===source) {setMessage("syncNoChanges");return;}
       setMessage(undefined);
-      if (previous || result.issues.length) setProposal({week:result.week,text:result.text,host:result.host,issues:result.issues});
-      else apply(result.week,result.text,result.host);
+      if (!confirmed || previous || generated.issues.length) setProposal({week:generated.week,text:generated.text,host:generated.host,issues:generated.issues});
+      else apply(generated.week,generated.text,generated.host);
     } catch {setMessage("mcAiFailed");}
     finally {running.current=false;setBusy(false);}
   }
 
   return <div className={css.writer}>
-    {stale && <strong>{t("mcNewBasis")}</strong>}
-    {previous && <label className={css.check}>
-      <input type="checkbox" checked={overwrite} disabled={busy} onChange={e=>setDirect(e.target.checked)}/>
-      {t("mcOverwrite")}
-    </label>}
-    {overwrite && <small>{t("mcOverwriteHint")} {dirty && t("mcOverwriteDirty")}</small>}
+    <div className={css.writerHeading}>
+      <div className={css.writerIcon}><Sparkles size={21} aria-hidden/></div>
+      <div><strong>{t("mcAiWorkspace")}</strong>
+        <p>{t(stale?"mcNewBasis":confirmed?"mcWriteHint":"mcDraftAiHint")}</p>
+      </div>
+    </div>
     <button type="button" className={css.generate} disabled={busy} onClick={write}>
-      <Sparkles size={16} aria-hidden/>{t(message==="mcWriting"?"mcWriting":overwrite?"mcOverwriteAction":previous?"mcRewrite":"mcWrite")}
+      <Sparkles size={17} aria-hidden/>{t(message==="mcWriting"?"mcWriting":overwrite?"mcOverwriteAction":previous?"mcRewrite":"mcWrite")}
     </button>
-    {previous && !stale && !overwrite && <small>{t("mcRegenerateHint")}</small>}
-    <small>{t(preview ? previous || sample ? "mcRegeneratePreview" : "mcAiPreview" : "mcWriteHint")}</small>
+    {!hasSermon(week.sermonInfo) && <small>{t("mcSermonOptional")}</small>}
+    {previous && !overwrite && <small>{t("mcCompareHint")}</small>}
+    {confirmed && previous && <details className={css.writerOptions}>
+      <summary>{t("mcRegenerateOptions")}<ChevronDown size={15} aria-hidden/></summary>
+      <label className={css.check}>
+        <input type="checkbox" checked={overwrite} disabled={busy} onChange={e=>setDirect(e.target.checked)}/>
+        {t("mcOverwrite")}
+      </label>
+      {overwrite && <small>{t("mcOverwriteHint")} {dirty && t("mcOverwriteDirty")}</small>}
+    </details>}
+    {preview && <small>{t("mcRegeneratePreview")}</small>}
+    <AiSkillGuide kind="host"/>
     {message && message!=="mcWriting" && <p role="alert" className={css.feedback}>{t(message)}</p>}
-    {proposal && <dialog ref={modal} aria-label={t("mcNewScript")} className={css.rewriteDialog}
+    {proposal && <dialog ref={modal} aria-label={t("mcNewScript")}
+      className={css.rewriteDialog+" "+css.scriptProposalDialog}
       onClose={()=>setProposal(undefined)}>
-      <h2>{t("mcNewScript")}</h2>
-      <p>{t("mcReviewAi")}</p>
+      {(() => {
+        const comparison=!!previous && previous!==proposal.text;
+        const header=<>
+          <h2 tabIndex={-1}>{t("mcNewScript")}</h2>
+          <p>{t("mcReviewAi")}</p>
+          {!confirmed && week.materials?.managedAds && <p role="status" className={css.draftRosterStatus}>{t("mcDraftRosterReview")}</p>}
+          {!proposal.issues.length && <p role="status" className={css.qualityPassed}>{t("mcQualityPassed")}</p>}
       {proposal.issues.length>0 && <aside className={css.fallbackSummary}>
         <strong>{t("mcFallback")}</strong>
-        {proposal.issues.map(({index})=><button type="button" key={index} className={css.hostAction}
-          onClick={()=>modal.current?.querySelector<HTMLElement>(`[data-fallback="${index}"]`)?.focus()}>
-          {index===1?t("mcGreetingText"):proposal.text.split("\n\n")[index].split("\n")[0]}
-        </button>)}
+        {proposal.issues.map(({index,reason})=>previous && previous!==proposal.text ?
+          <small key={index}>{index===1?t("mcGreetingText"):proposal.text.split("\n\n")[index]?.split("\n")[0]} · {t(reason)}</small> :
+          <button type="button" key={index} className={css.hostAction}
+            onClick={()=>{
+              const phase=index>splitScript(proposal.text).start.length?"end":"start";
+              modal.current?.querySelector<HTMLButtonElement>(`[data-script-phase="${phase}"]`)?.click();
+              requestAnimationFrame(()=>modal.current?.querySelector<HTMLElement>(`[data-fallback="${index}"]`)?.focus());
+            }}>
+            {index===1?t("mcGreetingText"):proposal.text.split("\n\n")[index]?.split("\n")[0]}
+          </button>)}
       </aside>}
-      {previous && <details><summary>{t("mcPrevious")}</summary><ScriptText text={previous}/></details>}
-      <ScriptText text={proposal.text} issues={proposal.issues}/>
-      <div className={css.readTools}>
-        <button type="button" className={css.hostAction} onClick={()=>modal.current?.close()}>{t(previous?"wwKeepScript":"wwCancel")}</button>
-        <button type="button" className={css.save} onClick={()=>{
+        </>;
+        return comparison ? <ScriptReview current={previous} proposed={proposal.text}
+        dialogHeader={header} canRetain={false} cancel={()=>modal.current?.close()} apply={value=>{
           modal.current?.close();
           setProposal(undefined);
-          apply(proposal.week,proposal.text,proposal.host);
-        }}>{t("mcUseAi")}</button>
-      </div>
+          apply(proposal.week,value,proposal.host);
+        }}/> : <>
+        <div className={css.proposalScroll}>
+          {header}
+          <ScriptText text={proposal.text} issues={proposal.issues} allowCopy={confirmed}/>
+        </div>
+        <div className={css.proposalActions}>
+          <button type="button" className={css.hostAction} onClick={()=>modal.current?.close()}>{t(previous?"wwKeepScript":"wwCancel")}</button>
+          <button type="button" className={css.save} onClick={()=>{
+            modal.current?.close();
+            setProposal(undefined);
+            apply(proposal.week,proposal.text,proposal.host);
+          }}>{t("mcUseAi")}</button>
+        </div>
+      </>;
+      })()}
     </dialog>}
   </div>;
 }

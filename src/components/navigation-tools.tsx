@@ -1,25 +1,28 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronDown, LogIn, Menu, Settings2, X } from "lucide-react";
+import { Bell, ChevronDown, ChevronRight, LogIn, Menu, PanelLeft, PanelLeftClose, Settings2, X } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, useTransition } from "react";
 import { BrandLink, LanguageToggle, NavigationRegion, useLanguage } from "@/components/language-provider";
-import { MobileAwareNav } from "@/components/mobile-aware-nav";
+import { MobileAwareNav, NavigationLocation, revealCurrentNav } from "@/components/mobile-aware-nav";
 import { ThemeToggle, useThemeSetting } from "@/components/theme-toggle";
 import { PersonalSeasonalControl, SeasonalThemeControl } from "@/components/seasonal-theme";
 import { SignOutButton } from "@/components/sign-out-button";
 import { PageHelp } from "./page-help";
-import { NotificationCenter } from "@/components/notification-center";
+import { NotificationCenter, type NotificationSettingsHandle } from "@/components/notification-center";
 import { createClient } from "@/lib/supabase/browser";
 import { watchAuthChanges } from "@/lib/auth-tab-sync";
 import type { NavItem } from "@/lib/navigation";
-import { textSizeCookie, type TextSize } from "@/lib/text-size";
+import { clearListReturn } from "@/lib/list-return";
+import { textSizeCookie, textSizeOptions, type TextSize } from "@/lib/text-size";
 
 const mobileMenuQuery = "(max-width: 760px), (max-width: 950px) and (max-height: 480px) and (orientation: landscape)";
 
-const textSizeLabels = { small: "textSizeSmall", default: "textSizeDefault", large: "textSizeLarge" } as const;
-const textSizeOptions = ["small", "default", "large"] as const;
+const pinnedMenuQuery = "(min-width: 1180px) and (min-height: 501px)";
+
+const textSizeLabels = { small: "textSizeSmall", default: "textSizeDefault", large: "textSizeLarge",
+  larger: "textSizeLarger", largest: "textSizeLargest" } as const;
 
 function applyTextSize(size: TextSize) {
   document.documentElement.dataset.textSize = size;
@@ -27,11 +30,12 @@ function applyTextSize(size: TextSize) {
   document.cookie = `${textSizeCookie}=${size}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
 }
 
-function NavigationTools({ initialTextSize, canManageSeasonal, expanded, onToggle }: {
+function NavigationTools({ initialTextSize, canManageSeasonal, expanded, onToggle, onOpenNotifications }: {
   initialTextSize: TextSize;
   canManageSeasonal: boolean;
   expanded: boolean;
   onToggle: () => void;
+  onOpenNotifications?: () => void;
 }) {
   const { t, locale } = useLanguage();
   const [textSize, setTextSize] = useState(initialTextSize);
@@ -62,11 +66,10 @@ function NavigationTools({ initialTextSize, canManageSeasonal, expanded, onToggl
             <div className="nav-preference-track"><LanguageToggle compact /></div>
           </div>
           <div className="nav-preference" role="group" aria-labelledby="nav-theme-label">
-            <span className="nav-preference-label" id="nav-theme-label">{t("navTheme")}</span>
+            <span className="nav-preference-label" id="nav-theme-label">{t("navDisplay")}</span>
             <div className="nav-preference-track">
               <ThemeToggle compact theme={theme} onToggle={toggleTheme} />
               <PersonalSeasonalControl compact />
-              {canManageSeasonal && <SeasonalThemeControl compact />}
             </div>
           </div>
         </div>
@@ -80,6 +83,13 @@ function NavigationTools({ initialTextSize, canManageSeasonal, expanded, onToggl
             ))}
           </div>
         </div>
+        {onOpenNotifications && <button className="nav-settings-link" type="button" onClick={onOpenNotifications}>
+          <Bell size={18} aria-hidden="true" /><span>{t("inboxSettings")}</span><ChevronRight size={16} aria-hidden="true" />
+        </button>}
+        {canManageSeasonal && <div className="nav-preference nav-site-season" role="group" aria-label={t("seasonalGlobal")}>
+          <span className="nav-preference-label">{t("seasonalGlobal")}</span>
+          <div className="nav-preference-track"><SeasonalThemeControl compact /></div>
+        </div>}
       </div>
     </section>
   );
@@ -116,9 +126,11 @@ export function NavigationMenu({ items, signedIn, authEnabled, initialTextSize, 
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
+  const notificationSettings = useRef<NotificationSettingsHandle>(null);
   const openedPath = useRef("");
   const [mode, setMode] = useState<"closed" | "desktop" | "mobile">("closed");
   const [preferencesOpen, setPreferencesOpen] = useState(false);
+  const [pinned, setPinned] = useState(false);
   const [sessionEnded, setSessionEnded] = useState(false);
   const [checkingAccess, refreshAccess] = useTransition();
   const accountSignedIn = signedIn && !sessionEnded;
@@ -126,6 +138,10 @@ export function NavigationMenu({ items, signedIn, authEnabled, initialTextSize, 
 
   function closeMenu() {
     dialog.current?.close();
+  }
+
+  function navigateFromMenu() {
+    if (!pinned) closeMenu();
   }
 
   function toggleMenu() {
@@ -145,22 +161,25 @@ export function NavigationMenu({ items, signedIn, authEnabled, initialTextSize, 
       panel.show();
       setMode("desktop");
     }
-    panel.querySelector("nav")?.scrollTo({ top: 0 });
     panel.scrollTop = 0;
   }
 
   useEffect(() => {
     const media = window.matchMedia(mobileMenuQuery);
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && dialog.current?.open && !dialog.current.matches(":modal")) closeMenu();
+      if (event.key === "Escape" && dialog.current?.open && dialog.current.dataset.mode === "desktop") closeMenu();
     };
     const closeOutside = (event: PointerEvent) => {
-      if (dialog.current?.open && !dialog.current.matches(":modal") && event.target instanceof Element && !event.target.closest(".sidebar")) closeMenu();
+      if (dialog.current?.open && dialog.current.dataset.mode === "desktop" && dialog.current.dataset.pinned !== "true" && event.target instanceof Element && !event.target.closest(".sidebar")) closeMenu();
     };
+    const wide = window.matchMedia(pinnedMenuQuery);
+    function unpinOnResize() { if (!wide.matches) setPinned(false); }
+    wide.addEventListener("change", unpinOnResize);
     media.addEventListener("change", closeMenu);
     document.addEventListener("keydown", closeOnEscape);
     document.addEventListener("pointerdown", closeOutside);
     return () => {
+      wide.removeEventListener("change", unpinOnResize);
       media.removeEventListener("change", closeMenu);
       document.removeEventListener("keydown", closeOnEscape);
       document.removeEventListener("pointerdown", closeOutside);
@@ -168,8 +187,14 @@ export function NavigationMenu({ items, signedIn, authEnabled, initialTextSize, 
   }, []);
 
   useEffect(() => {
-    if (openedPath.current !== pathname) closeMenu();
-  }, [pathname]);
+    if (openedPath.current !== pathname && !pinned) closeMenu();
+  }, [pathname, pinned]);
+
+  useEffect(() => {
+    if (mode === "closed") return;
+    const frame = requestAnimationFrame(() => revealCurrentNav(dialog.current?.querySelector("nav") ?? null));
+    return () => cancelAnimationFrame(frame);
+  }, [mode, pathname, pinned]);
 
   useEffect(() => {
     if (authEnabled) return watchAuthChanges();
@@ -197,6 +222,7 @@ export function NavigationMenu({ items, signedIn, authEnabled, initialTextSize, 
     const { data: { subscription } } = createClient().auth.onAuthStateChange(event => {
       if (event !== "SIGNED_OUT") return;
       setSessionEnded(true);
+      clearListReturn();
       closeMenu();
       router.refresh();
     });
@@ -216,11 +242,11 @@ export function NavigationMenu({ items, signedIn, authEnabled, initialTextSize, 
         </div>
         <NavigationBrand onNavigate={closeMenu} />
         <div className="navigation-tools header-account-tool header-actions">
-          {accountSignedIn && inboxMember && <NotificationCenter key={inboxMember} closeMenu={closeMenu} />}
+          {accountSignedIn && inboxMember && <NotificationCenter key={inboxMember} closeMenu={closeMenu} settingsRef={notificationSettings} />}
           {mode !== "mobile" && account}
         </div>
       </div>
-      <dialog ref={dialog} className="sidebar-menu" id="navigation-panel" aria-label={t("mainMenu")} onClose={() => setMode("closed")}>
+      <dialog ref={dialog} className="sidebar-menu" id="navigation-panel" data-mode={mode} aria-label={t("mainMenu")} data-pinned={pinned && mode === "desktop" ? "true" : undefined} onClose={() => { setMode("closed"); setPinned(false); }}>
         <header className="nav-overlay-header">
           <NavigationBrand onNavigate={closeMenu} />
           {mode === "mobile" && <span className="nav-overlay-title" lang={locale}>{t("menu")}</span>}
@@ -231,12 +257,21 @@ export function NavigationMenu({ items, signedIn, authEnabled, initialTextSize, 
             </button>
           </div>
         </header>
-        <MobileAwareNav items={visibleItems} onNavigate={closeMenu} />
+        {mode === "desktop" && <button className="nav-pin" type="button" aria-pressed={pinned} onClick={() => {
+          openedPath.current = pathname;
+          setPinned(value => !value);
+        }}>
+          {pinned ? <PanelLeftClose size={18} aria-hidden="true" /> : <PanelLeft size={18} aria-hidden="true" />}
+          {t(pinned ? "navUnpinSidebar" : "navPinSidebar")}
+        </button>}
+        <MobileAwareNav items={visibleItems} onNavigate={navigateFromMenu} />
         <NavigationTools initialTextSize={initialTextSize}
           canManageSeasonal={canManageSeasonal && accountSignedIn}
-          expanded={preferencesOpen} onToggle={() => setPreferencesOpen(value => !value)} />
+          expanded={preferencesOpen} onToggle={() => setPreferencesOpen(value => !value)}
+          onOpenNotifications={accountSignedIn && inboxMember ? () => notificationSettings.current?.openSettings() : undefined} />
       </dialog>
     </NavigationRegion>
+    <Suspense fallback={null}><NavigationLocation items={visibleItems} /></Suspense>
     <Suspense fallback={null}>
       <PageHelp items={visibleItems} signedIn={accountSignedIn} closeMenu={closeMenu} />
     </Suspense>

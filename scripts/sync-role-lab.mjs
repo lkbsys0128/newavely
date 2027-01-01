@@ -159,7 +159,8 @@ export function verificationOutputs(files, env = process.env, verify = verifiedA
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  if (process.env.GITHUB_REPOSITORY !== repo || process.env.GITHUB_EVENT_NAME !== "workflow_run" ||
+  if (process.env.GITHUB_REPOSITORY !== repo || process.env.GITHUB_EVENT_NAME !== "workflow_dispatch" ||
+      process.env.VALIDATED_SHA !== process.env.GITHUB_SHA ||
       process.env.GITHUB_REF !== "refs/heads/main" || !process.env.GH_TOKEN) {
     throw new Error("Use the trusted main validation workflow");
   }

@@ -8,10 +8,10 @@ import { upcomingSunday } from "@/lib/sermons";
 import { seattleDate } from "@/lib/prayer-meetings";
 import { announcements, effectiveAnnouncements, checkWorshipSources, withLinks, WorshipSheetError } from "@/lib/worship-sources";
 import { isSlideTask, worshipSlideFile } from "@/lib/worship-progress";
-import { adsConfirmed, canDraftFromSheet, sheetErrorLabel, usesAds } from "@/lib/worship-materials";
+import { adsConfirmed, canDraftFromSheet, scriptAdsSource, sheetErrorLabel, usesAds } from "@/lib/worship-materials";
 import { isSunday, shiftWeek, states, steps, type Week } from "@/lib/weekly-worship";
 
-import { draftFromAnnouncements, publicationIssue, hostFields, hostSchema, scriptIssue, sameFacts, incomplete, type Host, type Scope, type ScriptPosition } from "@/lib/worship-mc";
+import { draftFromAnnouncements, publicationIssue, hostFields, hostSchema, scriptDraftIssue, sameFacts, incomplete, type Host, type Scope, type ScriptPosition } from "@/lib/worship-mc";
 import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { applyPolish, polishSources } from "@/lib/worship-mc-polish";
 import { prepareScript, reviewScriptReply, assembleScript } from "@/lib/worship-script-ai";
@@ -54,7 +54,7 @@ export async function worshipAction(input: z.input<typeof request>): Promise<
     if (sync!==undefined || checkAds || slide) {
       const {data:week,error}=await supabase.rpc("worship_week",{p_day:day});
       if (error?.message==="week_locked" || (early && week && !week.nextOpen)) return {error:"wwLocked"};
-      if (error || !week?.editor) return {error:"wwForbidden"};
+      if (error || !(week?.editor || (slide && week?.editableSteps?.includes(slide)))) return {error:"wwForbidden"};
       if (publishing && (!week.canImport || !adsConfirmed(week))) return {error:"wwCheckAds"};
       if (slide && worshipSlideFile(week, slide) !== "wwSlideFileUploaded") return {error:"wwSlideFileRequired"};
       if (sync!==undefined) {
@@ -228,9 +228,9 @@ export async function hostDraft(day:string,digest:string,input:Host,scope:Scope,
       if (revision!==undefined && revision!==(verified.tasks.script?.revision ?? 0)) return {error:"wwConflict"} as const;
       const expectedRevision=verified.tasks.script?.revision;
       const sermon=verified.sermonInfo;
-      if (!sermon?.title.trim() || !sermon.passage.trim()) return {error:"mcMissing"} as const;
       const plan=prepareScript(day,host.source,sermon,sheet.rows);
-      const issue=scriptIssue(plan.base.host,plan.base.text,sheet.rows);
+      plan.base.host.adsSource=scriptAdsSource(verified);
+      const issue=scriptDraftIssue(plan.base.host,plan.base.text,sheet.rows);
       if (issue) return {error:issue} as const;
       if (plan.input.items.length>50 || JSON.stringify(plan.input).length>30000) return {error:"wwScriptLimit"} as const;
       const claim=await supabase.rpc("claim_worship_edit",{p_day:day,p_basis:host.source});
@@ -256,7 +256,7 @@ export async function hostDraft(day:string,digest:string,input:Host,scope:Scope,
           if (second.error && second.error.message!=="rate_limit") return {error:"wwForbidden"} as const;
           if (!second.error) {
             const items=plan.input.items.filter(row=>!review.blocks.has(Number(row.id)));
-            const retry=await generateWorshipScript({...plan.input,items},review.greeting?"items":"greeting")
+            const retry=await generateWorshipScript({...plan.input,items},!plan.sermonReady || review.greeting?"items":"greeting")
               .catch(()=>null);
             current=await checkCurrent();
             if ("error" in current) return current;
@@ -314,6 +314,7 @@ export async function hostDraft(day:string,digest:string,input:Host,scope:Scope,
     }
     const inputFields=automatic ? {...hostFields(day,verified.sermonInfo),source:host.source} : host;
     const draft=draftFromAnnouncements(sheet.rows,inputFields,scope,previous,approved);
+    if (scope==="all") draft.host.adsSource=scriptAdsSource(verified);
     if (!draft.text || draft.text.length>30000) return {error:"wwScriptError"} as const;
     return draft;
   } catch (error) {

@@ -1,8 +1,10 @@
 "use client";
 
+import { newUuid } from "@/lib/browser-compat";
+import { MemberName } from "@/components/member-name";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical, Trash2, Plus } from "lucide-react";
+import { GripVertical, Trash2, Plus, ChevronDown } from "lucide-react";
 import { changePrayerItemType, prayerItemTypes, selectPrayerSource, toPrayerEditEntry, type PrayerEditEntry } from "@/lib/prayer-editor";
 import { PrayerLinkEditor } from "@/components/prayer-link-editor";
 import { parseBibleLink } from "@/lib/bible-links";
@@ -50,7 +52,7 @@ function PrayerDetail({ entry, index, pending, leaders, onChange }: Omit<Props, 
             onChange({ ...entry, detail });
             const end = detail.split("\n").slice(0, current + 1).join("\n").length;
             requestAnimationFrame(() => { field.current?.focus(); field.current?.setSelectionRange(end, end); });
-          }}><MemberAvatar value={person.avatar} />{person.name}</button>;
+          }}><MemberAvatar value={person.avatar} /><MemberName inline name={person.name} /></button>;
       })}
     </div>}
     {leaders.length > 0 && <PrayerLeaderPicker leaders={leaders} detail={entry.detail} pending={pending}
@@ -60,30 +62,38 @@ function PrayerDetail({ entry, index, pending, leaders, onChange }: Omit<Props, 
 
 export function PrayerEditRow({ entry, index, pending, onlyRow, onChange, onDelete, leaders }: Props) {
   const { t } = useLanguage();
+  const [expandedChoice,setExpanded] = useState(index === 0 || !entry.detail.trim());
+  const typeLabels: Record<string, string> = { "기도": t("prayerKind"), "찬양": t("prayerSong"), "묵상/나눔": t("prayerReflection") };
+  const expanded = expandedChoice || (entry.kind === "custom" && !entry.title.trim());
   function setLinkMode(url: string, mode: "auto" | "image" | "external") {
     const sourceModes = { ...entry.sourceModes };
     if (mode === "auto") delete sourceModes[url]; else sourceModes[url] = mode;
     onChange({ ...entry, sourceModes });
   }
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: entry.key, disabled: pending });
-  return <div ref={setNodeRef} className={`prayer-edit-row${isDragging ? " is-dragging" : ""}`}
+  return <div ref={setNodeRef} className={`prayer-edit-row p1-prayer-row${isDragging ? " is-dragging" : ""}`} data-expanded={expanded} onInvalidCapture={() => setExpanded(true)}
     style={{ transform: CSS.Transform.toString(transform), transition }}>
     <div className="prayer-row-position">
       <button ref={setActivatorNodeRef} {...attributes} {...listeners} className="prayer-icon-button prayer-drag-handle" type="button"
-        title="순서 이동" aria-label={`${index + 1}번 순서 이동`} disabled={pending}><GripVertical size={20} /></button>
+        title={t("uiPrayerMove")} aria-label={`${index + 1} · ${t("uiPrayerMove")}`} disabled={pending}><GripVertical size={20} /></button>
       <span className="prayer-number">{String(index + 1).padStart(2, "0")}</span>
     </div>
+    <button type="button" className="prayer-row-summary" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>
+      <span><strong>{entry.kind === "custom" ? entry.title || t("uiManual") : typeLabels[entry.kind] ?? entry.title}</strong>{!expanded && entry.detail && <small>{entry.detail}</small>}</span>
+      <ChevronDown aria-hidden size={18} />
+      <span className="sr-only">{t(expanded ? "uiPrayerCollapse" : "uiPrayerExpand")}</span>
+    </button>
     <div className="prayer-item-fields">
-      <label><span className="prayer-mobile-label">항목</span><select aria-label={`${index + 1}번 항목`} value={entry.kind} disabled={pending}
+      <label><span className="prayer-mobile-label">{t("uiItem")}</span><select aria-label={t("uiItemNumber").replace("{number}", () => String(index + 1))} value={entry.kind} disabled={pending}
         onChange={(event) => onChange(changePrayerItemType(entry, event.target.value))}>
-        {prayerItemTypes.map((type) => <option key={type} value={type}>{type}</option>)}<option value="custom">직접 입력</option>
+        {prayerItemTypes.map((type) => <option key={type} value={type}>{typeLabels[type]}</option>)}<option value="custom">{t("uiManual")}</option>
       </select></label>
-      {entry.kind === "custom" ? <label><span>직접 입력</span><input aria-label={`${index + 1}번 직접 입력`} value={entry.title} required maxLength={120} disabled={pending}
+      {entry.kind === "custom" ? <label><span>{t("uiManual")}</span><input aria-label={t("uiManualItem").replace("{number}", () => String(index + 1))} value={entry.title} required maxLength={120} disabled={pending}
         onChange={(event) => onChange({ ...entry, title: event.target.value, customTitle: event.target.value })} /></label> : null}
     </div>
     <div className="prayer-item-content">{entry.kind === "기도"
       ? <PrayerDetail entry={entry} index={index} pending={pending} leaders={leaders} onChange={onChange} />
-      : <label><span className="prayer-mobile-label">찬양 제목 · 내용</span><textarea aria-label={`${index + 1}번 내용`} rows={2} value={entry.detail} maxLength={500} disabled={pending}
+      : <label><span className="prayer-mobile-label">{t("uiSongTitle")}</span><textarea aria-label={t("uiItemBody").replace("{number}", () => String(index + 1))} rows={2} value={entry.detail} maxLength={500} disabled={pending}
         onChange={(event) => onChange({ ...entry, detail: event.target.value })} /></label>}
       {entry.kind === "찬양" && <ArchiveButton disabled={pending} label={t("prayerGenerationSong").replace("{count}", String(index + 1))}
         choose={({ entry: song }) => {
@@ -92,23 +102,23 @@ export function PrayerEditRow({ entry, index, pending, onlyRow, onChange, onDele
         }} />}
       {entry.kind === "묵상/나눔" || entry.kind === "찬양" || entry.sourceUrl ? <PrayerLinkEditor url={entry.sourceUrl} text={entry.sourceLabels?.[entry.sourceUrl ?? ""]}
         displayMode={entry.sourceModes?.[entry.sourceUrl ?? ""]} onDisplayModeChange={(mode) => setLinkMode(entry.sourceUrl ?? "", mode)}
-        bible={entry.kind === "묵상/나눔" || Boolean(parseBibleLink(entry.sourceUrl))} disabled={pending} label={`${index + 1}번`}
+        bible={entry.kind === "묵상/나눔" || Boolean(parseBibleLink(entry.sourceUrl))} disabled={pending} label={t("uiItemIndex").replace("{number}", () => String(index + 1))}
         onChange={(sourceUrl, text, songTitle) => onChange({ ...selectPrayerSource(entry, sourceUrl, songTitle), sourceLabels: { ...entry.sourceLabels, [sourceUrl]: text } })} /> : null}
       {(entry.additionalSourceUrls ?? []).map((url, linkIndex) => {
-        const label = `${index + 1}번 추가 링크 ${linkIndex + 1}`;
+        const label = t("uiExtraLink").replace("{number}", () => String(index + 1)).replace("{link}", () => String(linkIndex + 1));
         const update = (value: string, text: string) => onChange({ ...entry, additionalSourceUrls: entry.additionalSourceUrls?.map((item, i) => i === linkIndex ? value : item), sourceLabels: { ...entry.sourceLabels, [value]: text } });
         return <div className="prayer-extra-link" key={entry.linkKeys?.[linkIndex] ?? linkIndex}>
-          <div className="prayer-extra-link-heading"><span>링크 {linkIndex + 2}</span>
-            <button type="button" className="prayer-icon-button" title="추가 링크 삭제" aria-label={`${label} 삭제`} disabled={pending}
+          <div className="prayer-extra-link-heading"><span>{t("uiLink")} {linkIndex + 2}</span>
+            <button type="button" className="prayer-icon-button" title={t("uiRemoveExtra")} aria-label={t("uiDeleteLabel").replace("{label}", () => String(label))} disabled={pending}
               onClick={() => onChange({ ...entry, additionalSourceUrls: entry.additionalSourceUrls?.filter((_, i) => i !== linkIndex), linkKeys: entry.linkKeys?.filter((_, i) => i !== linkIndex) })}><Trash2 size={16} /></button></div>
           <PrayerLinkEditor url={url} text={entry.sourceLabels?.[url]} displayMode={entry.sourceModes?.[url]} onDisplayModeChange={(mode) => setLinkMode(url, mode)} bible={entry.kind === "묵상/나눔" || Boolean(parseBibleLink(url))} disabled={pending} label={label} onChange={update} />
         </div>;
       })}
       {entry.kind === "찬양" || entry.kind === "묵상/나눔" || entry.sourceUrl || entry.additionalSourceUrls?.length ?
         <button type="button" className="secondary-button prayer-add-link" disabled={pending || (entry.additionalSourceUrls?.length ?? 0) >= 9}
-          onClick={() => onChange({ ...entry, additionalSourceUrls: [...(entry.additionalSourceUrls ?? []), ""], linkKeys: [...(entry.linkKeys ?? []), crypto.randomUUID()] })}><Plus size={16} />링크 추가</button> : null}
+          onClick={() => onChange({ ...entry, additionalSourceUrls: [...(entry.additionalSourceUrls ?? []), ""], linkKeys: [...(entry.linkKeys ?? []), newUuid()] })}><Plus size={16} />{t("uiAddLink")}</button> : null}
     </div>
-    <div className="prayer-row-tools"><button className="prayer-icon-button" type="button" title="행 삭제" aria-label={`${index + 1}번 행 삭제`}
+    <div className="prayer-row-tools"><button className="prayer-icon-button" type="button" title={t("uiPrayerDelete")} aria-label={`${index + 1} · ${t("uiPrayerDelete")}`}
       disabled={pending || onlyRow} onClick={onDelete}><Trash2 size={17} /></button></div>
   </div>;
 }

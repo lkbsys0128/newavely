@@ -1,4 +1,6 @@
 import { chromium } from "playwright-core";
+import { checkP4Contrast } from "./check-p4-contrast.mjs";
+import { checkP5Accessibility } from "./check-p5-accessibility.mjs";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { createInterface } from "node:readline";
@@ -21,17 +23,38 @@ function setAuditTheme(page) {
 }
 
 const routes = [
+  "/week-preview", "/week-preview?day=sun", "/week-preview?day=tue", "/week-preview?view=prayer&day=mon",
   ...["home", "member-home", "profile", "member-space", "public-links", "prayer-reader",
     "prayer", "prayer-generation", "bulletin-december", "bulletin-calendar", "bulletin",
     "sermons", "attendance", "permissions", "feedback", "audit", "group-years", "members",
     "new-family", "groups", "calendar", "member-rates", "visits", "member-bulletin",
     "prayer-usage", "unregistered", "role-views", "year-practice"].map(view => "/design-preview?view=" + view),
+  "/week-preview?day=thu", "/week-preview?day=fri",
   "/worship/preview", "/worship/preview?cue=1&first=1", "/worship/preview/announcements",
   "/worship/preview?task=script&view=editor", "/worship/preview?team=music&view=team",
 ];
 
 // A generic div/span with aria-label can land in axe's "incomplete" results.
 // Check the exposed role and name, not just the presence of a label attribute.
+// Exercise the reader inside a single postcard dialog using only fixtures.
+// Leave it open for the same accessibility audit as the rest of the page.
+async function openPrayerPostcard(page) {
+  await page.locator('button[data-postcard="prayer"]').click();
+  const dialog = page.locator("main dialog[open]");
+  const link = dialog.locator("[data-open-group-prayer]");
+  const note = dialog.locator("textarea");
+  await note.fill("Preview note");
+  await link.click();
+  await dialog.locator("article time").waitFor({ state: "visible" });
+  await page.keyboard.press("Escape");
+  await link.waitFor({ state: "visible" });
+  if (await dialog.locator("article").count() || await note.inputValue() !== "Preview note") {
+    throw new Error("Returning from group prayer must clear the request and keep the postcard draft");
+  }
+  await link.click();
+  await dialog.locator("article time").waitFor({ state: "visible" });
+}
+
 async function checkNamedContent(page, path, issues) {
   const view = new URL(path, base).searchParams.get("view");
   const links = view === "public-links";
@@ -48,6 +71,71 @@ async function checkNamedContent(page, path, issues) {
 }
 
 // A scrollable child or a fixed action can clip content without overflowing the document.
+async function openPostcardStarter(page, theme) {
+  // Keep the fixture offline. Only an explicit copy can reach this stub.
+  await page.evaluate(() => {
+    const copies = [];
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
+      writeText: async text => { copies.push(text); },
+      copies,
+    } });
+  });
+  await page.locator('button[data-postcard="' + theme + '"]').click();
+  const dialog = page.locator("main dialog[open]");
+  if (theme === "greeting") await dialog.locator("input").fill("Name field");
+  const field = dialog.locator("textarea");
+  const copy = dialog.locator("[data-copy-note]");
+  const apply = dialog.locator("[data-apply-starter]");
+  const status = dialog.locator('[role="status"]');
+  await field.pressSequentially("My draft");
+  await dialog.locator("[data-starter]").first().click();
+  if (await field.inputValue() !== "My draft") throw new Error("Preview replaced the draft");
+  await apply.click();
+  const body = await field.inputValue();
+  if (!body.startsWith("My draft\n") || !body.slice("My draft\n".length).trim()) throw new Error("Starter was not appended");
+  await field.press("ControlOrMeta+z");
+  if (await field.inputValue() !== "My draft") throw new Error("Undo must remove only the starter");
+  await field.press("ControlOrMeta+Shift+z");
+  if (await field.inputValue() !== body) throw new Error("Redo must add the starter exactly once");
+  await field.fill(body + "!");
+  await copy.click();
+  const copies = await page.evaluate(() => navigator.clipboard.copies);
+  if (copies.length !== 1 || copies[0] !== body + "!") throw new Error("Expected one copy of the edited body only");
+
+  await field.fill("");
+  await dialog.locator("[data-starter]").first().click();
+  await apply.click();
+  await copy.click();
+  await status.filter({ hasText: /\S/ }).waitFor();
+  await field.press("ControlOrMeta+a");
+  await field.press("Backspace");
+  if (await field.inputValue() || !await copy.isDisabled() || await status.textContent()) {
+    throw new Error("Deleting a starter must clear copy feedback and disable copy");
+  }
+  if (theme === "greeting") {
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = () => new Promise((_, reject) => { navigator.clipboard.reject = reject; });
+    });
+    await field.fill("Keep my note");
+    await copy.click();
+    const name = dialog.locator("input");
+    await name.focus();
+    await page.evaluate(() => navigator.clipboard.reject(new Error("Clipboard unavailable")));
+    await status.filter({ hasText: /\S/ }).waitFor();
+    await page.keyboard.insertText("!");
+    if (!await name.evaluate(el => el === document.activeElement) || await field.inputValue() !== "Keep my note") {
+      throw new Error("A delayed clipboard failure must not interrupt editing another field");
+    }
+  }
+  await dialog.locator("[data-starter]").last().click();
+  await apply.waitFor({ state: "visible" });
+  await page.keyboard.press("Tab");
+  if (!await apply.evaluate(el => {
+    const style = getComputedStyle(el);
+    return el.matches(":focus-visible") && style.outlineStyle !== "none" && style.outlineColor === style.color;
+  })) throw new Error("The starter focus ring must use the readable ink on the postcard");
+}
+
 async function checkLargeTextLayout(browser) {
   const page = await browser.newPage({ colorScheme: theme, reducedMotion: "reduce" });
   await setAuditTheme(page);
@@ -58,21 +146,96 @@ async function checkLargeTextLayout(browser) {
   await page.route("**/*", localOnly);
   try {
     for (const [width, view, selector] of [
+      // A 320px window with a classic scrollbar can have just 303px of content.
+      [303, "attendance&eventId=worship-0", ".combined-events .snapshot-member-name [data-profile-name]"],
+      [320, "attendance&eventId=worship-0&state=long-names", ".combined-events .snapshot-member-row"],
+      [320, "new-family&state=graduation-draft", ".new-family-table .member-name-cell strong"],
+      [320, "new-family", ".new-family-mobile-meta"],
+      [303, "visits", 'main [role="region"]:has(> table)'],
+      [303, "pastoral", "main ol li time"],
+      [303, "/worship/preview?cue=1&mine=host", 'nav[aria-label="My cues"] small'],
       [320, "bulletin-december", ".web-bulletin-reader-nav[data-section-tabs] > button"],
-      [320, "members", ".member-filter-search input"],
+      [320, "members&state=participation", ".member-filter-search input"],
+      [320, "prayer&edit=1", ".prayer-heading.editor-toolbar"],
+      [320, "bulletin&edit=1", ".web-bulletin-fields .editor-section-nav"],
       [1024, "members", "#member-list .table-wrap"],
       [1024, "attendance&eventId=worship-0", ".combined-events .snapshot-status-button"],
       [1440, "prayer-usage", ".prayer-usage-scroll"],
       [1280, "prayer-reader", ".mx-reflection-trigger"],
     ]) {
       await page.setViewportSize({ width, height: 720 });
-      await page.goto(base + "/design-preview?view=" + view);
+      const path = view.startsWith("/") ? view : "/design-preview?view=" + view;
+      await page.goto(base + path);
       if (view === "prayer-usage") await page.locator("#prayer-usage summary").click();
+      if (view === "bulletin&edit=1") {
+        await page.locator('button[aria-controls="page-help"]:enabled').waitFor();
+        await page.locator(".bulletin-management summary").first().click();
+        await page.getByRole("button", { name: "Create", exact: true }).click();
+        await page.getByRole("button", { name: "Create web bulletin" }).click();
+      }
       const elements = page.locator(selector);
       await elements.first().waitFor({ state: "visible" });
       await page.evaluate(() => document.fonts.ready);
       if (await elements.evaluateAll(nodes => nodes.some(el => el.scrollWidth > el.clientWidth + 1))) {
         throw new Error("Content clipped at " + width + "px: " + view + " " + selector);
+      }
+      if (view.endsWith("&state=long-names")) {
+        const statuses = elements.locator(".snapshot-status");
+        const validIcons = await statuses.evaluateAll(buttons => {
+          const seen = new Set();
+          for (const button of buttons) {
+            const status = button.dataset.attendanceStatus;
+            const both = button.matches(":last-child");
+            if (!both && status !== "present" && status !== "absent") continue;
+            let label = status === "present" ? "Present" : button.dataset.unrecorded ? "Not recorded" : "Absent";
+            if (both) {
+              const events = [...button.parentElement.querySelectorAll(".snapshot-status:not(:last-child)")];
+              const clear = events.every(event => event.dataset.attendanceStatus === "present");
+              label = clear ? "Clear both" : "Mark both";
+              if (button.title !== label || button.getAttribute("aria-pressed") !== String(clear) ||
+                !button.querySelector(clear ? ".lucide-undo-2" : ".lucide-check-check")) return false;
+            }
+            seen.add(label);
+            const box = button.getBoundingClientRect();
+            const icon = button.querySelector('svg[aria-hidden="true"]')?.getBoundingClientRect();
+            if (!icon || button.innerText.trim() || !button.getAttribute("aria-label")?.endsWith(" " + label) ||
+              icon.width < 20 || icon.height < 20 ||
+              Math.abs(icon.x + icon.width / 2 - box.x - box.width / 2) > 1 ||
+              Math.abs(icon.y + icon.height / 2 - box.y - box.height / 2) > 1) return false;
+          }
+          return seen.size === 5;
+        });
+        if (!validIcons) throw new Error("Center attendance icons and retain distinct accessible status labels");
+        const broken = await elements.evaluateAll(rows => {
+          const headers = [...document.querySelectorAll(".combined-events .snapshot-grid-head:not(.member-name)")];
+          return rows.some(row => {
+            const name = row.querySelector(".snapshot-member-name span");
+            const note = row.querySelector(".snapshot-member-name svg");
+            if (!name || !note) return true;
+            const label = name.getBoundingClientRect();
+            const icon = note.getBoundingClientRect();
+            const controls = [...row.querySelectorAll(".snapshot-status")];
+            return label.height > parseFloat(getComputedStyle(name).lineHeight) + 1 ||
+              icon.left < label.right + 4 || icon.top < label.top || icon.bottom > label.bottom ||
+              controls.length !== headers.length || controls.some((button, index) => {
+                const box = button.getBoundingClientRect();
+                return box.width < 44 || box.height < 44 || (box.top < label.bottom && box.left < icon.right) ||
+                  Math.abs(box.left - headers[index].getBoundingClientRect().left) > 1;
+              });
+          });
+        });
+        if (broken) throw new Error("Keep roster notes beside names and attendance buttons under their headers");
+      }
+      if (view === "pastoral" && await elements.evaluateAll(days =>
+        days.length !== 7 || days.some(day => day.offsetHeight > parseFloat(getComputedStyle(day).lineHeight) + 1))) {
+        throw new Error("All seven prayer trend labels should stay on one line");
+      }
+      if (view.includes("mine=host")) {
+        const clock = elements.locator("time");
+        if (await clock.count() !== 1 || await clock.evaluate(el =>
+          el.offsetHeight > parseFloat(getComputedStyle(el).lineHeight) + 1 || el.scrollWidth > el.clientWidth + 1)) {
+          throw new Error("Keep the cue time and AM/PM together");
+        }
       }
       if (view === "bulletin-december") {
         const broken = await elements.evaluateAll(tabs => tabs.some(tab => {
@@ -83,11 +246,38 @@ async function checkLargeTextLayout(browser) {
         }));
         if (broken) throw new Error("Bulletin tab label split or touch target unavailable");
       }
-      if (width === 320 && view === "members") {
+      if (view === "members&state=participation") {
         const search = await elements.boundingBox();
         const filters = await page.locator(".member-extra-filters summary").boundingBox();
         if (!search || !filters || search.height < 44 || filters.y < search.y + search.height) {
           throw new Error("Member search needs its own row for long labels");
+        }
+        await page.locator(".member-extra-filters summary").click();
+        const selects = page.locator("#member-filters select");
+        const rows = await selects.evaluateAll(nodes => nodes.map(el => el.getBoundingClientRect().top));
+        if (rows.length !== 5 || rows[0] !== rows[1] || rows[2] !== rows[3]) {
+          throw new Error("Expected paired mobile filters and a participation filter");
+        }
+        await selects.last().selectOption("away");
+        const selected = await selects.last().boundingBox();
+        if (!selected || selected.width < 180 || selected.x + selected.width > width) {
+          throw new Error("Long participation value needs room to expand");
+        }
+      }
+      if (view === "prayer&edit=1") {
+        const title = await elements.locator("h1").boundingBox();
+        const close = await elements.locator(".prayer-commands button").boundingBox();
+        const help = await elements.locator("h1 button").boundingBox();
+        if (!title || !close || !help || title.x + title.width + 8 > close.x ||
+            close.x + close.width + 8 > help.x || Math.abs(close.y - help.y) > 1) {
+          throw new Error("Prayer title must reserve space for close and help");
+        }
+      }
+      if (view === "bulletin&edit=1") {
+        const tabs = elements.locator("button");
+        if (await tabs.count() !== 6 || await tabs.evaluateAll(nodes => nodes.some(tab =>
+          tab.offsetHeight < 44 || tab.scrollWidth > tab.clientWidth || tab.getBoundingClientRect().right > innerWidth))) {
+          throw new Error("All bulletin editor sections must fit without scrolling");
         }
       }
       if (view === "prayer-reader") {
@@ -103,6 +293,131 @@ async function checkLargeTextLayout(browser) {
   }
 }
 
+async function checkAnnouncementKeyboard(page) {
+  // Android can resize the entire layout. Other browsers only shrink or pan the visual viewport.
+  for (const [width, height, keyboardHeight] of [[320, 568, 311], [782, 363, 200], [520, 290, 196]]) {
+    await page.setViewportSize({ width, height });
+    await page.locator("#ads-list-title + button:visible").tap();
+    const dialog = page.locator('dialog[open][data-editing]');
+    const body = dialog.locator("textarea");
+    await body.fill("Test notice");
+    await page.setViewportSize({ width, height: height - keyboardHeight });
+    await checkFieldAndSave(body);
+    await page.setViewportSize({ width, height });
+    const link = dialog.locator('input[type="url"]');
+    await link.focus();
+    try {
+      await page.evaluate(remaining => {
+        Object.defineProperties(window.visualViewport, {
+          height: { configurable: true, value: remaining },
+          offsetTop: { configurable: true, value: 64 },
+        });
+        window.visualViewport.dispatchEvent(new Event("resize"));
+        window.visualViewport.dispatchEvent(new Event("scroll"));
+      }, height - keyboardHeight);
+      await checkFieldAndSave(link);
+    } finally {
+      await page.evaluate(() => {
+        delete window.visualViewport.height;
+        delete window.visualViewport.offsetTop;
+        window.visualViewport.dispatchEvent(new Event("resize"));
+      });
+    }
+    // Editing the notice creates a dirty draft. Confirm before discarding.
+    let discardPrompt = false;
+    page.once("dialog", async prompt => {
+      discardPrompt = prompt.type() === "confirm";
+      await prompt.accept();
+    });
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    if (!discardPrompt) throw new Error("Discarding typed announcement text must require confirmation");
+  }
+}
+
+async function checkFieldAndSave(field) {
+  await field.page().waitForFunction(input => {
+    const save = input.closest("dialog").querySelector("button[form]");
+    const area = input.form.parentElement.getBoundingClientRect();
+    const viewport = window.visualViewport;
+    const r = input.getBoundingClientRect();
+    return document.activeElement === input && r.top >= area.top - 1 && r.bottom <= area.bottom + 1 &&
+      [input, save].every(el => {
+        const box = el.getBoundingClientRect();
+        return box.top >= viewport.offsetTop && box.bottom <= viewport.offsetTop + viewport.height &&
+          box.left >= 0 && box.right <= innerWidth && box.height >= 44 &&
+          el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+      });
+  }, await field.elementHandle(), { timeout: 3000 }).catch(error => {
+    throw new Error("Keyboard obscures announcement field or save button: " + field, { cause: error });
+  });
+}
+
+// Read geometry after Chrome has applied the viewport and compact dialog styles.
+async function settleDialog(page) {
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+}
+
+async function checkOrderRotation(page, client) {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('[aria-labelledby="ads-phase-start"] button[aria-haspopup="dialog"]').tap();
+  const dialog = page.locator("dialog[open][data-ordering]");
+  const rows = dialog.locator("li");
+  const save = dialog.getByRole("button", { name: "순서 저장" });
+  await rows.first().locator("button").last().tap();
+  const moved = await rows.first().innerText();
+
+  // Keep the same open dialog and unsaved order through repeated rotations.
+  for (const [width, height, top, bottom, side] of [
+    [390, 844, 47, 34, 0], [844, 390, 0, 21, 47], [320, 568, 0, 0, 0],
+    [600, 290, 0, 21, 44], [393, 751, 0, 0, 0], [782, 363, 0, 21, 44],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await client.send("Emulation.setSafeAreaInsetsOverride", { insets: { top, bottom, left: side, right: side } });
+    await settleDialog(page);
+    await rows.last().evaluate(el => el.scrollIntoView({ block: "nearest", behavior: "instant" }));
+    const fits = await dialog.evaluate((el, edges) => {
+      const bounds = el.getBoundingClientRect();
+      if (bounds.top < edges.top - 0.5 || bounds.bottom > innerHeight - edges.bottom + 0.5 ||
+          bounds.left < edges.side - 0.5 || bounds.right > innerWidth - edges.side + 0.5) return false;
+      const body = el.querySelector("ol").parentElement;
+      const list = body.getBoundingClientRect();
+      const last = body.querySelector("li:last-child").getBoundingClientRect();
+      const controls = el.querySelectorAll(":scope > header button, :scope > div:last-child button");
+      return list.height >= 120 && body.scrollWidth <= body.clientWidth &&
+        last.bottom <= list.bottom + 1 && list.bottom - last.bottom < 16 &&
+        [...controls].every(button => {
+          const r = button.getBoundingClientRect();
+          return r.height >= 44 && r.top >= edges.top && r.bottom <= innerHeight - edges.bottom &&
+            r.left >= edges.side && r.right <= innerWidth - edges.side &&
+            (r.bottom <= list.top || r.top >= list.bottom) &&
+            [r.top + 2, r.bottom - 2].every(y => button.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+        });
+    }, { top, bottom, side });
+    if (!fits || await save.isDisabled() || await rows.first().innerText() !== moved) {
+      throw new Error("Announcement order layout or draft lost at " + width + "x" + height);
+    }
+  }
+  // P5: an edited order must survive cancelling the discard confirmation.
+  let prompts = 0;
+  page.once("dialog", async prompt => {
+    if (prompt.type() === "confirm") prompts++;
+    await prompt.dismiss();
+  });
+  await page.keyboard.press("Escape");
+  if (prompts !== 1 || !await dialog.isVisible() || await rows.first().innerText() !== moved) {
+    throw new Error("Cancelling discard must keep the edited announcement order");
+  }
+  page.once("dialog", async prompt => {
+    if (prompt.type() === "confirm") prompts++;
+    await prompt.accept();
+  });
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  if (prompts !== 2) throw new Error("Discarding an edited order must require confirmation");
+  await client.send("Emulation.setSafeAreaInsetsOverride", { insets: {} });
+}
+
 async function checkMobileActions(browser) {
   const page = await browser.newPage({ colorScheme: theme, reducedMotion: "reduce", hasTouch: true });
   await setAuditTheme(page);
@@ -111,36 +426,68 @@ async function checkMobileActions(browser) {
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   page.setDefaultTimeout(10000);
-  async function checkTarget(target, label) {
+  const client = await page.context().newCDPSession(page);
+  async function checkTarget(target, label, inset = 0) {
     await target.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
-    const reachable = await target.evaluate(el => {
+    const reachable = await target.evaluate((el, edge) => {
       const r = el.getBoundingClientRect();
-      return r.width >= 44 && r.height >= 44 && r.x >= 0 && r.right <= innerWidth + 1 &&
+      return r.width >= 44 && r.height >= 44 && r.x >= edge && r.right <= innerWidth - edge + 0.5 &&
         el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    }, inset);
+    if (!reachable) throw new Error("Target obscured, too small or outside safe area: " + label);
+  }
+  async function checkHelp(view, inset = 0) {
+    const help = page.locator('button[aria-controls="page-help"]:visible:enabled');
+    await checkTarget(help, view + " help", inset);
+    const aligned = await help.evaluate(button => {
+      const heading = button.closest("main h1");
+      if (!heading || button.textContent.trim() || !button.getAttribute("aria-label")) return false;
+      const row = heading.closest("[data-help-row], .collection-heading, .topbar, .reader-title-bar, .prayer-heading")
+        ?? heading.closest("header") ?? heading;
+      const icon = button.getBoundingClientRect();
+      const title = heading.getBoundingClientRect();
+      return Math.abs(icon.right - row.getBoundingClientRect().right) <= 1 &&
+        Math.abs(icon.top + icon.height / 2 - title.top - title.height / 2) <= 1;
     });
-    if (!reachable) throw new Error("Mobile target obscured or too small: " + label);
+    if (!aligned) throw new Error("Help must be at the right end of the title row: " + view);
+    return help;
   }
   try {
-    for (const [width, height, view] of [
+    for (const [width, height, view, inset = 0] of [
       [320, 568, "bulletin-december&edit=1"],
       [320, 568, "prayer-reader&edit=1&state=admin"],
       [360, 740, "attendance&eventId=worship-0"],
       [390, 819, "group-years&state=leaders"],
       [390, 819, "group-years&state=board"],
       [430, 904, "member-home"],
+      [320, 568, "member-home"],
+      [667, 375, "public-links", 44],
+      [844, 390, "public-links", 47],
+      [844, 390, "member-home", 47],
+      [844, 390, "audit", 47],
+      [932, 430, "calendar", 59],
+      [932, 430, "audit", 59],
+      [844, 390, "prayer-reader&edit=1&state=admin"],
     ]) {
       await page.setViewportSize({ width, height });
-      await page.goto(base + "/design-preview?view=" + view);
+      await client.send("Emulation.setSafeAreaInsetsOverride", { insets: { left: inset, right: inset } });
+      const url = base + "/design-preview?view=" + view;
+      // Reload at the narrower width so the heading and dialog hydrate again.
+      if (page.url() === url) await page.reload();
+      else await page.goto(url);
       await page.evaluate(() => document.fonts.ready);
-      const help = page.locator('button[aria-controls="page-help"]:visible:enabled');
-      await checkTarget(help, view);
-      if (!await help.evaluate(el => el.closest("main h1") !== null)) throw new Error("Help outside title: " + view);
+      const help = await checkHelp(view, inset);
       await help.tap();
       await page.locator("#page-help:modal").waitFor().catch(error => {
         throw new Error("Help did not open on " + view, { cause: error });
       });
-      await page.keyboard.press("Escape");
+      const close = page.locator("#page-help header button");
+      await checkTarget(close, view + " close", inset);
+      if (width > height) await close.tap();
+      else await page.keyboard.press("Escape");
       await page.locator("#page-help").waitFor({ state: "hidden" });
+      if (view === "public-links") await checkTarget(page.locator(".resource-copy").nth(1), "copy link");
+      if (view === "audit") await checkTarget(page.getByRole("button", { name: "다음", exact: true }), "next audit page");
       if (view.startsWith("bulletin")) {
         await page.locator(".bulletin-management summary").first().tap();
         const last = page.locator(".web-bulletin-reader-nav > button").last();
@@ -161,7 +508,49 @@ async function checkMobileActions(browser) {
       }
     }
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.locator('button[aria-controls="page-help"]:visible:not(h1 *)').waitFor();
+    const desktopHelp = await checkHelp("desktop");
+    await desktopHelp.focus();
+    await page.keyboard.press("Enter");
+    await page.locator("#page-help:modal").waitFor();
+    await page.keyboard.press("Escape");
+    if (!await desktopHelp.evaluate(button => document.activeElement === button)) throw new Error("Help lost focus on close");
+
+    await client.send("Emulation.setSafeAreaInsetsOverride", { insets: {} });
+    await page.goto(base + "/worship/preview/announcements");
+    await page.locator("#ads-phase-end:visible").waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    await checkOrderRotation(page, client);
+    for (const [width, height] of [[320, 568], [375, 667], [568, 320]]) {
+      await page.setViewportSize({ width, height });
+      for (const trigger of ["#ads-list-title + button", 'section[aria-labelledby="ads-phase-end"] li > button']) {
+        await page.locator(trigger + ":visible").tap();
+        const dialog = page.locator('dialog[open][aria-labelledby="ads-dialog-title"]');
+        const phase = dialog.locator("fieldset select");
+        await phase.waitFor();
+        await settleDialog(page);
+        // The footer must stay reachable without covering the scrolling fields.
+        const save = dialog.locator('button[type="submit"][form]');
+        const top = await save.evaluate(el => el.getBoundingClientRect().top);
+        const separated = await save.evaluate(button => {
+          const body = button.form?.parentElement;
+          return body && body.scrollWidth <= body.clientWidth &&
+            body.getBoundingClientRect().bottom <= button.parentElement.getBoundingClientRect().top;
+        });
+        if (!separated) throw new Error("No separate scrolling area for announcement fields at " + width);
+        for (const field of [dialog.locator("fieldset input").first(), phase, dialog.locator("select").last(), dialog.locator("fieldset label:has(input[type=checkbox])").last()]) {
+          await checkTarget(field, "announcement field");
+          const fixed = await save.evaluate((el, y) => {
+            const rect = el.getBoundingClientRect();
+            return Math.abs(rect.top - y) < 1 && rect.bottom <= innerHeight &&
+              el.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+          }, top);
+          if (!fixed) throw new Error("Announcement actions obscure fields at " + width);
+        }
+        await page.keyboard.press("Escape");
+        await dialog.waitFor({ state: "hidden" });
+      }
+    }
+    await checkAnnouncementKeyboard(page);
     if (errors.length) throw new Error(errors.join("\n"));
   } finally {
     await page.close();
@@ -217,7 +606,10 @@ try {
       // The server-rendered title is visible before its client controls are ready.
       const titleHelp = page.locator('main h1 button[aria-controls="page-help"]');
       if (await titleHelp.count()) await titleHelp.and(page.locator(":enabled")).first().waitFor({ state: "attached" });
+      if (path === "/week-preview?day=thu") await openPostcardStarter(page, "greeting");
+      if (path === "/week-preview?day=fri") await openPostcardStarter(page, "thanks");
       await page.evaluate(() => document.fonts.ready);
+      if (path === "/week-preview?day=sun") await openPrayerPostcard(page);
       await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
       const result = await page.evaluate(async () => {
         const { violations, incomplete } = await window.axe.run({ exclude: ["nextjs-portal"] }, {
@@ -266,6 +658,8 @@ try {
   }
   await checkMobileActions(browser);
   await checkLargeTextLayout(browser);
+  await checkP4Contrast(browser, { base, themeKeys, localOnly });
+  await checkP5Accessibility(browser, { base, localOnly });
 } finally {
   server.kill();
   await browser?.close();

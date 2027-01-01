@@ -1,16 +1,27 @@
 # Seasonal presentation
 
-The Christmas scene is a decorative layer, not a replacement for application UI.
-`src/lib/seasonal-theme.ts` owns the season registry and America/Los_Angeles
-calendar. December activates Christmas automatically. Active/care owners alone see
-the menu's site-wide auto/on/off control. Migration 066 stores a singleton setting;
-public reads expose only preference/version, and writes use an owner-only audited,
-version-checked RPC. Apply 066 before app deployment. No new environment variables.
-Old per-browser seasonal preferences are ignored. Language and dark mode remain personal.
-The server renders the initial global preference; visible pages poll every minute
-and on returning to the tab. Saves apply immediately in the owner's page.
-During a polling outage the last confirmed setting remains; initial read failure
-falls back to auto and disables saving. Off removes the scene and scoped palette.
+The existing seasonal calendar in `src/lib/seasonal-theme.ts` uses America/Los_Angeles
+for both the first paint and the live screen. It updates on minute boundaries and on resume.
+
+| Local dates, inclusive | Guest and member home |
+| --- | --- |
+| December 1–28 | Snowy chapel, Luke 2:11 |
+| December 29–January 1 | Waterfront, 1 Samuel 7:12 in dark mode or Isaiah 43:19 in light mode |
+| Western Easter Sunday through the following Saturday | Garden, Matthew 28:6 |
+| Other dates or decorations disabled | Standard layout |
+
+The [Western Gregorian calendar](https://aa.usno.navy.mil/faq/easter) determines Easter.
+Only January 1, 2027 has the original light-mode reset. Later seasons preserve the user's mode.
+The header and menu use the original two-dot Newave logo year-round.
+Its color follows the app's light or dark mode. Seasonal home illustrations
+live in `public/seasonal/home`.
+Keep the install guide, manifest, Apple touch metadata, favicon and push icons fixed.
+
+Migration 066 stores the global preference. Active/care owners alone can edit it.
+The browser's personal on/off choice takes precedence. On and auto follow the calendar.
+Turning decorations off or opening an English sermon reader hides seasonal art.
+The browser checks the global setting every five minutes while visible and keeps the last
+confirmed setting on failure. The local clock needs no network request.
 
 `SeasonalTheme` mounts in the shared layout. Signed-out home uses the full scene;
 other routes use smaller, quieter decorations behind a transparent page canvas.

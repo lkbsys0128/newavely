@@ -1,6 +1,6 @@
 .header-actions > .header-account-tool { display: contents; }
 
-html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
+html:has(#navigation-panel[open][data-mode="mobile"]), body:has(#navigation-panel[open][data-mode="mobile"]) {
   overflow: hidden;
   overscroll-behavior: none;
 }
@@ -21,19 +21,21 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
   color: var(--ink);
 }
 
-#navigation-panel[open]:not(:modal) {
+#navigation-panel[open][data-mode="desktop"] {
+  --menu-row-height: clamp(36px, 3vh, 44px);
   --menu-row-height: clamp(36px, 3dvh, 44px);
   position: absolute;
   inset: calc(100% + 6px) auto auto max(20px, env(safe-area-inset-left), calc((100% - var(--content-width)) / 2));
   width: min(360px, calc(100% - 40px));
   height: auto;
+  max-height: calc(100vh - 80px - env(safe-area-inset-bottom));
   max-height: calc(100dvh - 80px - env(safe-area-inset-bottom));
   border: 1px solid var(--line);
   border-radius: var(--radius-surface);
   box-shadow: var(--shadow-soft);
 }
 
-#navigation-panel:modal {
+#navigation-panel[open][data-mode="mobile"] {
   position: fixed;
   inset: 0;
   width: 100%;
@@ -49,7 +51,7 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
   padding-inline: max(var(--menu-gutter), env(safe-area-inset-left)) max(var(--menu-gutter), env(safe-area-inset-right));
 }
 
-#navigation-panel:modal .nav-overlay-header {
+#navigation-panel[open][data-mode="mobile"] .nav-overlay-header {
   display: grid;
   flex: 0 0 auto;
   grid-template-columns: 40px minmax(0, 1fr) auto 44px;
@@ -139,18 +141,18 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
   background: currentColor;
 }
 
-#navigation-panel[open]:not(:modal) .nav-list a {
+#navigation-panel[open][data-mode="desktop"] .nav-list a {
   min-height: var(--menu-row-height);
   padding-block: 5px;
   font-size: .9375rem;
 }
 
-#navigation-panel[open]:not(:modal) .nav-purpose + .nav-purpose {
+#navigation-panel[open][data-mode="desktop"] .nav-purpose + .nav-purpose {
   margin-block-start: 8px;
   padding-block-start: 9px;
 }
 
-#navigation-panel[open]:not(:modal) .nav-list .nav-icon { width: 19px; height: 19px; }
+#navigation-panel[open][data-mode="desktop"] .nav-list .nav-icon { width: 19px; height: 19px; }
 
 .nav-quick-links {
   display: grid;
@@ -160,13 +162,13 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
   border-block-end: 1px solid var(--line);
 }
 
-#navigation-panel:modal .nav-quick-links {
+#navigation-panel[open][data-mode="mobile"] .nav-quick-links {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 44px), 1fr));
   gap: 4px;
   margin-block-end: 14px;
 }
 
-#navigation-panel:modal .nav-list .nav-quick-links a {
+#navigation-panel[open][data-mode="mobile"] .nav-list .nav-quick-links a {
   align-content: start;
   justify-items: center;
   grid-template-columns: minmax(0, 1fr);
@@ -177,17 +179,17 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
   font-size: .8125rem;
 }
 
-#navigation-panel:modal .nav-list .nav-quick-links .nav-icon {
+#navigation-panel[open][data-mode="mobile"] .nav-list .nav-quick-links .nav-icon {
   inline-size: 21px;
   block-size: 21px;
 }
 
-#navigation-panel:modal .nav-list .nav-quick-links a[aria-current="page"] {
+#navigation-panel[open][data-mode="mobile"] .nav-list .nav-quick-links a[aria-current="page"] {
   background: transparent;
   border-radius: 0;
   box-shadow: inset 0 -3px var(--interaction-border);
 }
-#navigation-panel:modal .nav-list .nav-quick-links a[aria-current="page"]::after { content: none; }
+#navigation-panel[open][data-mode="mobile"] .nav-list .nav-quick-links a[aria-current="page"]::after { content: none; }
 
 #navigation-panel[open] .nav-preferences {
   display: grid;
@@ -241,15 +243,17 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
   border-block-start: 1px solid var(--line);
 }
 
-#navigation-panel[open]:not(:modal) .nav-preferences-toggle { min-block-size: 48px; }
-#navigation-panel[open]:not(:modal) .nav-preferences-controls { gap: 10px; }
-#navigation-panel[open]:not(:modal) .nav-text-size { max-width: 15rem; }
+#navigation-panel[open][data-mode="desktop"] .nav-preferences-toggle { min-block-size: 48px; }
+#navigation-panel[open][data-mode="desktop"] .nav-preferences-controls { gap: 10px; }
+#navigation-panel[open][data-mode="desktop"] .nav-text-size { max-width: 15rem; }
 
 #navigation-panel[open] .nav-preferences-controls[hidden] { display: none; }
 
 #navigation-panel[open] .nav-preferences-appearance { display: contents; }
 #navigation-panel[open] .nav-preference { display: grid; gap: 4px; min-width: 0; }
-#navigation-panel[open] .nav-text-size { flex: 1 0 140px; grid-template-columns: minmax(0, 1fr); }
+#navigation-panel[open] .nav-preference[aria-labelledby="nav-language-label"] { min-width: 56px; }
+#navigation-panel[open] .nav-tool-language { flex-grow: 1; }
+#navigation-panel[open] .nav-text-size { flex: 1 1 238px; grid-template-columns: minmax(0, 1fr); }
 #navigation-panel[open] .nav-preference > span {
   display: block;
   margin-inline: 3px;
@@ -291,23 +295,55 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
 }
 
 #navigation-panel[open] .nav-preference-track .nav-tool:is([aria-pressed="true"], [data-enabled="true"]) svg { color: var(--interaction-ink); }
-#navigation-panel[open] [data-size="small"] .nav-size-sample { font-size: .75rem; }
-#navigation-panel[open] [data-size="default"] .nav-size-sample { font-size: .9375rem; }
-#navigation-panel[open] [data-size="large"] .nav-size-sample { font-size: 1.125rem; }
+/* Samples remain a compact visual size ladder even when the rest of the menu grows. */
+#navigation-panel[open] .nav-text-size-options { flex-wrap: wrap; }
+#navigation-panel[open] [data-size="small"] .nav-size-sample { font-size: 12px; }
+#navigation-panel[open] [data-size="default"] .nav-size-sample { font-size: 15px; }
+#navigation-panel[open] [data-size="large"] .nav-size-sample { font-size: 18px; }
+#navigation-panel[open] [data-size="larger"] .nav-size-sample { font-size: 23px; }
+#navigation-panel[open] [data-size="largest"] .nav-size-sample { font-size: 30px; }
 
 #navigation-panel[open] .nav-preferences [data-tooltip]::after { display: none; }
 #navigation-panel[open] .seasonal-setting-error { top: auto; bottom: calc(100% + 7px); }
+
+/* Keep the owner-only setting apart from preferences for this device. */
+#navigation-panel[open] .nav-site-season {
+  flex: 1 0 100%;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  border-block-start: 1px solid var(--line);
+  padding-block-start: 8px;
+}
+#navigation-panel[open] .nav-site-season > span {
+  font-size: var(--ui-meta-size);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+#navigation-panel[open] .nav-site-season .nav-tool-seasonal {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 96px;
+  padding: 0 8px;
+  font-size: var(--ui-meta-size);
+  cursor: pointer;
+}
+#navigation-panel[open] .nav-site-season .nav-tool-seasonal:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 
 @media (max-width: 382px) {
   #navigation-panel[open] { --menu-gutter: 16px; }
 }
 
-@media (max-width: 365px) {
-  #navigation-panel[open] .nav-text-size {
-    flex-basis: 100%;
-    grid-template-columns: auto minmax(140px, 1fr);
-    align-items: center;
-    gap: 8px;
+@media (max-width: 340px) {
+  #navigation-panel[open] .nav-preferences-controls {
+    --menu-gutter: 10px;
+    gap: 8px 4px;
   }
 }
 
@@ -361,13 +397,13 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
 
 /* Only the full-screen menu uses extra width for side-by-side team links. */
 @container (min-width: 21rem) {
-  #navigation-panel:modal :is(.nav-ministry-teams, .nav-worship-team-links):lang(ko) {
+  #navigation-panel[open][data-mode="mobile"] :is(.nav-ministry-teams, .nav-worship-team-links):lang(ko) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @container (min-width: 32rem) {
-  #navigation-panel:modal :is(.nav-ministry-teams, .nav-worship-team-links) {
+  #navigation-panel[open][data-mode="mobile"] :is(.nav-ministry-teams, .nav-worship-team-links) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -388,3 +424,120 @@ html:has(#navigation-panel:modal), body:has(#navigation-panel:modal) {
 
 .nav-worship-overview,
 .nav-ministry-disclosure a:only-child { grid-column: 1 / -1; }
+
+/* P6 — show where you are without adding a second sticky toolbar. */
+.nav-current-location {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  max-width: var(--content-width);
+  margin-inline: auto;
+  padding: 12px max(32px, env(safe-area-inset-right)) 0 max(32px, env(safe-area-inset-left));
+  color: var(--secondary-ink);
+  font-size: var(--ui-meta-size);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.nav-current-location svg { flex: none; }
+.nav-current-location [aria-current] { color: var(--ink); font-weight: var(--font-weight-ui); }
+@media (max-width: 760px) {
+  .nav-current-location { padding-inline: max(var(--mobile-gutter), env(safe-area-inset-left)) max(var(--mobile-gutter), env(safe-area-inset-right)); }
+}
+
+/* Full-size touch rows on tablet; keep the overlay for narrower workspaces. */
+@media (pointer: coarse), (max-width: 1180px) {
+  #navigation-panel[open][data-mode="desktop"] { --menu-row-height: 44px; }
+}
+
+#navigation-panel[open] summary[data-current-section="true"] {
+  color: var(--interaction-ink);
+  box-shadow: inset 3px 0 var(--interaction-border);
+}
+
+#navigation-panel[open] .nav-preferences-controls {
+  max-height: 45vh;
+  max-height: 45dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#navigation-panel[open] .nav-settings-link,
+#navigation-panel[open] .nav-pin {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: start;
+  font: inherit;
+  font-size: var(--ui-meta-size);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+#navigation-panel[open] .nav-settings-link { border-block-start: 1px solid var(--line); }
+#navigation-panel[open] .nav-settings-link > span { flex: 1; min-width: 0; }
+#navigation-panel[open] :is(.nav-settings-link, .nav-pin):hover { background: var(--interaction-hover); }
+#navigation-panel[open] :is(.nav-settings-link, .nav-pin):focus-visible { outline: 2px solid var(--interaction-border); outline-offset: -2px; }
+#navigation-panel[open] .nav-pin { display: none; }
+
+/* Explicit, session-only pin. The page reflows beside the rail, never underneath it.
+   Older browsers keep the existing overlay instead. */
+@supports selector(:has(*)) {
+  @media (min-width: 1180px) and (min-height: 501px) {
+    #navigation-panel[open][data-mode="desktop"] .nav-pin {
+      display: flex;
+      flex: none;
+      padding-inline: var(--menu-gutter);
+      border-block-end: 1px solid var(--line);
+    }
+    :root { --pinned-sidebar-width: 288px; }
+    :root:has(#navigation-panel[open][data-pinned="true"]) .editorial-shell {
+      margin-inline-start: var(--pinned-sidebar-width);
+      min-width: 0;
+    }
+    /* A fixed rail must be anchored to the viewport, including seasonal themes. */
+    :root:has(#navigation-panel[open][data-pinned="true"]) .editorial-shell > .sidebar {
+      transform: none;
+      filter: none;
+      /* The shared/seasonal styles can be bundled after this stylesheet.
+         A backdrop filter creates a fixed-position containing block; never
+         let it move the pinned rail into the content column. */
+      -webkit-backdrop-filter: none !important;
+      backdrop-filter: none !important;
+      contain: none;
+      will-change: auto;
+    }
+    #navigation-panel[open][data-mode="desktop"][data-pinned="true"] {
+      --menu-gutter: 12px;
+      --menu-row-height: 44px;
+      position: fixed;
+      top: 0;
+      right: auto;
+      bottom: 0;
+      left: 0;
+      margin: 0;
+      min-width: 0;
+      width: var(--pinned-sidebar-width);
+      max-width: var(--pinned-sidebar-width);
+      height: 100vh;
+      height: 100dvh;
+      max-height: none;
+      border: 0;
+      border-inline-end: 1px solid var(--line);
+      border-radius: 0;
+      box-shadow: none;
+    }
+    #navigation-panel[open][data-pinned="true"] .nav-pin[aria-pressed="true"] {
+      color: var(--interaction-ink);
+      background: var(--interaction-selected);
+    }
+    #navigation-panel[open][data-pinned="true"] .nav-preferences-controls { padding-inline: 10px; }
+    #navigation-panel[open][data-pinned="true"] .nav-preferences-toggle { grid-template-columns: 18px minmax(0, 1fr) 17px; }
+    #navigation-panel[open][data-pinned="true"] .nav-preferences-summary { grid-column: 2; text-align: start; }
+    #navigation-panel[open][data-pinned="true"] .nav-preferences-chevron { grid-column: 3; grid-row: 1; }
+  }
+}

@@ -7,7 +7,10 @@ import { validAnnouncementDate } from "./bulletin-announcement-priority";
 export type BulletinCalendarSource = { date: string; rows: BulletinRow[] };
 export type CalendarSourceEvent = Pick<CalendarEvent, "id" | "eventDate" | "title" | "description">;
 export type CommunityCalendarEvent<T extends CalendarSourceEvent = CalendarEvent> = { id: string; eventDate: string; title: string; englishTitle?: string; description: string; time: string; allDay: boolean; bulletin: boolean; manual?: T; url: string; isSundayWorship: boolean; location?: { ko: string; en: string } };
-const normalize = (value: string) => value.normalize("NFKC").toLocaleLowerCase().replace(/[\s·ㆍ:：\-–—()[\]]/g, "");
+const normalize = (value: string) => {
+  const title = value.normalize("NFKC").toLocaleLowerCase().replace(/[\s·ㆍ:：\-–—()[\]]/g, "");
+  return /^(?:뉴웨이브|newave)?(?:주일예배|sundayworship)$/.test(title) ? "주일예배" : title;
+};
 
 export function publicBulletinCalendarSource(value: unknown): BulletinCalendarSource | null {
   if (!value || typeof value !== "object") return null;
@@ -43,7 +46,7 @@ export function mergeCommunityCalendarEvents<T extends CalendarSourceEvent>(manu
     const time = event.description.match(/\b([01]\d|2[0-3]):[0-5]\d\b/)?.[0] ?? "";
     const canonical = normalize(event.title);
     if (result.some(item => item.eventDate === event.eventDate && item.canonical === canonical && item.time === time)) continue;
-    result.push({ id: event.id, eventDate: event.eventDate, title: event.title, canonical, description: event.description, time, allDay: false, bulletin: false, manual: event, url: "", isSundayWorship: canonical === "주일예배" || canonical === "sundayworship" });
+    result.push({ id: event.id, eventDate: event.eventDate, title: event.title, canonical, description: event.description, time, allDay: false, bulletin: false, manual: event, url: "", isSundayWorship: canonical === "주일예배" });
   }
   // Explicit times take precedence over an undated-time announcement for the same event.
   imported.sort((a, b) => Number(Boolean(b.row.schedule?.time)) - Number(Boolean(a.row.schedule?.time)));
@@ -64,7 +67,7 @@ export function mergeCommunityCalendarEvents<T extends CalendarSourceEvent>(manu
     }
     result.push({ id: `bulletin-${date}-${row.id}`, eventDate: date, title: translated.title, location,
       ...(locale === "both" ? { englishTitle: translatedBulletinRow(row, "en").title } : {}),
-      canonical, description: translated.body, time, allDay: row.schedule?.allDay ?? false, bulletin: true, url: safeBulletinUrl(row.url), isSundayWorship: canonical === "주일예배" || canonical === "sundayworship" });
+      canonical, description: translated.body, time, allDay: row.schedule?.allDay ?? false, bulletin: true, url: safeBulletinUrl(row.url), isSundayWorship: canonical === "주일예배" });
   }
   return result.sort((a, b) => a.eventDate.localeCompare(b.eventDate) || (a.allDay ? "00:00" : a.time || "99:99").localeCompare(b.allDay ? "00:00" : b.time || "99:99") || a.title.localeCompare(b.title)).map(({ canonical, ...event }) => { void canonical; return event; });
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { MemberName } from "@/components/member-name";
 import { Check, ChevronDown, UserRoundPlus, X } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { assignPrayerLeader, resolvePrayerLine, searchPrayerLeaders, type PrayerLeader } from "@/lib/prayer-leaders";
@@ -53,7 +54,7 @@ export function PrayerLeaderPicker({ leaders, detail, pending, onChange }: Props
           {label && <span>{label}</span>}
           <span className="prayer-leader">
             {person?.avatar ? <MemberAvatar value={person.avatar} /> : <UserRoundPlus size={17} aria-hidden />}
-            <span>{name || t("prayerLeaderAdd")}{person?.avatar === null && <small>{t("prayerLeaderAmbiguous")}</small>}</span>
+            <span>{name ? <MemberName inline name={person?.name ?? name}>{name}</MemberName> : t("prayerLeaderAdd")}{person?.avatar === null && <small>{t("prayerLeaderAmbiguous")}</small>}</span>
             <ChevronDown size={16} aria-hidden />
           </span>
         </button>
@@ -81,7 +82,7 @@ export function PrayerLeaderPicker({ leaders, detail, pending, onChange }: Props
               disabled={pending || person.name.length > remaining}
               onClick={() => choose(person.name)}>
               {person.avatar && <MemberAvatar value={person.avatar} />}
-              <span>{person.name}{!person.avatar && <small>{t("prayerLeaderAmbiguous")}</small>}</span>
+              <span><MemberName inline name={person.name} />{!person.avatar && <small>{t("prayerLeaderAmbiguous")}</small>}</span>
               {selected.person === person && <Check size={18} aria-hidden />}
             </button>
           ))}

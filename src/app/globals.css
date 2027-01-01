@@ -128,6 +128,8 @@ html {
 
 html[data-text-size="small"] { font-size: 93.75%; }
 html[data-text-size="large"] { font-size: 112.5%; }
+html[data-text-size="larger"] { font-size: 150%; }
+html[data-text-size="largest"] { font-size: 200%; }
 
 body {
   margin: 0;
@@ -337,9 +339,10 @@ button:disabled {
   cursor: not-allowed;
 }
 
-button:focus-visible,
-summary:focus-visible {
-  outline: 3px solid rgba(47, 145, 181, 0.28);
+/* Accessible fallback for surfaces outside the editorial shell. More specific
+   component focus styles can still inset the indicator inside compact controls. */
+:where(a[href], button, summary, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid var(--interaction-border, var(--accent));
   outline-offset: 3px;
 }
 
@@ -2203,36 +2206,16 @@ tbody tr:hover {
 }
 
 .member-detail-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 55;
-  border: 0;
   background: rgba(23, 51, 59, 0.18);
   backdrop-filter: blur(2px);
-  cursor: default;
 }
 
 .member-detail-modal {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  z-index: 56;
-  width: min(760px, calc(100vw - 36px));
-  max-height: calc(100vh - 36px);
+  width: min(760px, 100%);
   overflow: auto;
-  transform: translate(-50%, -46%) scale(0.96);
-  opacity: 0;
-  pointer-events: none;
-  transition:
-    opacity 180ms ease,
-    transform 220ms ease;
 }
 
-.member-detail-modal.open {
-  transform: translate(-50%, -50%) scale(1);
-  opacity: 1;
-  pointer-events: auto;
-}
+.member-detail-modal .member-rate-heading { flex-wrap: wrap; }
 
 .member-detail-modal .management-form {
   gap: 12px;
@@ -2421,12 +2404,23 @@ tbody tr:hover {
 }
 
 .ministry-label-list {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
+.ministry-label-list legend {
+  padding: 0 0 8px;
+  color: var(--muted);
+  font-size: .875rem;
+}
+
 .ministry-label-chip {
+  max-width: 100%;
   display: inline-flex;
   align-items: center;
   cursor: pointer;
@@ -2444,20 +2438,26 @@ tbody tr:hover {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 34px;
+  min-height: 44px;
   border: 1px solid var(--line);
   border-radius: 999px;
-  padding: 0 12px;
+  padding: 8px 12px;
   background: #ffffff;
   color: var(--muted);
   font-size: 0.82rem;
   font-weight: var(--font-weight-ui);
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
   transition:
     background 160ms ease,
     border-color 160ms ease,
     color 160ms ease,
     transform 160ms ease;
+}
+
+.ministry-label-chip input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .ministry-label-chip:hover span {
@@ -2924,7 +2924,7 @@ tbody tr:hover {
 
   .new-family-table {
     min-width: 0;
-    table-layout: fixed;
+    table-layout: auto;
   }
 
   .new-family-table thead {
@@ -2944,8 +2944,9 @@ tbody tr:hover {
     white-space: normal;
   }
 
+  /* Let the longest status set this column, leaving the remaining width for names. */
   .new-family-table .new-family-status-cell {
-    width: 6.5rem;
+    width: 1%;
   }
 
   .new-family-table :is(th, td).new-family-action-cell {
@@ -2958,9 +2959,10 @@ tbody tr:hover {
 
   .new-family-table .member-name-cell strong,
   .new-family-mobile-meta {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow: visible;
+    white-space: normal;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
   }
 
   .new-family-mobile-meta {
@@ -3005,6 +3007,13 @@ tbody tr:hover {
 .new-family-detail-list dd {
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+@media (max-width: 360px) {
+  .new-family-management-modal .new-family-detail-list:lang(en) div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
 }
 
 .new-family-side-form {
@@ -5251,7 +5260,7 @@ tbody tr:hover {
 .bulletin-caption { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 20px; }
 .bulletin-caption h2 { margin: 0; font-size: 18px; line-height: 1.5; overflow-wrap: anywhere; }
 .bulletin-caption time { color: var(--muted); font-size: 13px; }
-.bulletin-image { display: block; width: 100%; height: auto; }
+.bulletin-image { --card-ratio: 3 / 4; }
 .management-form.bulletin-upload { grid-template-columns: minmax(0, 1fr); gap: 24px; margin: 0 0 36px; padding: 4px 0 28px; border: 0; border-bottom: 1px solid var(--line); }
 .bulletin-upload h2 { margin: 0; font-size: 18px; line-height: 1.4; }
 .bulletin-upload-fields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; }
@@ -5262,7 +5271,7 @@ tbody tr:hover {
 .bulletin-upload input[type="file"] { padding: 12px; background: var(--surface); }
 .bulletin-upload input::file-selector-button { font: inherit; font-weight: var(--font-weight-ui); color: var(--ink); background: var(--soft); border: 1px solid var(--line); border-radius: 4px; padding: 7px 12px; margin-right: 12px; cursor: pointer; }
 .bulletin-upload .meta { margin: 0; font-size: 12px; line-height: 1.7; }
-.bulletin-upload-preview { width: 100%; max-height: 420px; object-fit: contain; }
+.bulletin-upload-preview > img { max-height: 420px; }
 @media (max-width: 640px) {
   .bulletin-upload-fields { grid-template-columns: minmax(0, 1fr); }
   .bulletin-heading { align-items: flex-start; gap: 20px; margin-bottom: 24px; }
@@ -5429,7 +5438,7 @@ button.prayer-source-link::after { display: none; }
 }
 
 .snapshot-member-row > .snapshot-member-name,
-.snapshot-member-row > .snapshot-status {
+.snapshot-member-row .snapshot-status {
   min-height: 34px;
   border: 1px solid rgba(47, 145, 181, 0.13);
   background: rgba(255, 255, 255, 0.9);
@@ -5884,7 +5893,7 @@ button.prayer-source-link::after { display: none; }
 }
 
 .permission-row:focus-visible {
-  outline: 2px solid rgba(47, 145, 181, 0.3);
+  outline: 2px solid var(--interaction-border);
   outline-offset: 2px;
 }
 
@@ -6299,11 +6308,7 @@ button.prayer-source-link::after { display: none; }
   .attendance-check-controls {
     align-items: stretch;
     width: 100%;
-  }
-
-  .attendance-check-controls {
-    flex-direction: row;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: 8px;
   }
 
@@ -6315,8 +6320,8 @@ button.prayer-source-link::after { display: none; }
   }
 
   .attendance-check-controls > .segmented .segment {
-    flex: 1 1 0;
-    min-width: 0;
+    flex: 1 0 auto;
+    min-width: 44px;
     padding-inline: 5px;
     font-size: 0.72rem;
   }
@@ -6374,24 +6379,6 @@ button.prayer-source-link::after { display: none; }
   .member-detail-backdrop,
   .confirm-modal-backdrop {
     overscroll-behavior: contain;
-  }
-
-  .member-detail-modal {
-    top: auto;
-    right: 10px;
-    bottom: 10px;
-    left: 10px;
-    width: auto;
-    max-height: min(86dvh, calc(100dvh - 24px));
-    padding: 16px;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    -webkit-overflow-scrolling: touch;
-    transform: translateY(22px) scale(0.98);
-  }
-
-  .member-detail-modal.open {
-    transform: translateY(0) scale(1);
   }
 
   .member-detail-modal .management-form {
@@ -6588,18 +6575,6 @@ button.prayer-source-link::after { display: none; }
 
   .snapshot-mini-metrics strong {
     font-size: 0.98rem;
-  }
-
-  .group-attendance-snapshot-grid.two-events .snapshot-grid-row {
-    grid-template-columns: minmax(94px, 1fr) repeat(2, minmax(64px, 0.46fr));
-  }
-
-  .group-attendance-snapshot-grid.single-event .snapshot-grid-row {
-    grid-template-columns: minmax(94px, 1fr) minmax(70px, 0.46fr);
-  }
-
-  .group-attendance-snapshot-grid.combined-events .snapshot-grid-row {
-    grid-template-columns: minmax(0, 1fr) 44px repeat(2, minmax(0, 0.62fr));
   }
 
   .snapshot-member-row > .snapshot-member-name {
@@ -7160,7 +7135,7 @@ button.prayer-source-link::after { display: none; }
 
 :root[data-theme="dark"] .statistics-table-row,
 :root[data-theme="dark"] .snapshot-member-row > .snapshot-member-name,
-:root[data-theme="dark"] .snapshot-member-row > .snapshot-status {
+:root[data-theme="dark"] .snapshot-member-row .snapshot-status {
   background: var(--surface);
   color: var(--ink);
 }
@@ -7289,7 +7264,7 @@ button.prayer-source-link::after { display: none; }
 :root[data-theme="dark"] .attendance-type-action,
 :root[data-theme="dark"] .attendance-toggle,
 :root[data-theme="dark"] .snapshot-member-row > .snapshot-member-name,
-:root[data-theme="dark"] .snapshot-member-row > .snapshot-status,
+:root[data-theme="dark"] .snapshot-member-row .snapshot-status,
 :root[data-theme="dark"] .reason-details,
 :root[data-theme="dark"] .snapshot-empty-row {
   background: var(--surface);
@@ -7460,14 +7435,13 @@ button.prayer-source-link::after { display: none; }
 .prayer-template-controls summary { cursor: pointer; font-weight: var(--font-weight-ui); padding-block: 4px; }
 .prayer-template-fields { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(0, 1fr); gap: 16px; align-items: end; margin-top: 16px; }
 .prayer-template-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
-.prayer-template-buttons button { gap: 8px; }
+.prayer-template-buttons button { gap: 8px; min-width: 44px; min-height: 44px; }
 .prayer-template-options { display: flex; flex-wrap: wrap; gap: 12px 24px; margin-top: 20px; }
 .management-form .prayer-template-reset { display: flex; align-items: center; gap: 10px; margin: 0; line-height: 1.6; }
 .management-form .prayer-template-reset input { width: 18px; height: 18px; min-height: 0; flex: 0 0 18px; }
 @media (max-width: 640px) {
   .prayer-template-fields { grid-template-columns: minmax(0, 1fr); }
   .prayer-template-controls { padding: 16px; }
-  .prayer-template-buttons button { min-height: 42px; }
 }
 
 .prayer-creation-modes { display: flex; gap: 4px; padding: 4px; margin: 0 0 28px; width: min(100%, 400px); border: 1px solid var(--line); border-radius: 8px; }
@@ -7479,7 +7453,8 @@ button.prayer-source-link::after { display: none; }
 .prayer-generation-heading { margin-bottom: 24px; }
 .prayer-generation-history > summary { cursor: pointer; font-weight: var(--font-weight-ui); padding: 4px 0 16px; }
 .prayer-generation-panel[hidden] { display: none; }
-.prayer-generation-song-row { display: grid; grid-template-columns: minmax(0, 1fr) 40px 40px; align-items: end; gap: 4px; }
+.prayer-generation-song-row { display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px; align-items: end; gap: 8px; }
+.prayer-generation-song-row > label { min-width: 0; }
 .prayer-generation-song-row small { grid-column: 1 / -1; }
 .prayer-archive-open { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 8px; background: transparent; border: none; color: var(--interaction-ink); cursor: pointer; font: inherit; font-size: 14px; }
 .prayer-archive-open:is(:hover, :active) { background: var(--interaction-hover); }
@@ -7487,7 +7462,17 @@ button.prayer-source-link::after { display: none; }
 .prayer-archive .prayer-leader-results button { padding: 12px 8px; border-bottom: 1px solid var(--line); }
 .prayer-archive .prayer-leader-results svg { color: var(--interaction-ink); }
 .prayer-archive .prayer-leader-results small { margin-top: 2px; font-size: 13px; }
-.prayer-generation-song-row .prayer-icon-button { width: 40px; height: 44px; margin-bottom: 0; }
+.prayer-generation-song-row .prayer-icon-button { width: 44px; min-width: 44px; height: 44px; min-height: 44px; margin-bottom: 0; }
+@media (max-width: 340px) {
+  .prayer-generation-song-row > label { grid-column: 1 / -1; }
+  .prayer-generation-song-row > button:first-of-type { grid-column: 2; }
+  .prayer-generation-song-row > button:last-of-type { grid-column: 3; }
+}
+@media (min-width: 341px) and (max-width: 480px) {
+  :root:is([data-text-size="large"], [data-text-size="larger"], [data-text-size="largest"]) .prayer-generation-song-row > label { grid-column: 1 / -1; }
+  :root:is([data-text-size="large"], [data-text-size="larger"], [data-text-size="largest"]) .prayer-generation-song-row > button:first-of-type { grid-column: 2; }
+  :root:is([data-text-size="large"], [data-text-size="larger"], [data-text-size="largest"]) .prayer-generation-song-row > button:last-of-type { grid-column: 3; }
+}
 .prayer-generation-song-groups fieldset > .secondary-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; }
 .prayer-generation-heading, .prayer-generation-history-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .prayer-generation-heading > div { min-width: 0; }
@@ -7554,15 +7539,17 @@ button.prayer-source-link::after { display: none; }
 .prayer-score-content h2 { font-size: 18px; margin: 0; overflow-wrap: anywhere; }
 .prayer-score-toolbar { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .prayer-score-toolbar span { min-width: 48px; text-align: center; font-size: 14px; }
-.prayer-score-stage { height: min(70dvh, 900px); overflow: auto; overscroll-behavior: contain; background: var(--soft); }
-.prayer-score-stage img { display: block; max-width: none; height: auto; margin-inline: auto; }
-.prayer-score-stage p { padding: 16px; }
-@media (max-width: 640px) {
-  .prayer-score-dialog { inset: 0; margin: 0; width: 100%; height: 100dvh; max-height: none; border: 0; border-radius: 0; overflow: hidden; }
+.prayer-score-stage { height: min(70dvh, 900px); overflow: auto; overscroll-behavior: contain; background: #14161a; }
+.prayer-score-stage [data-media] { background: transparent; color: #f4f3ef; min-height: 100%; }
+.prayer-score-stage [data-media="pending"] { height: 100%; }
+.prayer-score-stage [data-media] img { aspect-ratio: auto; }
+.prayer-score-stage [data-media="ready"] img { background: white; }
+@media (max-width: 640px), (orientation: landscape) and (max-height: 480px) {
+  .prayer-score-dialog { inset: 0; margin: 0; width: 100%; height: 100vh; height: 100dvh; max-height: none; border: 0; border-radius: 0; overflow: hidden; }
   .prayer-score-content { box-sizing: border-box; height: 100%; min-width: 0; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); gap: 0; grid-template-rows: auto auto minmax(0, 1fr); }
   .prayer-score-content header { min-width: 0; padding: 8px max(8px, env(safe-area-inset-right)) 8px max(8px, env(safe-area-inset-left)); }
   .prayer-score-content h2 { min-width: 0; font-size: 16px; }
-  .prayer-score-content header button { flex-shrink: 0; }
+  .prayer-score-content header button { flex-shrink: 0; min-width: 44px; min-height: 44px; }
   .prayer-score-toolbar { padding: 4px 0 8px; gap: 4px; border-bottom: 1px solid var(--line); }
   .prayer-score-toolbar span { min-width: 40px; font-size: 13px; }
   .prayer-score-stage { min-width: 0; min-height: 0; height: 100%; }
@@ -7625,7 +7612,7 @@ button.prayer-source-link::after { display: none; }
   .unregistered-account-row { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .unregistered-account-row button { width: 100%; }
 }
-.web-bulletin { max-width: 760px; margin: 20px auto; overflow-wrap: anywhere; color: var(--ink); }
+.web-bulletin { --bulletin-row-title: 1rem; --bulletin-row-body: .9375rem; max-width: 760px; margin: 20px auto; overflow-wrap: anywhere; color: var(--ink); }
 .web-bulletin-language { display: flex; justify-content: flex-end; flex-shrink: 0; }
 .web-bulletin-title-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .web-bulletin-title-top > p { min-width: 0; }
@@ -7665,12 +7652,13 @@ button.prayer-source-link::after { display: none; }
 .web-bulletin-section h3 span { font-size: 12px; color: var(--accent); font-variant-numeric: tabular-nums; }
 .web-bulletin-row { padding: 16px 0; border-bottom: 1px solid var(--line); }
 .web-bulletin-row:last-child { border-bottom: 0; }
-.web-bulletin-row h4 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; margin: 0; font-size: 1rem; line-height: 1.5; font-weight: var(--font-weight-ui); }
+.web-bulletin-row h4 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; margin: 0; font-size: var(--bulletin-row-title); line-height: 1.5; font-weight: var(--font-weight-ui); }
 .web-bulletin-row-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
-.web-bulletin-row-content { margin-top: 8px; font-size: .9375rem; }
+.web-bulletin-row-content { margin-top: 8px; font-size: var(--bulletin-row-body); }
 .web-bulletin-row p { margin: 0; white-space: pre-wrap; line-height: 1.75; }
 .web-bulletin-row a { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; font-weight: var(--font-weight-ui); }
-.web-bulletin-row img { display: block; max-width: 100%; max-height: 640px; object-fit: contain; margin-top: 16px; }
+.web-bulletin-row [data-media] { margin-top: 16px; }
+.web-bulletin-row [data-media] > img { max-height: 640px; }
 .web-bulletin-order { display: block; padding: 12px 0; }
 .web-bulletin-praise > summary {
   margin-block: -10px;
@@ -7907,14 +7895,12 @@ button.prayer-source-link::after { display: none; }
   .web-bulletin-editor-nav button { padding: 8px 4px; gap: 4px; font-size: 13px; }
   .web-bulletin-row-fields { padding-inline: 0; }
   .web-bulletin-save > button { flex: 1; justify-content: center; }
-  .web-bulletin { margin: 12px 0; }
+  .web-bulletin { --bulletin-row-title: .9375rem; --bulletin-row-body: .875rem; margin: 12px 0; }
   .web-bulletin-title { padding: 16px 0; }
   .web-bulletin-title h2 { font-size: 21px; }
   .web-bulletin-reader-nav button { flex-direction: column; gap: 5px; font-size: 12px; padding: 9px 2px; }
   .web-bulletin-person { font-size: .8125rem; }
   .web-bulletin-section { padding: 16px 0; }
-  .web-bulletin-row h4 { font-size: .9375rem; }
-  .web-bulletin-row-content { font-size: .875rem; }
 }
 .bulletin-english-editor { display: grid; gap: 20px; min-width: 0; }
 .bulletin-english-row { display: grid; gap: 16px; padding: 20px 0; border-top: 1px solid var(--line); min-width: 0; }

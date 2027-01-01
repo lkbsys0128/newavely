@@ -1,5 +1,7 @@
 "use client";
 
+import { PageShare } from "@/components/prayer-share";
+
 import Link from "next/link";
 import { ArrowDownRight, ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
@@ -116,7 +118,7 @@ export function CalendarMonthDates({ days, selected, events, onSelect }: {
           data-tab-swipe=""
           aria-pressed={day.dateKey === selected}
           aria-current={day.isToday ? "date" : undefined}
-          aria-label={t("calendarDateEvents").replace("{date}", fullDateFormat.format(day.date)).replace("{count}", String(items.length))}
+          aria-label={[t("calendarDateEvents").replace("{date}", fullDateFormat.format(day.date)).replace("{count}", String(items.length)), day.isToday ? t("bulletinCalendarToday") : ""].filter(Boolean).join(" · ")}
           tabIndex={day.dateKey === selected ? 0 : -1}
           key={day.dateKey}
           onClick={() => onSelect(day.dateKey)}
@@ -165,7 +167,13 @@ function CalendarEvents({ items, renderActions }: { items: CalendarEventItem[]; 
             {item.href && <Link href={item.href}>{t("calendarOpenRecord")}<ArrowUpRight size={14} aria-hidden="true" /></Link>}
           </div>
         </details> : <div className={styles.eventHeading}>{marker}<EventCopy item={item} /></div>}
-        {renderActions(item)}
+        <div style={{display:"flex",alignItems:"flex-start",gap:4}}>
+          {item.type !== "birthday" && !item.isPlanned && <div className={styles.eventActions}><PageShare title={item.title}
+            description={item.bulletin ? undefined : t("shareTeamText")}
+            text={[item.title,item.dateKey,item.time].filter(Boolean).join("\n")}
+            buildLink={item.bulletin ? origin=>new URL("/bulletin",origin).href : undefined} /></div>}
+          {renderActions(item)}
+        </div>
       </li>;
     })}
   </ul>;

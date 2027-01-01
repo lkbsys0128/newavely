@@ -6,9 +6,9 @@
 
 ## 역할 체험 환경
 
-`main` 검사와 운영 배포 성공 후 `Sync role lab`이 해당 버전의 공개 기능 상태와 테스트 DB 마이그레이션·정책을 확인하고 동일한 코드를 역할 체험 Preview로 배포합니다. 현재 `MEMBER_EXPERIENCE_ENABLED`의 켜짐·꺼짐만 자동 반영합니다. 운영 DB·인증 정보·외부 API 설정은 복사하지 않습니다. [동기화와 새 환경변수 분류](docs/role-lab.md#automatic-sync-after-merge)
+`Validate` CI와 일반 Vercel Preview는 운영 배포 검증만 수행합니다. 머지 후 역할 체험 환경은 자동 동기화하지 않습니다. 필요할 때만 운영 배포와 main push CI 통과를 확인하고 `Sync role lab`을 main에서 수동 실행하세요. 기존 체험 환경은 마지막 동기화 상태로 유지되며 운영 DB·인증 정보·외부 API 설정은 복사하지 않습니다. [동기화와 새 환경변수 분류](docs/role-lab.md#automatic-sync-after-merge)
 
-GitHub Actions 전용 Secret `ROLE_LAB_DB_URL`에는 테스트 프로젝트 Session pooler(5432) 주소만 등록합니다. Vercel이나 클라이언트에는 설정하지 않습니다. PR에서 SQL을 먼저 검사하며 열·인덱스 추가, RLS를 켜는 새 테이블, 제한된 호출자 권한 함수는 머지 후 테스트 DB에 자동 적용합니다. 삭제·권한 변경 등은 머지 전에 검토한 파일만 Actions 변수 `ROLE_LAB_SQL_APPROVALS`로 승인합니다. 운영 DB는 자동 적용 대상이 아닙니다. [적용 범위 및 재실행](docs/role-lab.md#test-database-migrations)
+운영 PR은 번호 연속성, 기존 SQL 이력 불변, migration guard 및 트랜잭션 경계를 검사합니다. 운영 DB에 SQL을 자동 적용하지 않습니다. 역할 체험을 수동 동기화할 때에만 테스트 프로젝트의 GitHub Actions Secret `ROLE_LAB_DB_URL`(Session pooler 5432)과 `ROLE_LAB_SQL_APPROVALS`를 사용합니다. 위험 SQL은 테스트 DB 실행 전 정확한 파일 해시로 승인해야 하며 기존 동기화의 보호 정책을 유지합니다. [적용 범위 및 재실행](docs/role-lab.md#test-database-migrations)
 
 자동 정리는 전용 GitHub App과 저장소 Actions Secret `ROLE_LAB_APP_PRIVATE_KEY`를 사용합니다. 역할 체험 배포 검증 후 필요할 때만 설치 토큰을 발급해 이번 변경에 추가되고 테스트 DB 이력까지 일치하는 임시 승인만 제거합니다. 인증 실패 시 승인을 유지하며 개인 토큰으로 대체하지 않습니다. Vercel 환경변수는 필요 없습니다. [설정과 재시도](docs/role-lab.md#temporary-approval-cleanup)
 
@@ -49,11 +49,10 @@ Draft/public separation, administrator access, audit records, and optimistic ver
 ## Global Seasonal Theme
 
 Apply `db/066_global_seasonal_setting.sql` after 065 and before deploying the global seasonal setting UI.
-Only registered active/care owners can change the site-wide auto/on/off default.
-The default refreshes within one minute on open visible pages; writes are audited and version-checked.
-All visitors can override it on their own browser using the menu's seasonal icon.
-Personal on/off choices use `newavely-seasonal-personal-v1` local storage and never write to the DB.
-Choosing Site default removes that override. Legacy personal storage keys remain ignored.
+Only registered active/care owners can change the site-wide setting. Personal on/off choices use
+`newavely-seasonal-personal-v1` in this browser and never write to the DB.
+On and the default follow the [Seattle holiday calendar](docs/seasonal-theme.md).
+The header mark and home illustration change together. Installed PWA branding stays Newavely year-round.
 English sermon reading routes always disable seasonal decorations, regardless of either setting.
 No additional environment variables are required.
 
@@ -198,18 +197,51 @@ PostgreSQL 17 이상에서 119 다음에 아래 순서로 테스트 DB 검증 �
 10. `db/129_restore_group_year.sql`은 128 이후 별도 검토를 거쳐 단일 트랜잭션으로 적용합니다. [이전 순 편성 복원](docs/group-years.md#이전-순-편성-복원)은 **129 적용 후에 실행한 전환**부터 최고관리자가 사용할 수 있습니다. 적용 자체는 기존 보관본, 순 배정, 운영 연도를 바꾸지 않습니다.
 11. `db/130_welcome_group_leaders.sql`은 129 이후 배포 전에 단일 트랜잭션으로 적용합니다. 연도별 편성에서 활동·돌봄 상태인 웰컴팀원의 순장 배정을 허용합니다. 기존 권한과 부순장 제한을 유지하며, 적용 시 초안 저장이나 순 전환은 실행하지 않습니다.
 12. `db/131_group_year_draft_save_guard.sql`은 130 이후 단일 트랜잭션으로 적용합니다. 순 편성 초안을 저장할 때 현재 편성 행과 편집자가 읽은 버전이 모두 일치해야 합니다. 적용 시 기존 초안과 순 배정은 그대로 유지됩니다.
-13. `db/132_approved_slides_v2.sql`은 131 이후 단일 트랜잭션으로 적용하는 광고 제작 대기열입니다. 초기 상태는 비활성이며, [분리 검증 및 복구 절차](docs/approved-slides-release.md)를 확인한 뒤 별도 승인 전에는 광고 제작 경로나 외부 연동을 활성화하지 않습니다.
+13. `db/132_approved_slides_v2.sql`은 이전 광고 실험의 마이그레이션 이력입니다. [뉴웨이블리 자체 제작](docs/approved-slides-release.md)에서는 사용하지 않습니다.
 14. `db/133_prayer_song_archive.sql`은 132 이후 적용합니다. 기도회 AI 자료 조회에 지난 90일의 동일 제목·단일 가사 링크 후보를 추가합니다. 보관함은 기존 기도회 읽기 권한을 그대로 사용하며 별도 키나 데이터 복사는 필요 없습니다.
 15. `db/134_worship_song_archive.sql`은 133 이후 적용합니다. 예배 준비의 콘티 편집에서 지난 곡과 날짜별 송폼을 찾아 추가할 수 있습니다. 관리자 이상이 검토한 JSON을 같은 화면에서 가져옵니다. 같은 곡·날짜·키·송폼은 한 번만 저장하며, 주간 콘티와 별도로 보관합니다.
 16. `db/135_prayer_hybrid.sql`은 134 이후 적용합니다. 기도회 보관함에서 선택한 찬양은 과거 순서지 원본과 대조해 고정하고 새 곡과 당일 말씀만 조사합니다. 기존 요청과 저장 권한은 유지하며 새 환경변수는 없습니다.
 17. `db/136_guard_member_test_account.sql`은 135 이후 단일 트랜잭션으로 적용합니다. 활동·돌봄 상태의 등록 최고관리자/관리자만 테스트 계정 표시를 설정·해제할 수 있으며, 직접 DB API 요청에도 같은 제한을 적용합니다. 기존 표시와 일반 교적 수정은 유지하며, 신뢰된 서버 전용 유지보수는 기존 권한으로 수행합니다. 운영 적용 전 별도 승인 및 격리 DB 검증이 필요합니다.
-18. `db/137_approved_slides_gateway_jwt.sql`은 136 이후 적용합니다. v2 전용 DB→Edge 콜백에 같은 프로젝트의 유효한 서명된 익명 JWT를 붙이고 JWT 게이트웨이 검증을 유지합니다. 새 경로는 비활성 상태로 유지하며 기존 작업·권한·자동화·버킷과 운영 환경은 변경하지 않습니다. [분리 검증 및 복구 절차](docs/approved-slides-release.md)를 따릅니다.
+18. `db/137_approved_slides_gateway_jwt.sql`은 이전 광고 실험의 마이그레이션 이력입니다. [뉴웨이블리 자체 제작](docs/approved-slides-release.md)에서는 사용하지 않습니다.
 19. `db/138_archive_confirmed_worship_songs.sql`은 137 이후 적용합니다. 콘티 확정과 같은 트랜잭션에서 곡 제목, 키와 송폼을 해당 예배 주일 날짜로 자동 보관합니다. 초안과 기존 확정 콘티는 가져오지 않으며 과거 보관본을 유지합니다. 같은 곡·날짜·키·파트 순서는 중복 저장하지 않습니다. 운영 적용 전 격리 DB 검토가 필요합니다.
 
 20. `db/139_revise_group_year.sql`은 138 이후 적용합니다. [현재 순 편성 수정](docs/group-years.md)은 관리자·최고관리자 전용이며, SQL 적용 자체는 순이나 멤버 권한을 변경하지 않습니다.
-21. `db/140_approved_slides_delivery_queue.sql`은 139 이후 적용합니다. 기존 HTTP 전달은 기본값을 유지합니다. 검토된 queue 경로만 암호문을 저장하고 직무별 durable worker가 처리하며, 운영 활성화와 비밀 설정은 별도 승인 대상입니다. [검증 절차](docs/approved-slides-release.md#선택적-db-pull-방식).
+21. `db/140_approved_slides_delivery_queue.sql`은 이전 광고 실험의 마이그레이션 이력입니다. [뉴웨이블리 자체 제작](docs/approved-slides-release.md)에서는 사용하지 않습니다.
 
-22. `db/141_music_team_workspace.sql`은 140 이후 적용합니다. 찬양팀 로테이션·참석 응답·콘티 버전별 개인 연습 확인·회고의 비공개 신규 저장 구조를 추가합니다. 기존 콘티, 회원, 예배 담당 배정 및 자료는 수정하지 않습니다. 역할 체험 신규 SQL 별도 승인 및 격리 검증이 끝날 때까지 실행하지 않습니다.
+22. `db/141_worship_cue_edits.sql`은 140 이후 적용합니다. 기존 예배 준비 편집 권한으로 열린 주일의 큐시트 시간, 마이크·화면 지시, 진행 메모와 역할별 안내를 별도로 저장합니다. 저장 내용은 큐시트를 열람할 수 있는 사용자에게 표시됩니다. 원본 주보·콘티·예배 담당자, 열람 범위는 기존 경로에서 관리합니다.
+23. `db/142_web_push.sql`은 141 이후 적용합니다. 기기별 선택 구독과 발송 기록은 서버 전용입니다. [운영 키와 발송 주기](docs/pwa-installation.md#웹-푸시)를 확인하세요.
+
+24. `db/143_attendance_reason_delete.sql`은 142 이후 앱 배포 전에 적용합니다. 출석 사유와 날짜별 회차 삭제는 로그인 사용자 전용 RPC에서 권한 확인과 감사 기록을 함께 처리합니다. 개별 출석 권한은 기존 위임 RPC를 사용합니다. 연결된 모임이 있으면 삭제를 차단하고, 순장은 직접 만든 회차에 다른 순 기록이 없을 때만 삭제할 수 있습니다. 직접 쓰기 권한은 추가하지 않습니다.
+25. `db/144_worship_cue_order.sql`은 143 이후 앱 배포 전에 적용합니다. 기존 큐시트 저장 RPC에 순서 변경·직접 추가·제외를 위한 입력 검증을 더합니다. 기존 편집 권한과 주일별 저장·버전 검사를 그대로 사용합니다.
+26. `db/145_worship_cue_restore.sql`은 144 이후 앱 배포 전에 적용합니다. 큐시트에서 제외한 기본 항목의 위치를 주일별로 검증·저장합니다. 기존에 위치 기록이 없는 항목은 기본 순서의 이웃을 기준으로 복원합니다. 기존 기록을 일괄 변경하지 않습니다.
+27. `db/146_staff_attendance_delete_visibility.sql`은 145 이후 적용합니다. 순장이 회차 관리를 열면 본인 생성 여부, 담당 범위 밖 기록과 연결된 모임 유무를 종합한 삭제 가능 여부만 조회합니다. 삭제 시에는 143 RPC가 다시 검사합니다.
+28. `db/147_worship_cue_assignee.sql`은 146 이후 적용합니다. 큐시트에 직접 추가한 항목만 담당자 이름 또는 역할·팀을 선택할 수 있습니다. 교적이나 팀 권한은 변경하지 않습니다.
+29. `db/148_assistant_attendance_delete.sql`은 147 이후 적용합니다. 부순장도 같은 날짜의 예배·순모임 회차를 모두 직접 만들었고 다른 순 기록이나 연결된 모임이 없을 때만 삭제할 수 있습니다. 회차 생성은 여전히 별도 출석 관리 권한이 필요합니다.
+30. `db/149_staff_group_year_drafts.sql`은 148 이후 적용합니다. 등록된 순장이 다음 연도 공동 초안만 읽고 저장할 수 있습니다. 운영 전환·현재 편성 변경·복원 및 과거 기록·전체 출석률 조회 권한은 그대로 유지합니다. 운영 적용 전 별도 SQL 승인 및 격리 검증이 필요합니다.
+31. `db/150_group_year_transition_guard.sql`은 149 이후 적용합니다. 연도 전환·복원 정보 저장·이전 연도 복원 시 대상 연도와 편성 버전이 일치하는 한 행만 변경합니다. 적용 자체로 초안이나 현재 편성이 바뀌지 않습니다.
+32. `db/151_member_participation.sql`은 150 이후 적용합니다.
+33. `db/152_announcement_audio.sql`은 151 이후 앱 배포 전에 적용합니다. 주간 광고에 피아노 연주와 음악 재생을 선택하고 확정하면 큐시트에 반영합니다. 광고 열람 권한이 없는 찬양팀에는 연주가 필요한 구역과 구역 내 번호만 제공합니다. 기존 주간 광고와 템플릿은 변경하지 않습니다.
+34. `db/153_monthly_new_family_graduates.sql`은 152 이후 적용합니다. 웰컴팀의 새가족 월별 수료 광고 명단을 저장합니다. 기존 멤버 전환 상태는 변경하지 않으며, 열린 주일의 광고 편집자만 해당 월 이름을 불러와 초안으로 저장할 수 있습니다. 운영 DB 적용은 별도 승인 후 진행합니다.
+35. `db/154_worship_cue_views.sql`은 153 이후에 적용합니다. 주일별 담당자 보기의 강조와 안내를 기존 큐시트 편집 권한과 버전 검사로 저장합니다. 이름별 설정은 이름 대신 기준 순서에 연결되어 해당 순서의 담당자가 바뀌면 함께 이동합니다.
+36. `db/155_leader_attendance.sql`은 154 이후 적용합니다. 웰컴팀·관리자·최고관리자가 주일 예배의 지정된 교역자 및 리더 출석만 변경합니다. 변경과 감사 기록은 한 트랜잭션으로 저장하며 테이블 권한은 추가하지 않습니다.
+37. `db/156_bulk_edit_members.sql`은 155 이후 적용합니다. 관리자·최고관리자만 멤버 최대 200명의 상태·배정 순·세례/등록을 일괄 수정합니다. 본인·관리자급·연결된 승인 대기 계정·병합 계정은 제외하며, 변경 전 값 검증과 멤버별 감사 기록을 한 트랜잭션에서 처리합니다. 별도 환경변수는 없습니다.
+38. `db/157_member_rotations.sql`은 156 이후 적용합니다. 나의 공간 → 내 순서에서 관리자·최고관리자가 대표기도(주일)·주간 큐티나눔(첫 날짜의 요일)을 각각 한 번 개설합니다. 교적에 연결된 2~100명이 매주 반복하며 명단에 관리자 또는 최고관리자가 한 명 이상 있어야 합니다. 명단 내 관리자만 명단을 관리하고, 변경 요청을 승인·반려합니다. 본인 요청은 직접 승인할 수 없습니다. 당사자끼리 먼저 합의한 뒤 요청하며 승인 전에는 순서가 유지됩니다. 승인 대기 중에는 명단을 재편할 수 없고 재편 시 이전 교환이 초기화됩니다. 기존 주보·예배 준비 명단에는 반영하지 않습니다.
+    - 열람·변경은 해당 명단의 교적과 계정이 모두 일치하는 참여자로 제한합니다. 비참여 운영자도 기존 일정에 접근할 수 없습니다. 명단에서 빠지면 더 이상 해당 일정 알림을 볼 수 없습니다.
+    - 홈 위젯은 선택 사항입니다. 대표기도는 이번·다음 주일, 주간 큐티나눔은 시작 요일 기준 현재·다음 담당자를 표시합니다. 달력에는 현재 명단의 지난 52회까지 표시됩니다. 전날 시애틀 오전 9시부터 담당자에게 알림을 표시하고 교환 시 양쪽에 새 날짜를 알립니다. 기존 담당 일정 알림 설정과 웹 푸시 작업을 사용합니다. 새 cron은 없습니다. 이전 앱으로 되돌리기 전에 신규 명단 개설·교환을 중단하고 108의 member_inbox_v2, 142의 web_push_claim 정의와 권한을 검토하여 복원해야 합니다. 명단을 삭제하지 마세요.
+
+39. `db/158_rotation_roster_only.sql`은 157 이후 적용합니다. 활성·돌봄 교적이 있지만 계정이 없는 멤버는 명단에만 표시합니다. 계정이 연결된 관리자가 한 명 이상 필요하며, 명단만 표시되는 멤버는 승인·열람·교환·알림 대상이 아닙니다. 계정이 나중에 연결되어도 기존 순서표 권한을 자동으로 부여하지 않습니다. 큐티 최초 개설 시에만 현재 담당 주간의 첫날(최대 6일 전)을 지정할 수 있습니다. 기존 순서표와 교적은 변경하지 않습니다.
+
+40. `db/159_worship_draft_ai.sql`은 158 이후 적용합니다. 현재 주일의 저장된 미확정 광고로 사회자 AI 초안을 만드는 독립 RPC를 추가합니다. 기존 AI 편집 권한과 시간당 12회 감사 기반 한도를 공유하며, 원본/대본 버전을 일치시킵니다. 미확정 명단과 개인 기록은 모델에 보내지 않으며 공개·확정 권한과 기존 RPC는 바뀌지 않습니다. 별도 환경변수나 Role Lab 동기화는 필요하지 않습니다.
+41. `db/160_bible_story_avatars.sql`은 159 이후 앱 배포 전에 적용합니다. 비공개 아바타 검증 함수에 성경 인물 10종과 장면 10종만 추가합니다. 기존 프리셋과 세 가지 테두리, 본인 전용 저장 RPC 및 프로필 공개 범위는 유지합니다.
+42. `db/161_member_profile_card.sql`은 160 이후 앱 배포 전에 적용합니다. 등록 멤버가 이름을 선택할 때 한 명의 이름·프리셋 사진·사역·순·오늘의 한마디만 조회합니다. ID가 없는 화면은 이름이 정확히 한 명과 일치해야 합니다. 운영 적용은 별도 승인이 필요합니다.
+43. `db/162_worship_music_editors.sql`은 161 이후 적용합니다. 열린 주일의 콘티 편집자끼리 이름만 표시합니다. 편집 화면이 보일 때 Supabase에 15초마다 갱신하며 60초 만료 후 다음 요청에서 정리합니다. 미저장 내용은 전송하지 않으며, 저장 시 기존 버전 검사를 유지합니다.
+44. `db/163_worship_song_segue.sql`은 162 이후 적용합니다. 기존 콘티 저장 함수에 바로 다음 곡으로 연결하는 선택값(`segue: true`)만 허용합니다. 마지막 곡에는 사용할 수 없고 기존 메모·콘티는 변경하지 않습니다.
+45. `db/164_worship_task_access.sql`은 163 이후 적용합니다. 예배 관련 팀과 해당 주 담당자는 전체 현황을 보고 자기 업무만 수정합니다. 예배운영팀은 큐시트와 슬라이드 상태, 사회자는 해당 주 대본 초안, 찬양 담당자는 해당 주 콘티를 편집합니다. 광고 승인·설교 원문·주보·게시·자료 동기화 권한은 별도입니다.
+46. `db/165_announcement_birthdays.sql`은 164 이후 적용합니다. 편집 가능한 주일의 주간광고에서만 해당 월 활성 멤버의 생일자 이름을 가져옵니다. 명단을 확인하고 초안을 저장해야 반영됩니다.
+47. `db/166_shared_worship_readers.sql`은 165 이후 적용합니다. 관리자 확인을 거친 기존 사역팀 명단과 공식 팀 배정에 이번 주 공통 대시보드·큐시트 열람 권한만 부여합니다. 기존 작업별 편집·승인 권한은 변경하지 않습니다.
+48. `db/167_member_team_batch.sql`은 166 이후 적용합니다. 관리자·최고관리자가 선택한 활동·돌봄 멤버 최대 200명의 실제 사역팀을 조회하고 팀별로 추가·해제합니다. 기존 단건 저장과 감사 기록을 사용하며 검토 중 변경이 있으면 일괄 취소합니다.
+
+49. `db/168_music_team_workspace.sql`은 167 이후 적용합니다. 찬양팀 로테이션·참석 응답·콘티 버전별 개인 연습 확인·회고의 비공개 신규 저장 구조를 추가합니다. 기존 콘티, 회원, 예배 담당 배정 및 자료는 수정하지 않습니다. 역할 체험 신규 SQL 별도 승인 및 격리 검증이 끝날 때까지 실행하지 않습니다.
 
 137번부터 새 변경 파일은 `node scripts/migration-guard.mjs NNN_name.sql`로 생성합니다. [중복 실행 방지 및 재확인 절차](docs/role-lab.md#migration-replay-prevention)를 따르세요. 운영 자동 적용은 하지 않습니다.
 
@@ -339,7 +371,7 @@ Node 22.7.0 / PGlite 0.5.15 환경에서 VM 기반 TypeScript 단위 검사와 �
 
 `/bulletin`은 로그인 없이 현재 게시된 주보 한 장을 보여줍니다. 등록된 `owner`/`admin`만 JPEG 또는 PNG(최대 3MB)를 올리거나 교체할 수 있습니다. 배포 전에 `db/050_public_bulletin.sql`을 049 다음에 실행하세요. 비공개 `bulletins` Storage 버킷과 정책, 감사 로그·버전 충돌 검사를 포함한 게시 RPC를 생성합니다. 새 환경 변수는 없습니다. 업로드 제한을 위해 Server Actions body limit은 4MB입니다.
 
-공개 조회는 전용 RPC와 현재 이미지에 대한 1시간 유효 서명 URL만 사용합니다. 과거 파일은 공개 목록에서 제외되고 비공개로 보관합니다(이미 발급된 서명 URL은 만료 전까지 유효). 파일 보관량은 Supabase Storage에 누적되며 **DB dump 백업에는 실제 이미지 파일이 포함되지 않습니다**. Storage 파일은 별도 백업이 필요합니다. 예시 이미지는 로컬의 Git 제외 파일 `public/bulletin-preview.jpeg`이며 배포하지 않습니다.
+공개 조회는 전용 RPC와 현재 이미지에 대한 1시간 유효 서명 URL만 사용합니다. 과거 파일은 공개 목록에서 제외되고 비공개로 보관합니다(이미 발급된 서명 URL은 만료 전까지 유효). 파일 보관량은 Supabase Storage에 누적되며 **DB dump 백업에는 실제 이미지 파일이 포함되지 않습니다**. Storage 파일은 별도 백업이 필요합니다. 개발용 이미지 주보 미리보기는 화면 언어에 맞는 주보 안내 이미지를 사용합니다. `public/bulletin-preview.jpeg`가 있으면 이 파일을 우선 표시합니다. 이 로컬 파일은 Git과 배포에서 제외합니다.
 
 ## 기도회 말씀 링크
 
@@ -841,6 +873,8 @@ npm run typecheck
 npm run build
 npm run test:a11y
 npm run test:routing
+node_modules/.bin/playwright-core install webkit
+npm run test:webkit
 git add .
 git commit -m "Describe the change"
 git push -u origin feature/my-change
@@ -851,6 +885,8 @@ git push -u origin feature/my-change
 `npm test`는 내부 링크와 역할별 메뉴를 검사합니다. 일반 앱 페이지를 추가할 때는 `scripts/routing-cases.mjs`에 비로그인으로 열었을 때 기대하는 화면이나 이동할 주소를 등록하세요. 누락된 페이지가 있으면 테스트가 실패합니다.
 
 `npm run test:routing`은 기존 개발 서버를 종료한 뒤 실행하세요. Validate에서도 로컬 개발 서버(127.0.0.1:3478)와 설치된 Chrome으로 직접 접속, 로그인 안내, 리다이렉트와 404를 확인합니다. 한국어 모바일과 영어 데스크톱에서 주보·기도회 노트와 관리 화면 탭의 방문 기록도 검사합니다. 데이터는 로컬 예시를 사용하며 실제 계정 로그인과 운영 DB 권한은 검사 범위에서 제외합니다.
+
+`npm run test:webkit`은 같은 로컬 서버를 사용하므로 `test:routing`이 끝난 뒤 실행하세요. 첫 실행과 Playwright 버전 변경 시 위 명령으로 WebKit을 설치합니다. Linux에서는 `node_modules/.bin/playwright-core install --with-deps webkit`으로 시스템 의존성도 설치할 수 있습니다. 모바일 WebKit에서 아이폰 홈 화면 실행을 모사하고 예배운영팀에서 지난 주일 선택, 큐시트 진입, 뒤로 가기 직후 새로고침, 선택한 주일의 가사 ZIP 다운로드와 다음 주일 이동을 검사합니다. 아이폰 실기기에서의 앱 종료 여부는 별도 확인이 필요합니다.
 
 `npm run test:a11y`는 설치된 Chrome과 로컬 개발 서버(127.0.0.1:3477)를 사용합니다. 기존 dev 서버를 종료한 뒤 실행하세요. Validate에서도 같은 명령으로 예시 화면을 다크모드(한국어 390px, 영어 1440px)에서 검사합니다. axe-core WCAG 2.0/2.1 A·AA 자동 위반, 입력 예시 반투명 처리 또는 가로 넘침이 있으면 실패합니다. 자동 판정이 어려운 항목은 별도로 집계하며 수동 검토가 필요합니다.
 

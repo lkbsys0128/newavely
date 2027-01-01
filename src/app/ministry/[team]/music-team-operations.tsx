@@ -6,7 +6,8 @@ import { z } from "zod";
 import { parseLocale, localeCookie, translate, type MessageKey } from "@/lib/i18n";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { isSunday, shiftWeek } from "@/lib/weekly-worship";
-import { ministryTeamHref, worshipHref } from "@/lib/worship-workspaces";
+import type { WorshipMusicPlan } from "@/lib/worship-music";
+import { ministryTeamHref } from "@/lib/worship-workspaces";
 import { readWorshipMusicPlan } from "../../worship/music-actions";
 import { TrackTitle } from "../../worship/worship-sequence";
 import css from "../../worship/worship.module.css";
@@ -78,19 +79,39 @@ async function saveMusicTeam(form: FormData) {
 }
 
 const formStyle = { display: "flex", alignItems: "end", flexWrap: "wrap", gap: 8, marginBlock: 10 } as const;
-const labelStyle = { display: "grid", gap: 5, flex: "1 1 10rem" } as const;
+const labelStyle = { minWidth: 0, display: "grid", gap: 5, flex: "1 1 10rem" } as const;
 function Hidden({ values }: { values: Record<string, string | number> }) {
   return <>{Object.entries(values).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}</>;
 }
-export async function MusicTeamOperations({ day, view, status }: { day: string; view: MusicTeamView; status?: string }) {
-  const locale = parseLocale((await cookies()).get(localeCookie)?.value);
-  const t = (key: MessageKey) => translate(locale, key);
+// Read-only examples for the existing development/Preview route. No member queries or save controls.
+function sampleWorkspace(day: string, plan: WorshipMusicPlan) {
+  const roster = ["예시윤", "김예슬", "박하랑"].map((name,index) => ({
+    id: "dfd92382-fafd-4abb-a5da-491a4797900" + index, name, editable: false,
+    parts: [["leader","vocal"],["keys"],["drums"]][index], practiceCount: Math.min(index+1,plan.songs.length),
+  }));
+  const data = {
+    day, firstDay: day, self: roster[0].id, canManage: false, canRespond: false, revision: plan.version,
+    songCount: plan.songs.length, roster, practice: [], notes: [], availability: [],
+    rotation: roster.map(row => ({day, member: row.id, part: row.parts[0]})),
+  };
+  return [{data,error:null},{plan}] as const;
+}
+
+async function readTeam(day: string, view: MusicTeamView) {
   const { user, supabase } = await getRequestAuth();
   if (!user) redirect("/");
-  const [workspace, planResult] = await Promise.all([
+  return Promise.all([
     supabase.rpc("read_music_team_workspace", { p_day: day }),
     view === "practice" ? readWorshipMusicPlan(day) : null,
   ]);
+}
+
+export async function MusicTeamOperations({ day, view, status, sample, prepHref }: {
+  day: string; view: MusicTeamView; status?: string; sample?: WorshipMusicPlan; prepHref: string;
+}) {
+  const locale = parseLocale((await cookies()).get(localeCookie)?.value);
+  const t = (key: MessageKey) => translate(locale, key);
+  const [workspace, planResult] = sample ? sampleWorkspace(day, sample) : await readTeam(day, view);
   if (workspace.error) return <section className={css.report} role="status" lang={locale}>
     <p>{t(workspace.error.code === "42501" ? "wwForbidden" : workspace.error.code === "PGRST202" ? "musicTeamStoragePending" : "wwUnavailable")}</p>
   </section>;
@@ -168,15 +189,15 @@ export async function MusicTeamOperations({ day, view, status }: { day: string; 
       </section>
     </>}
     {view !== "rotation" && <nav className={css.workspaceNav} style={{ display: "flex", flexWrap: "wrap", gap: 12, marginBlock: 16 }}>
-      {day > shiftWeek(space.firstDay, -52) && <Link href={operationsHref(shiftWeek(day, -1), view)} prefetch={false}>{t("wwPrevious")}</Link>}
+      {!sample && day > shiftWeek(space.firstDay, -52) && <Link href={operationsHref(shiftWeek(day, -1), view)} prefetch={false}>{t("wwPrevious")}</Link>}
       <time dateTime={day}>{day}</time>
-      {day < (view === "retrospective" ? space.firstDay : shiftWeek(space.firstDay, 3)) && <Link href={operationsHref(shiftWeek(day, 1), view)} prefetch={false}>{t("wwNext")}</Link>}
+      {!sample && day < (view === "retrospective" ? space.firstDay : shiftWeek(space.firstDay, 3)) && <Link href={operationsHref(shiftWeek(day, 1), view)} prefetch={false}>{t("wwNext")}</Link>}
     </nav>}
     {view === "practice" && <section className={css.report} aria-labelledby="team-practice-title">
       <h2 id="team-practice-title">{t("musicTeamPractice")}</h2>
       <p>{t("musicTeamPracticeHint")}</p>
       {plan && plan.version === space.revision && plan.songs.length > 0 ? <>
-        <Link href={worshipHref({ team: "music" }, day)} prefetch={false}>{t("worshipMusicTitle")}</Link>
+        <Link href={prepHref} prefetch={false}>{t("worshipMusicTitle")}</Link>
         {space.canRespond && <ul>{plan.songs.map((song, index) => <li key={index}>
           <TrackTitle title={song.title} index={index} songKey={song.key} />
           <form action={saveMusicTeam}>

@@ -4,6 +4,7 @@ import { seattleDate } from "@/lib/prayer-meetings";
 import { upcomingSunday } from "@/lib/sermons";
 import { isSunday } from "@/lib/weekly-worship";
 import { getRenderNavigation } from "@/lib/supabase/render-navigation";
+import { myCueNames } from "./my-assignments";
 import { readCue } from "./actions";
 import { CueSheet } from "./cue-sheet";
 
@@ -17,9 +18,11 @@ export default async function Page({ searchParams }: {searchParams: Promise<{dat
   const cue = await readCue(day);
   if (cue === "denied") redirect("/");
   if (cue === "locked") redirect("/worship/cue");
-  const nav = cue !== "failed" && !cue.team && day >= cue.current ? await getRenderNavigation() : null;
-  const canEditPrayer = nav?.role === "owner" || nav?.role === "admin" || !!nav?.access.includes("bulletin");
+  const nav = cue !== "failed" ? await getRenderNavigation() : null;
+  const mine = cue === "failed" ? [] : await myCueNames(cue, nav?.inboxMember);
+  const canEditPrayer = cue !== "failed" && !cue.team && !cue.shared && day >= cue.current &&
+    (nav?.role === "owner" || nav?.role === "admin" || !!nav?.access.includes("bulletin"));
   return <main className="main-content">
-    {cue === "failed" ? <LocalizedText id="wwError" /> : <CueSheet canEditPrayer={canEditPrayer} key={day} initial={cue} />}
+    {cue === "failed" ? <LocalizedText id="wwError" /> : <CueSheet canEditPrayer={canEditPrayer} key={day} initial={cue} myNames={mine} />}
   </main>;
 }

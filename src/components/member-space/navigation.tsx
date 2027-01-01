@@ -1,12 +1,12 @@
 "use client";
 import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
-import { NewYearGreeting } from "@/components/new-year-greeting";
+import { SeasonalGreeting } from "@/components/seasonal-greeting";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { ArrowUpRight, Bell, BookOpen, CalendarDays, ChevronDown, ChevronRight, Compass, House, Link2, ShieldCheck, UserRound, Users } from "lucide-react";
-import { useRef, type ReactNode } from "react";
-import { useScrollVisibility } from "../use-scroll-visibility";
+import { useEffect, useState, type ReactNode } from "react";
+import { confirmHomeInstall, watchInstallGuide } from "@/lib/pwa-install";
 import type { Actor, Sessions } from "@/lib/member-space";
 import { useLanguage } from "../language-provider";
 import { WaveLine } from "../wave-line";
@@ -15,33 +15,33 @@ import { Login, usePrivate } from "./common";
 export function BottomNav() {
   const path = usePathname();
   const { t, locale } = useLanguage();
-  const dockRef = useRef<HTMLElement>(null);
-  useScrollVisibility(dockRef, path, "(max-width: 760px) and (min-height: 501px)");
   if (path === "/role-lab" || path === "/worship/preview") return null;
   return (
-    <nav ref={dockRef} lang={locale} className="mx-bottom" aria-label={t("mxCommunity")}>
-      {(
-        [
-          ["/", "mxHome", House],
-          ["/bulletin", "mxBulletin", BookOpen],
-          ["/community", "mxCommunity", Users],
-          ["/space", "mxSpace", UserRound],
-        ] as const
-      ).map(([href, label, Icon]) => (
-        <Link
-          key={href}
-          href={href}
-          prefetch={false}
-          aria-label={t(label)}
-          aria-current={
-            path === href || (href !== "/" && path.startsWith(href + "/")) ? "page" : undefined
-          }
-        >
-          <Icon size={20} aria-hidden />
-          <span>{t(label)}</span>
-        </Link>
-      ))}
-    </nav>
+    <div className="mx-dock-space">
+      <nav lang={locale} className="mx-bottom" aria-label={t("mxCommunity")}>
+        {(
+          [
+            ["/", "mxHome", House],
+            ["/bulletin", "mxBulletin", BookOpen],
+            ["/community", "mxCommunity", Users],
+            ["/space", "mxSpace", UserRound],
+          ] as const
+        ).map(([href, label, Icon]) => (
+          <Link
+            key={href}
+            href={href}
+            prefetch={false}
+            aria-label={t(label)}
+            aria-current={
+              path === href || (href !== "/" && path.startsWith(href + "/")) ? "page" : undefined
+            }
+          >
+            <Icon size={20} aria-hidden />
+            <span>{t(label)}</span>
+          </Link>
+        ))}
+      </nav>
+    </div>
   );
 }
 
@@ -72,6 +72,9 @@ const guestShortcuts = [
 
 export function HomeScreenInstallGuide() {
   const { t, locale } = useLanguage();
+  const [visible, setVisible] = useState(false);
+  useEffect(() => watchInstallGuide(setVisible), []);
+  if (!visible) return null;
   return (
     <details className="home-screen-install-guide" lang={locale}>
       <summary>
@@ -98,6 +101,7 @@ export function HomeScreenInstallGuide() {
           </ol>
         </div>
         <p>{t("pwaBrowserNote")}</p>
+        <button type="button" onClick={confirmHomeInstall}>{t("pwaAlreadyInstalled")}</button>
       </div>
     </details>
   );
@@ -107,7 +111,7 @@ export function GuestCover({ edition }: { edition: ReactNode }) {
   const { t, locale } = useLanguage();
   return (
     <section className="mx mx-cover mx-cover-guest" lang={locale}>
-      <NewYearGreeting />
+      <SeasonalGreeting />
       <header className="mx-guest-intro">
         <p lang="en">NEWAVE · SEATTLE</p>
         <h1 className="mx-guest-title">{t("mxWeekly")}<TitleHelp /></h1>

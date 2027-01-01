@@ -496,13 +496,13 @@ details.mx-prayer-records {
 .mx-prayer-records li svg {
   color: var(--accent);
 }
-:root .prayer-worship-list .prayer-worship-row:has(> .prayer-sharing-bar) {
+:root .prayer-worship-list .prayer-worship-row[data-sharing="true"] {
   display: block;
   --sharing-offset: 61px;
   scroll-margin-block-start: var(--sharing-offset);
 }
 @media (max-width: 760px) {
-  :root .prayer-worship-list .prayer-worship-row:has(> .prayer-sharing-bar) {
+  :root .prayer-worship-list .prayer-worship-row[data-sharing="true"] {
     --sharing-offset: calc(var(--mobile-app-bar-height) + env(safe-area-inset-top));
     scroll-margin-block-start: 0;
   }
@@ -612,7 +612,7 @@ details.mx-prayer-records {
 .mx .mx-topic-pending .mx-topic { padding: 6px 0; }
 .prayer-sharing-panel .mx-topic-line, .mx-prayer-attendance .mx-tools { scroll-margin-bottom: 150px; }
 .mx-reader-actions { display: contents; }
-@media (min-width: 761px) {
+@media (width > 760px) and (height > 480px), (width > 950px) {
   .page-view:has(> .mx-reader-actions .mx-note-trigger), .web-bulletin:has(.mx-note-trigger) { padding-bottom: 72px; }
   .page-view:has(.mx-attendance-trigger) { padding-bottom: 132px; }
   .mx-note-trigger:not(.mx-reflection-trigger) small { display: none; }
@@ -688,23 +688,6 @@ html:has(.mx-notes[open]) { overflow: hidden; }
 .mx-note-panel > header h3 { margin: 0; display: flex; align-items: center; gap: 8px; }
 .mx-note-panel > header h3 svg { color: var(--accent); }
 .mx-note-panel > header button { width: 44px; flex: none; margin-right: -8px; color: var(--ink); }
-.web-bulletin .mx-open-answers {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 4px;
-  min-height: 44px;
-  font: inherit;
-  font-size: 14px;
-  font-weight: var(--font-weight-ui);
-  background: none;
-  border: 0;
-  color: var(--accent);
-  cursor: pointer;
-}
-.web-bulletin .mx-open-answers:hover { color: var(--ink); }
-.web-bulletin .mx-open-answers:active { background: var(--interaction-hover); }
-.web-bulletin .mx-open-answers:focus-visible { outline: 2px solid var(--accent); }
 .web-bulletin .mx-prompts { padding: 0; margin: 4px 0 0; display: grid; gap: 20px; list-style: none; }
 .mx-prompts .mx-prompt, .mx-answer .mx-prompt {
   display: flex;
@@ -715,6 +698,8 @@ html:has(.mx-notes[open]) { overflow: hidden; }
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
+.web-bulletin .mx-prompts .mx-prompt { font-size: inherit; line-height: 1.8; }
+.web-bulletin .mx-prompts .mx-prompt b { font-size: inherit; line-height: inherit; }
 .mx-prompt b { flex: none; font-size: 14px; line-height: 26px; color: var(--accent); font-weight: var(--font-weight-ui); }
 .mx .mx-note-tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--line); margin: 6px 0 12px; }
 .mx .mx-note-tabs button {
@@ -857,6 +842,9 @@ html:has(.mx-notes[open]) { overflow: hidden; }
   font-weight: var(--font-weight-ui);
 }
 .mx-guest-title {
+  /* Keep the title action aligned even without h1:has(). */
+  display: flex;
+  align-items: center;
   margin: 0;
   font-size: 34px;
   font-weight: var(--font-weight-ui);
@@ -885,6 +873,11 @@ html:has(.mx-notes[open]) { overflow: hidden; }
   margin-inline: auto;
   padding: 0;
   border: 0;
+}
+/* Keep the login width stable when the mobile menu locks scrolling.
+   Google measures its button again when the language changes inside the menu. */
+@media (max-width: 360px) {
+  html:has(.mx-cover-guest .google-identity-slot) { scrollbar-gutter: stable; }
 }
 .mx-cover-guest .google-sign-in {
   gap: 10px;
@@ -1109,12 +1102,12 @@ html:has(.mx-notes[open]) { overflow: hidden; }
     overflow-wrap: anywhere;
   }
   .mx-bottom [aria-current] {
-    color: var(--accent);
+    color: var(--interaction-ink);
+    font-weight: var(--font-weight-ui);
+    box-shadow: inset 0 3px var(--interaction-border);
   }
   body:has(
       [data-editor-active="true"],
-      input:focus,
-      textarea:focus,
       select:focus,
       dialog[open],
       [aria-modal="true"]
@@ -1170,7 +1163,7 @@ html:has(.mx-notes[open]) { overflow: hidden; }
 }
 .mx-note-trigger svg { flex: none; }
 .mx-note-trigger small { font-weight: var(--font-weight-ui); line-height: 1.25; }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 950px) and (max-height: 480px) and (orientation: landscape) {
   .mx-reader-actions:not(:empty) {
     display: flex;
     flex-wrap: wrap;
@@ -1205,12 +1198,12 @@ html:has(.mx-notes[open]) { overflow: hidden; }
 }
 
 /* Reserve the reading column for the order of service, including its rightmost actions. */
-@media (min-width: 761px) and (max-width: 880px) {
+@media (min-width: 761px) and (max-width: 880px) and (height > 480px) {
   :root .editorial-shell .main-content:is(.prayer-page, .bulletin-page):has(.mx-note-trigger) {
     padding-inline: 80px;
   }
 }
-@media (min-width: 761px) and (max-width: 1199px) {
+@media (min-width: 761px) and (max-width: 1199px) and (height > 480px), (min-width: 951px) and (max-width: 1199px) {
   .mx-note-trigger.mx-reflection-trigger {
     width: 52px;
     padding: 0;
@@ -1281,6 +1274,17 @@ html:has(.mx-notes[open]) { overflow: hidden; }
 }
 .home-screen-install-guide > summary svg { color: var(--highlight-ink, var(--accent)); }
 .home-screen-install-guide[open] > summary svg { transform: rotate(180deg); }
+@media screen and (max-width: 340px) and (max-height: 600px) and (orientation: portrait) {
+  .mx-cover-guest .home-screen-install-guide { margin-block-start: 8px; }
+  .home-screen-install-guide > summary {
+    grid-template-columns: 32px minmax(0, 1fr) 20px;
+    min-height: 44px;
+    gap: 8px;
+    padding-block: 6px;
+  }
+  .home-screen-install-guide > summary img { width: 32px; height: 32px; border-radius: 8px; }
+  .home-screen-install-guide:not([open]) .home-screen-install-copy small { display: none; }
+}
 .home-screen-install-steps {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
@@ -1298,9 +1302,38 @@ html:has(.mx-notes[open]) { overflow: hidden; }
 }
 .home-screen-install-steps li + li { margin-block-start: 5px; }
 .home-screen-install-steps p { grid-column: 1 / -1; margin: 0; }
+.home-screen-install-steps button {
+  grid-column: 1 / -1;
+  justify-self: start;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  color: var(--interaction-ink);
+  background: var(--control-face);
+  font-weight: var(--font-weight-ui);
+  cursor: pointer;
+}
+.home-screen-install-steps button:hover { background: var(--interaction-hover); }
 @media (display-mode: standalone), (display-mode: fullscreen) {
   .home-screen-install-guide { display: none; }
 }
 @media print {
   .home-screen-install-guide { display: none; }
+}
+
+/* The optional installation guide follows the bulletin and sign-in actions. */
+.mx-cover-guest .home-screen-install-guide { margin-block-start: 12px; }
+.mx-cover-guest .home-screen-install-guide > summary {
+  grid-template-columns: 32px minmax(0, 1fr) 20px;
+  min-height: 48px; padding: 6px 8px; gap: 10px;
+}
+.mx-cover-guest .home-screen-install-guide > summary img { width: 32px; height: 32px; border-radius: 7px; }
+.mx-cover-guest .home-screen-install-copy { gap: 0; }
+.mx-cover-guest .home-screen-install-copy strong { font-size: .875rem; }
+.mx-cover-guest .home-screen-install-guide:not([open]) .home-screen-install-copy small { display: none; }
+.mx-cover-guest .weekly-edition-link .weekly-edition-copy strong { color: var(--interaction-ink); }
+@media screen and (max-width: 340px) and (max-height: 600px) and (orientation: portrait) {
+  .mx-cover-guest .home-screen-install-guide { margin-block-start: 8px; }
+  .mx-cover-guest .home-screen-install-guide > summary { min-height: 44px; gap: 8px; }
 }

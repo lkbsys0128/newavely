@@ -1,5 +1,7 @@
 "use client";
 
+import { useUnsavedDraftGuard } from "./use-unsaved-draft-guard";
+
 import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
@@ -36,6 +38,7 @@ export function SermonManager({ initial, today, loadError = false, worshipDate, 
   const [importSession, setImportSession] = useState(0);
   const [uploadPair, setUploadPair] = useState(!initialSermon);
   const submitting = useRef(false);
+  useUnsavedDraftGuard(dirty || pending, t("sermonDiscard"));
   function remember(item: SermonSummary) {
     setList(old => [item, ...old.filter(row => row.id !== item.id)]);
   }
@@ -80,11 +83,8 @@ export function SermonManager({ initial, today, loadError = false, worshipDate, 
       } catch { setMessage("sermonLoadFailed"); }
     });
   }
-  return <div className={`${styles.workspace} editor-workspace`} data-editor-active="true" lang={locale}>
-    {worshipDate && <Link href={worshipHref({ task: "sermon" }, worshipDate)} prefetch={false} className={styles.back}
-      onNavigate={event => {
-        if (dirty && !confirm(t("sermonDiscard"))) event.preventDefault();
-      }}>
+  return <div className={`${styles.workspace} editor-workspace`} data-editor-active="true" lang={locale} data-pwa-managed data-pwa-blocked={dirty || pending}>
+    {worshipDate && <Link href={worshipHref({ task: "sermon" }, worshipDate)} prefetch={false} className={styles.back}>
       <ArrowLeft size={16} aria-hidden />{t("wwStatus")}
     </Link>}
     <PageViews defaultView={initialSermon ? "sermon-editor" : "sermon-library"} views={[
@@ -170,7 +170,7 @@ export function SermonManager({ initial, today, loadError = false, worshipDate, 
           <label>{t("sermonApplications")}<textarea rows={6} maxLength={6000} value={data.applications} onChange={e => change("applications", e.target.value)} /></label>
         </section>
         </TabTransition>
-        <div className="editor-save-bar"><button className="secondary-button" type="submit"><Save size={17} />{t("sermonSaveDraft")}</button><button className="primary-button" type="button" onClick={() => save("ready")}><Check size={17} />{t("sermonMarkReady")}</button></div>
+        <div className="editor-save-bar p2-sermon-save"><button className="secondary-button" type="submit"><Save size={17} />{t("sermonSaveDraft")}</button><button className="primary-button" type="button" onClick={() => save("ready")}><Check size={17} />{t("sermonMarkReady")}</button></div>
       </fieldset>
     </EditableForm>
     </>}

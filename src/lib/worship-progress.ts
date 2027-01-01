@@ -31,14 +31,29 @@ export function worshipTaskProgress(week: Week, key: Step): Progress {
 
 export function worshipTaskStatus(week: Week, key: Step, current: string): { state: Progress; label: MessageKey; file?: MessageKey } {
   const state = worshipTaskProgress(week, key);
-  if (key === "ads") return { state, label: state === "done" ? "wwApproved" : week.day > current ? "wwAdsLater" : "adsPending" };
+  if (key === "ads") {
+    if (state !== "done" && week.day <= current && !week.tasks.ads && !week.materials?.managedAds && !week.materials?.digest) {
+      return { state: "todo", label: "wwNotStarted" };
+    }
+    return { state, label: state === "done" ? "wwApproved" : week.day > current ? "wwAdsLater" : "adsPending" };
+  }
   if (key === "music") return { state, label: state === "done" ? "wwSetlistConfirmed" : state === "todo" ? "wwSetlistMissing" : "wwSetlistDraft" };
   if (key === "bulletin") return { state, label: state === "done" ? "wwPublished" : state === "review" ? "wwBulletinDraftPending" : "wwBulletinUnpublished" };
+  // A saved waiting status or an uploaded file is different from an untouched task.
+  // Keep these display states separate from the saved workflow and completion rules.
   if (isSlideTask(key)) {
-    return { state, label: slideReviewLabels[state], file: worshipSlideFile(week, key) };
+    const file = worshipSlideFile(week, key);
+    if (state === "todo" && !week.tasks[key] && file !== "wwSlideFileUploaded") {
+      return { state, label: "wwNotStarted", file };
+    }
+    return { state: state === "todo" ? "review" : state, label: slideReviewLabels[state], file };
   }
-  const waiting = state === "todo" && worshipWaitsForAds(week, key, current);
-  return { state: waiting ? "review" : state, label: waiting ? "wwAdsWaiting" : stateLabels[state] };
+  if (state === "todo") {
+    if (week.day > current && worshipWaitsForAds(week, key, current)) return { state: "review", label: "wwAdsWaiting" };
+    if (!week.tasks[key] && !(key === "sermon" && week.sermon)) return { state, label: "wwNotStarted" };
+    return { state: "review", label: stateLabels.todo };
+  }
+  return { state, label: stateLabels[state] };
 }
 
 export function worshipWaitsForAds(week: Week, key: Step, current: string) {

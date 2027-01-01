@@ -11,3 +11,16 @@ export function isPrayerImageLink(value: string, mode?: "image" | "external"): b
       || (url.hostname === "blog.kakaocdn.net" && /\/img$/.test(url.pathname));
   } catch { return false; }
 }
+
+const temporaryQuery = /(?:^|[-_])(?:expires?|signature|token|policy|credential|auth)(?:$|[-_])|^(?:x-amz-|x-goog-|ossaccesskeyid|key-pair-id)/i;
+
+export function hasTemporaryQuery(url: URL) {
+  return [...url.searchParams.keys()].some((key) => temporaryQuery.test(key));
+}
+
+export const temporaryScoreMessage = "만료되는 이미지 주소입니다. 악보 원문 페이지나 고정 이미지 주소를 입력해주세요.";
+
+export function isTemporaryScoreLink(value: string, mode?: "image" | "external") {
+  // Changing how an image opens does not make its signature permanent.
+  return isPrayerImageLink(value, mode === "image" ? mode : undefined) && hasTemporaryQuery(new URL(value));
+}

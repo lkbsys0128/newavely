@@ -1,30 +1,38 @@
 "use client";
 
-import Link from "next/link";
-import { ArrowDown, ArrowUp, Check, Copy, ExternalLink, Pencil, Plus, Save, Trash2 } from "lucide-react";
-import { useEffect, useState, useTransition } from "react";
+import { newUuid } from "@/lib/browser-compat";
+import { PageShare } from "@/components/prayer-share";
+
+import { ArrowDown, ArrowUp, Check, ChevronDown, Copy, ExternalLink, Music2, Pencil, Plus, Save, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
 import type { Task } from "@/lib/weekly-worship";
-import { emptyWorshipSong, worshipMusicLink, worshipSongLimit, type WorshipMusicPlan, type WorshipSong } from "@/lib/worship-music";
+import {
+  copyResponseSong, emptyResponseSong, emptyWorshipSong, isResponseSong, responseTitleLimit, retainSegues, withoutSegue, worshipMusicLink,
+  worshipSongLimit, worshipSongTitle, worshipTitleLimit, type WorshipMusicPlan, type WorshipSong,
+} from "@/lib/worship-music";
 import { splitWorshipFlow, worshipPartTone } from "@/lib/worship-song-flow";
+import { worshipHref } from "@/lib/worship-workspaces";
 import { worshipMusicText } from "@/lib/worship-music-text";
-import { cueHref, ministryTeamHref } from "@/lib/worship-workspaces";
 import { SongSequence, TrackTitle } from "./worship-sequence";
 import sequence from "./worship-sequence.module.css";
 import { readWorshipMusicPlan, saveWorshipMusicPlan } from "./music-actions";
 import { WorshipFlowEditor } from "./worship-flow-editor";
 import { WorshipArchivePicker } from "./worship-archive-picker";
+import { MusicReview } from "./worship-music-review";
+import { MusicPresence } from "./worship-music-presence";
 import css from "./worship-music.module.css";
 
 const fields = {
-  title: [120, "worshipMusicSong"], key: [12, "worshipMusicKey"],
+  key: [12, "worshipMusicKey"],
   scoreUrl: [2000, "worshipMusicScore"], referenceUrl: [2000, "worshipMusicReference"],
 } as const;
-const detailFields = ["key", "scoreUrl", "referenceUrl"] as const;
+const detailFields = ["scoreUrl", "referenceUrl"] as const;
 type Row = { id: string; song: WorshipSong };
 const toRows = (songs: WorshipSong[]): Row[] => songs.map((song, index) => ({ id: "saved-" + index, song }));
 type Props = {
+  hideArchive?: boolean;
   initial: WorshipMusicPlan;
   previous?: Task;
   preview?: boolean;
@@ -46,6 +54,18 @@ function WorshipSongLyrics({ song }: { song: WorshipSong }) {
       </div>)}
     </dl>
   </details>;
+}
+
+function SongTitleField({ index, title, onChange }: { index: number; title: string; onChange: (title: string) => void }) {
+  const { t } = useLanguage();
+  const name = worshipSongTitle(title);
+  const prefix = title.slice(0, title.length - name.length);
+  return <label className={prefix ? css.responseTitle : undefined}>
+    {index + 1}. {t(prefix ? "worshipMusicPostSermon" : "worshipMusicSong")}
+    <input required pattern=".*\S.*" value={name} maxLength={worshipTitleLimit - prefix.length}
+      autoFocus={!!prefix && !name} placeholder={prefix ? t("worshipMusicSong") : undefined}
+      onChange={event => onChange(prefix + event.target.value)} />
+  </label>;
 }
 
 function CopySetlist({ day, songs, memo, disabled }: Pick<WorshipMusicPlan, "day" | "songs" | "memo"> & { disabled: boolean }) {
@@ -79,12 +99,18 @@ function CopySetlist({ day, songs, memo, disabled }: Pick<WorshipMusicPlan, "day
   </div>;
 }
 
-export function WorshipMusicEditor({ initial, previous, preview, onChange, onSaved }: Props) {
+export function WorshipMusicEditor({ initial, previous, preview, onChange, onSaved, hideArchive }: Props) {
   const { locale, t } = useLanguage();
   const [plan, setPlan] = useState(initial);
   const [rows, setRows] = useState(() => toRows(initial.songs));
+  const [responseNotice, setResponseNotice] = useState("");
+  const response = rows.filter(row => isResponseSong(row.song)).slice(-1)[0];
+  const candidates = rows.flatMap(({ id, song }, index) =>
+    song.title.trim() && !isResponseSong(song) ? [{ id, song, index }] : []);
+  const full = !response && rows.length >= worshipSongLimit;
   const [memo, setMemo] = useState(initial.memo);
   const [editing, setEditing] = useState(false);
+  const detail = useRef<HTMLElement>(null);
   const [selected, setSelected] = useState(0);
   const [part, setPart] = useState(0);
   const [rehearsal, setRehearsal] = useState(false);
@@ -93,6 +119,8 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
   const [bulletinNotice, setBulletinNotice] = useState<MessageKey>();
   const [error, setError] = useState<MessageKey>();
   const [pending, start] = useTransition();
+  const [latest, setLatest] = useState<WorshipMusicPlan>();
+  const heading = useRef<HTMLHeadingElement>(null);
 
   function load(next: WorshipMusicPlan, keepEditing = false) {
     setPlan(next);
@@ -100,6 +128,7 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
     setSelected(0);
     setPart(0);
     setRehearsal(false);
+    setResponseNotice("");
     setMemo(next.memo);
     setEditing(keepEditing && next.editable);
     setOpenPart(undefined);
@@ -114,19 +143,50 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
 
   function appendSong(song: WorshipSong) {
     if (rows.length >= worshipSongLimit) return;
-    const id = crypto.randomUUID();
-    setRows(current => current.length < worshipSongLimit ? [...current, { id, song }] : current);
+    const id = newUuid();
+    setRows(current => {
+      if (current.length >= worshipSongLimit) return current;
+      const next = [...current];
+      const last = next[next.length - 1];
+      next.splice(last && isResponseSong(last.song) ? next.length - 1 : next.length, 0, { id, song });
+      return retainSegues(current, next);
+    });
+    onChange(true, true);
+  }
+
+  function chooseResponse(id: string) {
+    const source = candidates.find(row => row.id === id);
+    if ((!source && id !== "new-response") || full) return;
+    const song = source ? copyResponseSong(source.song) : emptyResponseSong();
+    if (!song) {
+      setResponseNotice(t("worshipResponseLong").replace("{count}", String(responseTitleLimit)));
+      return;
+    }
+    if (response && !window.confirm(t(source ? "worshipResponseReplace" : "worshipResponseReplaceNew")
+      .replace("{title}", () => worshipSongTitle(response.song.title) || t("worshipMusicUntitled")))) return;
+    const next = { id: newUuid(), song };
+    setRows(current => retainSegues(current, [...current.filter(row => row.id !== response?.id), next]));
+    if (response && openPart?.songId === response.id) setOpenPart(undefined);
+    setResponseNotice(source ? t("worshipResponseCopied").replace("{title}", () => worshipSongTitle(song.title)) : "");
     onChange(true, true);
   }
 
   function move(index: number, direction: -1 | 1) {
+    setResponseNotice("");
     setRows(current => {
       const next = [...current];
       const target = index + direction;
       [next[index], next[target]] = [next[target], next[index]];
-      return next;
+      return retainSegues(current, next);
     });
     onChange(true, true);
+  }
+
+  async function compareLatest() {
+    const current = await readWorshipMusicPlan(plan.day);
+    if ("error" in current) setError(current.error);
+    else if (!current.plan.editable) setError("wwLocked");
+    else setLatest(current.plan);
   }
 
   function save(ready: boolean) {
@@ -146,7 +206,8 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
           result = await saveWorshipMusicPlan({ day: plan.day, version: plan.version, songs, memo, ready });
         }
         if ("error" in result) {
-          setError(result.error);
+          if (result.error === "worshipMusicChanged") await compareLatest();
+          else setError(result.error);
           return;
         }
         load(result.plan);
@@ -158,22 +219,19 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
     });
   }
 
-  function refresh() {
-    if (!window.confirm(t("wwDiscard"))) return;
-    start(async () => {
-      try {
-        const result = await readWorshipMusicPlan(plan.day);
-        if ("error" in result) setError(result.error);
-        else { load(result.plan, true); setError(undefined); }
-      } catch {
-        setError("worshipMusicError");
-      }
+  function revealSong() {
+    requestAnimationFrame(() => {
+      const section = detail.current;
+      if (!section) return;
+      section.focus({preventScroll: true});
+      section.scrollIntoView({block: "nearest"});
     });
   }
 
   function selectSong(index: number) {
     setSelected(index);
     setPart(0);
+    revealSong();
   }
   const selectedSong = plan.songs[selected];
   const parts = selectedSong ? splitWorshipFlow(selectedSong.flow) : [];
@@ -189,44 +247,68 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
     <header className={css.header}>
       <div className={css.headerTitle}>
         <div className={css.titleGroup}>
-          <h2 id="worship-music-heading">{t("worshipMusicTitle")}</h2>
+          <h2 id="worship-music-heading" ref={heading} tabIndex={-1}>{t("worshipMusicTitle")}</h2><time className={css.count} dateTime={plan.day}>{plan.day.replaceAll("-", ".")}</time>
           <span className={css.count}>{t(songCount === 1 ? "worshipMusicSongCountOne" : "worshipMusicSongCount").replace("{count}", String(songCount))}</span>
           {!editing && <span className={css.status} data-state={state}>
             {plan.ready && <Check size={14} aria-hidden />}
             {t(plan.ready ? "wwSetlistConfirmed" : plan.version > 0 ? "wwSetlistDraft" : "wwSetlistMissing")}
           </span>}
         </div>
-        {!editing && <CopySetlist day={plan.day} songs={plan.songs} memo={plan.memo} disabled={pending} />}
+        {!editing && (plan.ready && !preview ? <PageShare labelled className={css.textButton} disabled={pending} title={t("worshipMusicTitle")} description={t("shareInternal")} text={worshipMusicText(plan,locale)} buildLink={origin=>new URL(worshipHref({team:"music",task:"music"},plan.day),origin).href} /> : <CopySetlist day={plan.day} songs={plan.songs} memo={plan.memo} disabled={pending} />)}
       </div>
-      {!editing && <div className={css.links}>
+      {!editing && <div className={css.headerActions}>
         {plan.songs.length > 0 && <button type="button" className={`secondary-button ${css.textButton}`} aria-pressed={rehearsal}
-          onClick={() => { setRehearsal(!rehearsal); setPart(0); }}>{t(rehearsal ? "worshipMusicSetlistView" : "worshipMusicRehearsal")}</button>}
-        {!preview && <><Link href={cueHref(plan.day)} prefetch={false}>{t("cueTitle")}</Link>
-          <Link href={ministryTeamHref("music", plan.day)} prefetch={false}>{t("navTeamPages")}</Link></>}
-      </div>}
-      {plan.editable && !editing && <div className={css.headerActions}>
-        <button type="button" disabled={pending} className={`primary-button ${css.textButton} ${css.confirmButton}`} onClick={() => {
+          onClick={() => { setRehearsal(!rehearsal); setPart(0); if (!rehearsal) revealSong(); }}>{t(rehearsal ? "worshipMusicSetlistView" : "worshipMusicRehearsal")}</button>}
+        {plan.editable && <button type="button" disabled={pending} className={`primary-button ${css.textButton} ${css.confirmButton}`} onClick={() => {
           setEditing(true); setNotice(undefined); setBulletinNotice(undefined); onChange(true, false);
-        }}><Pencil size={15} aria-hidden />{t(plan.ready ? "worshipMusicReopen" : "worshipMusicEdit")}</button></div>}
+        }}><Pencil size={15} aria-hidden />{t(plan.ready ? "worshipMusicReopen" : "worshipMusicEdit")}</button>}
+      </div>}
     </header>
+    {editing && !preview && <MusicPresence day={plan.day} />}
+    {plan.editable && !hideArchive && !editing && <p className={css.archiveHint}>{t("worshipSongArchiveEditHint")}</p>}
     {notice && <p role="status" className={css.feedback}>{t(notice)}</p>}
     {bulletinNotice && <p role="status" className={css.feedback}>{t(bulletinNotice)}</p>}
-    {error && <div className={css.feedback} role="alert">{t(error)}
-      {error === "worshipMusicChanged" && <button type="button" className={`secondary-button ${css.textButton}`} disabled={pending}
-        onClick={refresh}>{t("worshipMusicReload")}</button>}
-    </div>}
-    {editing ? <form className={css.form} onSubmit={event => {
+    {error && <div className={css.feedback} role="alert">{t(error)}</div>}
+    {latest ? <MusicReview base={plan} mine={{ songs: rows.map(row => row.song), memo }} latest={latest}
+      onBack={() => { setLatest(undefined); heading.current?.focus(); }}
+      onApply={content => {
+        setLatest(undefined);
+        setPlan(latest);
+        setRows(toRows(content.songs));
+        setMemo(content.memo);
+        setResponseNotice("");
+        setOpenPart(undefined);
+        if (latest.task) onSaved(latest.task);
+        onChange(true, true);
+        setNotice("worshipMusicApplied");
+        heading.current?.focus();
+      }} /> : editing ? <form className={css.form} onChangeCapture={() => setResponseNotice("")} onSubmit={event => {
       event.preventDefault();
       const button = (event.nativeEvent as SubmitEvent).submitter;
       save(button instanceof HTMLButtonElement && button.value === "ready");
     }}>
       <fieldset disabled={pending} className={css.fieldset}>
-        <WorshipArchivePicker preview={preview} canAdd={rows.length < worshipSongLimit} onPick={appendSong} />
+        <div className={css.responsePicker}>
+          <div className={css.responseControl}>
+            <Music2 size={19} aria-hidden />
+            <select size={1} value="" aria-label={t("worshipMusicPostSermon")} disabled={full}
+              onChange={event => chooseResponse(event.target.value)}>
+              <option value="" disabled>{t(response ? "worshipResponseChange" : "worshipResponsePick")}</option>
+              <option value="new-response">{t("worshipResponseNew")}</option>
+              {candidates.map(({ id, song, index }) => <option key={id} value={id}>
+                {index + 1}. {song.title.trim()}{song.key.trim() && ` (${song.key.trim()})`}
+              </option>)}
+            </select>
+            <ChevronDown size={18} aria-hidden />
+          </div>
+          {response && <strong className={css.responseCurrent}>{worshipSongTitle(response.song.title) || t("worshipMusicUntitled")}</strong>}
+          <span role="status" className={css.responseNotice}>{full ? t("worshipSongArchiveLimit") : responseNotice}</span>
+        </div>
+        {!hideArchive && <WorshipArchivePicker preview={preview} canAdd={rows.length < worshipSongLimit} onPick={appendSong} />}
         <ol className={css.songs}>
           {rows.map(({ id, song }, index) => <li key={id}>
             <div className={css.songHeader}>
-              <label>{index + 1}. {t("worshipMusicSong")}<input required value={song.title} maxLength={fields.title[0]}
-                onChange={event => update(id, "title", event.target.value)} /></label>
+              <SongTitleField index={index} title={song.title} onChange={title => update(id, "title", title)} />
               <div className={css.controls}>
                 {([[-1, ArrowUp, "worshipMusicUp"], [1, ArrowDown, "worshipMusicDown"]] as const).map(([direction, Icon, label]) =>
                   <button key={direction} className="secondary-button action-icon" type="button"
@@ -234,12 +316,14 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
                     aria-label={t(label)} title={t(label)} onClick={() => move(index, direction)}><Icon size={15} aria-hidden /></button>)}
                 <button type="button" className="secondary-button action-icon" aria-label={t("worshipMusicRemove")} title={t("worshipMusicRemove")}
                   onClick={() => {
-                    setRows(current => current.filter(row => row.id !== id));
+                    setRows(current => retainSegues(current, current.filter(row => row.id !== id)));
+                    setResponseNotice("");
                     if (openPart?.songId === id) setOpenPart(undefined);
                     onChange(true, true);
                   }}><Trash2 size={15} aria-hidden /></button>
               </div>
             </div>
+            <label className={css.keyField}>{t("worshipMusicKey")}<input value={song.key} maxLength={fields.key[0]} onChange={event => update(id, "key", event.target.value)} /></label>
             <WorshipFlowEditor key={plan.version} value={song.flow} lyrics={song.partLyrics} disabled={pending}
               editingPartId={openPart?.songId === id ? openPart.partId : undefined}
               onPartChange={partId => setOpenPart(current => {
@@ -256,9 +340,21 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
                 </label>)}
               </div>
             </details>
+            {index < rows.length - 1 && <button type="button" role="switch" aria-checked={!!song.segue}
+              aria-label={t("worshipSeguePair").replace("{from}", String(index + 1)).replace("{to}", String(index + 2))}
+              className={css.segueSwitch} onClick={() => {
+                setRows(current => current.map(row => row.id === id ? {
+                  id, song: row.song.segue ? withoutSegue(row.song) : { ...row.song, segue: true },
+                } : row));
+                onChange(true, true);
+              }}>
+              <ArrowDown size={16} aria-hidden />{t("worshipSegue")}<span aria-hidden />
+            </button>}
           </li>)}
         </ol>
-        <button type="button" className={`secondary-button ${css.textButton}`} disabled={rows.length >= worshipSongLimit} onClick={() => appendSong(emptyWorshipSong())}><Plus size={15} aria-hidden />{t("worshipMusicAdd")}</button>
+        <div className={css.addSongs}>
+          <button type="button" className={`secondary-button ${css.textButton}`} disabled={rows.length >= worshipSongLimit} onClick={() => appendSong(emptyWorshipSong())}><Plus size={15} aria-hidden />{t("worshipMusicAdd")}</button>
+        </div>
         <label>{t("worshipMusicMemo")}<textarea rows={2} value={memo} maxLength={1000} onChange={event => {
           setMemo(event.target.value); onChange(true, true);
         }} /></label>
@@ -273,22 +369,23 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
         </div>
       </fieldset>
     </form> : <>
-      {selectedSong ? <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 17rem), 1fr))", gap: 20, alignItems: "start" }}>
+      {selectedSong ? <div className={css.repertoire}>
         <ol className={`${css.songs} ${css.readSongs}`} aria-label={t("worshipMusicTitle")}>
-          {plan.songs.map((song, index) => <li key={index} style={{ paddingBlock: 4 }}>
+          {plan.songs.map((song, index) => <li key={index} className={song.segue && index + 1 < plan.songs.length ? css.linkedSong : undefined}>
             <button type="button" aria-pressed={selected === index} onClick={() => selectSong(index)}
-              style={{ width: "100%", textAlign: "start", padding: "10px 8px", borderInlineStart: selected === index ? "3px solid var(--accent)" : "3px solid transparent", background: selected === index ? "var(--soft)" : undefined }}>
+              className={css.pickSong}>
               <TrackTitle title={song.title} index={index} songKey={song.key} />
             </button>
+            {song.segue && index + 1 < plan.songs.length && <div className={css.segue}><ArrowDown size={16} aria-hidden />{t("worshipSegue")}</div>}
           </li>)}
         </ol>
-        <section aria-label={t("worshipMusicDetails")} style={{ borderBlockStart: "1px solid var(--line)", paddingBlock: 16, minWidth: 0 }}>
+        <section ref={detail} tabIndex={-1} aria-label={t("worshipMusicDetails")} className={css.details}>
           <TrackTitle title={selectedSong.title} index={selected} songKey={selectedSong.key} />
           {parts.length > 0 ? <SongSequence parts={parts} /> : <p className={css.feedback}>{t("worshipMusicNoFlow")}</p>}
-          {rehearsal && parts.length > 0 && <div style={{ marginBlock: 14, padding: 16, background: "var(--soft)", border: "1px solid var(--line)", borderRadius: "var(--radius-control)" }}>
-            <small>{part + 1} / {parts.length}</small>
-            <h3 style={{ marginBlock: 8 }}>{currentPart}</h3>
-            {currentLyrics ? <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontSize: "1.15rem", lineHeight: 1.7 }}>{currentLyrics}</p> : <p>{t("worshipMusicExportNoLyrics")}</p>}
+          {rehearsal && parts.length > 0 && <div className={css.rehearsal}>
+            <small aria-live="polite">{part + 1} / {parts.length}</small>
+            <h3>{currentPart}</h3>
+            {currentLyrics ? <p className={css.lyric}>{currentLyrics}</p> : <p>{t("worshipMusicExportNoLyrics")}</p>}
             <div className={css.actions}>
               <button type="button" className={`secondary-button ${css.textButton}`} disabled={part === 0} onClick={() => setPart(part - 1)}>{t("worshipMusicPreviousPart")}</button>
               <button type="button" className={`primary-button ${css.textButton}`} disabled={part >= parts.length - 1} onClick={() => setPart(part + 1)}>{t("worshipMusicNextPart")}</button>

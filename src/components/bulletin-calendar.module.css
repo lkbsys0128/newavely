@@ -2,7 +2,8 @@
 .toolbar, .controls, .detailHeading { display: flex; align-items: center; gap: 8px; }
 .toolbar { justify-content: space-between; margin-bottom: 18px; flex-wrap: wrap; }
 .toolbar h3, .detailHeading h3 { margin: 0; font-size: 17px; font-weight: var(--font-weight-ui); }
-.controls button { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; height: 36px; padding: 0; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+.calendar .toolbar h3 { font: 700 1.1875rem/1.4 var(--book-face, system-ui, sans-serif); padding: 0; border: 0; }
+.controls button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
 .controls .todayButton { padding: 0 10px; font-size: 13px; }
 .controls button:hover, .day:hover { background: var(--interaction-hover); }
 .controls button:active, .day:active { transform: translateY(1px); }
@@ -27,6 +28,6 @@
 .event p { margin: 0; white-space: pre-line; font-size: 14px; line-height: 1.75; overflow-wrap: anywhere; }
 .event .person { color: var(--muted); margin-bottom: 6px; }
 .event a { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; color: var(--accent); font-size: 13px; }
-.event img { display: block; max-width: 100%; height: auto; margin-top: 12px; }
+.event [data-media] { margin-top: 12px; }
 .empty { color: var(--muted); font-size: 14px; margin: 16px 0 0; }
 @media (max-width: 430px) { .day { height: 49px; } .toolbar { margin-bottom: 14px; } .toolbar h3 { font-size: 16px; } .grid, .weekdays { gap: 2px; } }

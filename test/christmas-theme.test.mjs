@@ -29,7 +29,7 @@ test("winter waterfront covers December and the Seattle New Year holiday", () =>
     ["2027-01-02T08:00:00Z", "none"],
     ["2026-07-01T12:00:00Z", "none"],
   ]) assert.equal(resolveSeasonalTheme(new Date(date)), expected, date);
-  assert.equal(resolveSeasonalTheme(new Date("2026-07-01"), "on"), "christmas");
+  assert.equal(resolveSeasonalTheme(new Date("2026-07-01"), "on"), "none");
   assert.equal(resolveSeasonalTheme(new Date("2026-12-15"), "off"), "none");
   assert.equal(parseSeasonalPreference("invalid"), "auto");
 });
@@ -45,20 +45,21 @@ test("first-paint bootstrap follows the site default until a personal choice is 
   }
   const document = { documentElement: { dataset: {} } };
   vm.runInNewContext(seasonalBootstrapScript(), { document, Date, Intl, localStorage: { getItem: () => { throw new Error("blocked"); } } });
-  assert.ok(["none", "christmas"].includes(document.documentElement.dataset.season));
+  assert.equal(document.documentElement.dataset.season, resolveSeasonalTheme(new Date()));
 });
 
 test("personal theme choices override defaults without granting global write access", () => {
+  const December = class extends Date { constructor() { super("2026-12-12T12:00:00Z"); } };
   for (const personal of ["on", "off", "invalid", null]) {
     const document = { documentElement: { dataset: {} } };
-    vm.runInNewContext(seasonalBootstrapScript("off"), { document, Date, Intl, localStorage: { getItem: () => personal } });
+    vm.runInNewContext(seasonalBootstrapScript("off"), { document, Date: December, Intl, localStorage: { getItem: () => personal } });
     assert.equal(document.documentElement.dataset.season, personal === "on" ? "christmas" : "none");
     vm.runInNewContext(seasonalBootstrapScript("on"), { document, location: { pathname: "/bulletin/sermon/2026-12-06" }, Date, Intl, localStorage: { getItem: () => personal } });
     assert.equal(document.documentElement.dataset.season, "none");
   }
   const nav = readFileSync(new URL("../src/components/navigation-tools.tsx", import.meta.url), "utf8");
   assert.match(nav, /<PersonalSeasonalControl compact \/>/);
-  assert.match(nav, /canManageSeasonal && <SeasonalThemeControl/);
+  assert.match(nav, /canManageSeasonal && <div className="nav-preference nav-site-season"[\s\S]*?<SeasonalThemeControl compact/);
   const personalControl = component.slice(component.indexOf("export function PersonalSeasonalControl"));
   assert.doesNotMatch(personalControl, /saveSeasonalSetting/);
   assert.match(personalControl, /disabled=\{excluded\}/);
@@ -80,12 +81,17 @@ test("theme is opt-in scoped and preserves logo, typography and semantic status 
   assert.doesNotMatch(css, /(?:^|\n):root\s*\{/);
 });
 
+test("seasonal styles leave the shared Newave logo and its link undecorated", () => {
+  assert.doesNotMatch(css, /\.(?:brand|newave-logo)\b|--logo-(?:image|ink)\s*:|\/seasonal\/brand\//);
+});
+
 test("decorations are inert, paused when hidden, and disabled for reduced motion and print", () => {
   assert.match(component, /aria-hidden="true"/);
   assert.match(component, /length: 24/);
   assert.doesNotMatch(component, /Math.random|requestAnimationFrame/);
   assert.match(component, /visibilitychange/);
-  assert.match(component, /clearInterval/);
+  assert.match(component, /clearTimeout/);
+  assert.doesNotMatch(component, /setInterval/);
   assert.match(css, /pointer-events: none/);
   assert.match(css, /prefers-reduced-motion: reduce/);
   assert.match(css, /animation: none !important/);

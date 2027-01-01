@@ -47,7 +47,7 @@ export function attendanceRenderer(source, { locale = "ko", query = "", onIndex 
     read: file => file.endsWith("/src/components/dashboard.tsx") && source ? source : readFileSync(file,"utf8"),
     mocks: {
       "@/app/actions":new Proxy({}, {get:()=>action}),
-      "next/link":{default:({children,href,...props})=>React.createElement("a",{...props,href},children)},
+      "next/link":{__esModule:true,default:({children,href,className})=>React.createElement("a",{className,href},children)},
       "next/navigation":{useSearchParams:()=>new URLSearchParams(query),useRouter:()=>({refresh:action,push:action})},
       "@/components/language-provider":{useLanguage:()=>({locale,t:key=>key})},
       "@/lib/attendance-index":{indexAttendance:members=>{

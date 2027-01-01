@@ -1,9 +1,11 @@
+import { LocalizedText } from "@/components/language-provider";
 import { TitleHelp } from "@/components/page-help-button";
 import { AppPageGate } from "@/components/app-page-gate";
 import { AccountWithdrawalPanel } from "@/components/account-withdrawal";
 import { MemberDetailPageContent } from "@/components/member-detail";
 import { getAppPageData } from "@/lib/app-page-data";
 import { withdrawalRequestSchema } from "@/lib/account-withdrawal";
+import { spaceEnabled } from "@/lib/supabase/member-space";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 
 export const dynamic = "force-dynamic";
@@ -31,9 +33,9 @@ export default async function ProfilePage() {
               <section className="panel">
                 <div className="panel-heading">
                   <div>
-                    <p className="eyebrow">내 프로필</p>
-                    <h1>연결된 멤버를 찾을 수 없습니다<TitleHelp /></h1>
-                    <p className="meta">관리자에게 Google 계정과 멤버 교적 연결을 요청해주세요.</p>
+                    <p className="eyebrow"><LocalizedText id="uiProfile" /></p>
+                    <h1><LocalizedText id="uiProfileMissing" /><TitleHelp /></h1>
+                    <p className="meta"><LocalizedText id="uiProfileHelp" /></p>
                   </div>
                 </div>
               </section>
@@ -52,6 +54,7 @@ export default async function ProfilePage() {
             memberStatusMessages={readyData.memberStatusMessages}
             withdrawalPanel={member.authUserId === readyData.user.id ? withdrawalPanel : null}
             personalProfile
+            personalAttendanceEnabled={spaceEnabled}
             backHref={null}
             showLinkRequest={member.status === "new"}
           />

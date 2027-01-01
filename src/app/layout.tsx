@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
+import { MemberCardHost } from "@/components/member-card";
 import { LanguageProvider } from "@/components/language-provider";
 import { PageHelpProvider } from "@/components/page-help-button";
 import { NavigationMenu } from "@/components/navigation-tools";
@@ -22,11 +23,16 @@ import "./member-space.css";
 import "./mobile-first.css";
 import "./mobile-menu.css";
 import "./collections.css";
+import "./p1-ui.css";
+import "./p2-ui.css";
 import { SeasonalTheme } from "@/components/seasonal-theme";
+import { draftNavigationBootstrapScript } from "@/lib/draft-navigation-bootstrap";
 import { themeBootstrapScript } from "@/lib/theme-preference";
 import { seasonalBootstrapScript } from "@/lib/seasonal-theme";
 import { getSeasonalSetting } from "@/lib/supabase/seasonal-setting";
 import { SeasonalSettingProvider } from "@/components/seasonal-setting-provider";
+import { PwaUpdate } from "@/components/pwa-update";
+import { KeyboardViewport } from "@/components/keyboard-viewport";
 import { RoleLabBanner } from "@/components/role-lab-banner";
 
 export const metadata: Metadata = {
@@ -51,12 +57,16 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const textSize = parseTextSize(cookieStore.get(textSizeCookie)?.value);
 
   return (
-    <html lang="ko" data-text-size={textSize} suppressHydrationWarning
+    <html lang={locale} data-text-size={textSize} suppressHydrationWarning
       data-season-preview={process.env.VERCEL_ENV === "preview" ? "true" : undefined}>
       <body data-role-lab={process.env.ROLE_LAB_ENABLED === "true" ? "true" : undefined}>
         <script dangerouslySetInnerHTML={{ __html: seasonalBootstrapScript(seasonalSetting.preference) }} />
         <script dangerouslySetInnerHTML={{ __html: themeBootstrapScript() }} />
+        <script dangerouslySetInnerHTML={{ __html: draftNavigationBootstrapScript }} />
         <LanguageProvider initialLocale={locale}>
+        <PwaUpdate revision={process.env.VERCEL_GIT_COMMIT_SHA} />
+        <KeyboardViewport />
+        <MemberCardHost />
         <RoleLabBanner />
         <SeasonalSettingProvider initial={seasonalSetting}>
         <SeasonalTheme signedIn={signedIn} />

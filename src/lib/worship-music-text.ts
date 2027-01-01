@@ -14,7 +14,7 @@ export function worshipMusicText({ day, songs, memo }: Pick<WorshipMusicPlan, "d
   const ko = locale === "ko";
   const labels = ko ? worshipMusicKo : worshipMusicEn;
   const blocks: string[] = [];
-  for (const song of songs) {
+  for (const [i, song] of songs.entries()) {
     const title = song.title.trim();
     const key = song.key.trim();
     const flow = groupWorshipParts(splitWorshipFlow(song.flow))
@@ -23,7 +23,8 @@ export function worshipMusicText({ day, songs, memo }: Pick<WorshipMusicPlan, "d
     const name = worshipSongTitle(title);
     const heading = name !== title ? `[${labels.worshipMusicPostSermon}] ${name}` : title || labels.worshipMusicUntitled;
     const track = `${blocks.length + 1}. ${heading}${key ? ` (${key})` : ""}`;
-    blocks.push(flow ? track + "\n" + flow : track);
+    const segue = song.segue && songs[i + 1]?.title.trim() ? "\n↓ " + labels.worshipSegue : "";
+    blocks.push((flow ? track + "\n" + flow : track) + segue);
   }
   const notes = memo.trim().replace(/\r\n?/g, "\n");
   if (notes) blocks.push(`[${labels.worshipMusicMemo}]\n${notes}`);

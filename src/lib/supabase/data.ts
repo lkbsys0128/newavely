@@ -652,7 +652,7 @@ export async function getAuditLogs(supabase: SupabaseClient, filters = defaultAu
     }
   }
 
-  const memberSummaryById = new Map<string, string>();
+  const memberSummaryById = new Map<string, AuditLog["memberSummaries"][number]>();
   if (memberIds.size > 0) {
     const { data: members, error: membersError } = await supabase
       .from("members")
@@ -663,7 +663,9 @@ export async function getAuditLogs(supabase: SupabaseClient, filters = defaultAu
 
     for (const member of (members ?? []) as DbAuditMemberSummary[]) {
       const group = Array.isArray(member.groups) ? member.groups[0] : member.groups;
-      memberSummaryById.set(member.id, `${member.name ?? "이름 없음"} · ${group?.name ?? "미배정"}`);
+      memberSummaryById.set(member.id, member.name
+        ? { id: member.id, name: member.name, group: group?.name ?? "미배정" }
+        : `이름 없음 · ${group?.name ?? "미배정"}`);
     }
   }
 
@@ -855,6 +857,7 @@ export async function getAdminFeedbackMessages(
   supabase: SupabaseClient,
   currentMemberId: string,
   includeAll: boolean,
+  window?: {filter?: "active" | "finished" | "all"; page: number},
 ): Promise<AdminFeedbackMessage[]> {
   let query = supabase
     .from("admin_feedback_messages")
@@ -862,10 +865,19 @@ export async function getAdminFeedbackMessages(
       "id, reporter_member_id, category, title, message, status, admin_note, created_at, updated_at, resolved_at, reporter:members!admin_feedback_messages_reporter_member_id_fkey(name, custom_fields, groups!members_group_id_fkey(name))",
     )
     .order("created_at", { ascending: false })
-    .limit(100);
+    .order("id", { ascending: false });
 
   if (!includeAll) {
     query = query.eq("reporter_member_id", currentMemberId);
+  }
+  if (window) {
+    const filter = window.filter ?? (includeAll ? "active" : "all");
+    if (filter === "active") query = query.in("status", ["open", "reviewing"]);
+    if (filter === "finished") query = query.in("status", ["resolved", "closed"]);
+    const offset = window.page * 50;
+    query = query.range(offset, offset + 50); // 50 rows and one next-page sentinel
+  } else {
+    query = query.limit(100);
   }
 
   const { data, error } = await query;

@@ -3,23 +3,15 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { usePathname } from "next/navigation";
 import { useLanguage } from "@/components/language-provider";
-import { Globe, Sparkles } from "lucide-react";
-import { isSeasonalThemeExcluded, parsePersonalSeasonalPreference, parseSeasonalPreference, readNewYearPreview, resolveSeasonalScene, resolveSeasonalTheme } from "@/lib/seasonal-theme";
+import { ChevronDown, Globe, Sparkles } from "lucide-react";
+import { isSeasonalThemeExcluded, parsePersonalSeasonalPreference, parseSeasonalPreference, readNewYearPreview, resolveSeasonalScene } from "@/lib/seasonal-theme";
 import { useSeasonalSetting } from "@/components/seasonal-setting-provider";
 import { saveSeasonalSetting } from "@/app/seasonal-actions";
 import type { MessageKey } from "@/lib/i18n";
 import type { SeasonalPreference } from "@/lib/seasonal-theme";
 
-function useSeasonalControlValue(preference: SeasonalPreference) {
-  const [automatic, setAutomatic] = useState<"on" | "off">("off");
-  useEffect(() => {
-    if (preference !== "auto") return;
-    const sync = () => setAutomatic(resolveSeasonalTheme(new Date(), "auto") === "none" ? "off" : "on");
-    sync();
-    const timer = window.setInterval(sync, 60_000);
-    return () => window.clearInterval(timer);
-  }, [preference]);
-  return preference === "auto" ? automatic : preference;
+function seasonalControlValue(preference: SeasonalPreference) {
+  return preference === "off" ? "off" : "on";
 }
 
 export function SeasonalTheme({ signedIn }: { signedIn: boolean }) {
@@ -99,14 +91,18 @@ export function SeasonalThemeControl({ compact = false }: { compact?: boolean })
   const { t, locale } = useLanguage();
   const { setting, update } = useSeasonalSetting();
   const preference = setting.preference;
-  const controlValue = useSeasonalControlValue(preference);
+  const controlValue = seasonalControlValue(preference);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<MessageKey | null>(null);
   const selectedLabel = t(controlValue === "on" ? "seasonalOn" : "seasonalOff");
   const description = `${t("seasonalGlobal")}: ${selectedLabel}`;
   return <div className="seasonal-setting-control" lang={locale}><label className={compact ? "nav-tool nav-tool-seasonal" : "seasonal-theme-control"}
     title={compact ? description : undefined} data-tooltip={compact ? description : undefined}>
-    {compact ? <Globe size={18} aria-hidden="true" /> : <span>{t("seasonal")}</span>}
+    {compact ? <>
+      <Globe size={18} aria-hidden="true" />
+      <span aria-hidden="true">{selectedLabel}</span>
+      <ChevronDown size={16} aria-hidden="true" />
+    </> : <span>{t("seasonal")}</span>}
     <select aria-label={t("seasonalGlobal")} disabled={saving || !setting.ready} aria-busy={saving} value={controlValue} onChange={async event => {
     const next = parseSeasonalPreference(event.target.value);
     setSaving(true);
@@ -125,7 +121,7 @@ export function SeasonalThemeControl({ compact = false }: { compact?: boolean })
 export function PersonalSeasonalControl({ compact = false }: { compact?: boolean }) {
   const { t, locale } = useLanguage();
   const { preference, updatePersonal } = useSeasonalSetting();
-  const controlValue = useSeasonalControlValue(preference);
+  const controlValue = seasonalControlValue(preference);
   const excluded = isSeasonalThemeExcluded(usePathname());
   const description = t(excluded ? "seasonalReaderDisabled" : "seasonalPersonal");
   return <label className={compact ? "nav-tool nav-tool-seasonal" : "seasonal-theme-control"} lang={locale} title={description} data-tooltip={description}

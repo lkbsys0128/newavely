@@ -14,9 +14,10 @@ export default async function Page({ params, searchParams }: {
   if (
     !spaceEnabled ||
     path.length > 1 ||
-    (path.length && !["notes", "attendance", "prayers"].includes(path[0]))
+    (path.length && !["notes", "attendance", "prayers", "rotations"].includes(path[0]))
   )
     notFound();
   const noteKind = path[0] === "notes" && (kind === "reflection" || kind === "sermon") ? kind : undefined;
-  return <SpacePage viewer={await spaceViewer()} view={path[0]} noteKind={noteKind} />;
+  const rotation = path[0] === "rotations" && (kind === "qt" || kind === "prayer") ? kind : undefined;
+  return <SpacePage viewer={await spaceViewer()} view={path[0]} kind={rotation} noteKind={noteKind} />;
 }

@@ -14,15 +14,26 @@ const load=appModuleLoader({mocks:{
   "./actions":{},
 }});
 const {WeeklyAnnouncementsEditor}=load("src/app/worship/announcements/weekly-announcements-editor.tsx");
+const {announcementPositions,placeAnnouncement}=load("src/lib/announcements.ts");
 const render=(changes={})=>parse(renderToStaticMarkup(createElement(WeeklyAnnouncementsEditor,{
   currentDay:day,maxDay:"2027-01-03",initial:{...week,...changes},
 })));
+
+test("first Sunday guidance remains visible to editors all month and outside the announcement copy",()=>{
+  for (const changes of [{}, {day:"2027-01-03",rows:[],revision:0}]) {
+    const page=render(changes);
+    assert.equal(page('section[aria-labelledby="ads-list-title"] > p:contains("adsFirstSundayHint")').length,1);
+    assert.doesNotMatch(page("ol").text(),/adsFirstSundayHint/);
+  }
+  assert.doesNotMatch(render({editor:false})("body").text(),/adsFirstSundayHint/);
+});
 
 test("the editor can hand off a saved draft, and an owner or pastoral approver can approve the current week",()=>{
   const editor=render();
   assert.match(editor("section").text(),/adsAwait.*adsPass.*adsShare/);
   assert.doesNotMatch(editor("section").text(),/adsConfirm/);
   assert.equal(editor("textarea").length,0);
+  assert.equal(editor("button").filter((_,button)=>editor(button).text()==="adsImportGraduates").length,1);
   assert.equal(editor("ol li summary strong").text(), "안내");
   assert.equal(editor("ol li details p").text(), "공지 사항");
   assert.equal(editor("ol li details[open]").length, 0);
@@ -47,6 +58,55 @@ test("approval is unavailable outside the current service, for empty or incomple
   const recheck=render({approvedAt:"2026-12-26T19:00:00Z",approver:true});
   assert.match(recheck("section").text(),/adsEditAgain.*adsConfirm/);
   assert.doesNotMatch(recheck("section").text(),/adsShare/);
+});
+
+test("weekly announcements group mixed rows by phase, retain category and restart numbering", () => {
+  const rows = ["end","start","other","start","end"].map((phase, i) => ({
+    ...row, phase, title: String(i), category: i === 3 ? "모임" : "",
+  }));
+  const page = render({ rows });
+  const sections = page('section[aria-labelledby^="ads-phase-"]');
+  assert.deepEqual(sections.find("h3").map((_, h) => page(h).text()).get(),
+    ["adsPhaseStart adsCount", "adsPhaseEnd adsCount", "adsPhaseOther adsOne"]);
+  assert.deepEqual(sections.find("summary strong").map((_, el) => page(el).text()).get(), ["1","3","0","4","2"]);
+  assert.deepEqual(sections.find("summary > span[aria-hidden]").map((_, el) => page(el).text()).get(),
+    ["01","02","01","02","01"]);
+  assert.equal(sections.find("summary small").text(), "모임");
+  assert.deepEqual(sections.find('button[aria-haspopup="dialog"]').map((_, el) => page(el).attr("aria-label")).get(),
+    ["adsReorder · adsPhaseStart", "adsReorder · adsPhaseEnd"]);
+  assert.equal(render({ rows, editor: false })('section[aria-labelledby^="ads-phase-"] button').length, 0);
+  assert.equal(sections.eq(1).find("li button").first().attr("aria-label"), "adsEdit · adsPhaseEnd 1 · 0");
+  assert.equal(render({ rows: [] })("h3").length, 0);
+  assert.equal(render({ rows: [rows[0]], editor: false })("h3").text(), "adsPhaseEnd adsOne");
+});
+
+test("phase positions target the right slots for edits, inserts and moves between sections", () => {
+  const rows = ["start","end","start","end"].map((phase, i) => ({ ...row, phase, title: String(i) }));
+  const reorder = (index, phase, position) => {
+    const slots = announcementPositions(rows, index, phase);
+    assert.ok(position < slots.length);
+    const next = placeAnnouncement(rows, index, { ...row, phase, title: "edited" }, slots[position]);
+    return Array.from(next, item => item.title);
+  };
+  assert.deepEqual(reorder(3, "end", 0), ["0", "edited", "2", "1"]);
+  assert.deepEqual(reorder(0, "start", 1), ["2", "1", "edited", "3"]);
+  assert.deepEqual(reorder(1, "end", 0), ["0", "edited", "2", "3"]);
+  assert.deepEqual(reorder(1, "start", 1), ["0", "edited", "2", "3"]);
+  assert.deepEqual(reorder(4, "start", 2), ["0", "1", "2", "edited", "3"]);
+  assert.deepEqual(reorder(0, "other", 0), ["1", "2", "3", "edited"]);
+  assert.equal(announcementPositions([rows[1]], 1, "start")[0], 0);
+});
+
+test("church events open separately from the weekly announcements and stay out of the list", () => {
+  for (const changes of [{}, { rows: [], revision: 0 }, { editor: false, approved: true }]) {
+    const page = render(changes);
+    const link = page('a[href="https://hyungjae.org/event/"]');
+    assert.equal(link.length, 1);
+    assert.equal(link.text(), "adsChurchEvents");
+    assert.equal(link.attr("target"), "_blank");
+    assert.equal(link.attr("rel"), "noopener noreferrer");
+    assert.equal(link.closest("ol, dialog, details").length, 0);
+  }
 });
 
 test("the weekly list links to templates with the selected Sunday", () => {
@@ -87,4 +147,23 @@ test("after approval a bulletin sync failure does not report a failed approval o
   assert.deepEqual(calls,[["manage_weekly_announcements",2,"approve"]]);
   assert.equal(result.data.approved,true);
   assert.equal(result.message,"adsApprovalDeferred");
+});
+
+test("authorized studio opens for a saved draft but stays off the public demo and unauthorized views",()=>{
+  for(const [slides,preview,visible] of [[true,false,true],[false,false,false],[true,true,false]]){
+    const $=parse(renderToStaticMarkup(createElement(WeeklyAnnouncementsEditor,{
+      initial:week,currentDay:day,maxDay:day,slides,preview,
+    })));
+    assert.equal($("#approved-slides").length,Number(visible));
+    if(visible) assert.match($("#approved-slides").text(),/광고 초안.*v2/);
+  }
+});
+
+test("only editors can import birthdays and a full week can refresh an existing list",()=>{
+  assert.doesNotMatch(render({editor:false})("body").text(),/adsAddBirthdays|adsRefreshBirthdays/);
+  const rows=Array(50).fill(row);
+  const add=render({rows});
+  assert.ok(add('button:contains("adsAddBirthdays")').is(":disabled"));
+  const edit=render({rows:[{...row,title:"12월 생일 축하"},...rows.slice(1)]});
+  assert.ok(edit('button:contains("adsRefreshBirthdays")').is(":enabled"));
 });

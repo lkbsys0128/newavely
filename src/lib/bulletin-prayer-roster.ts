@@ -1,3 +1,4 @@
+import { cloneBulletinData } from "./browser-compat";
 import { validBulletinDate } from "./bulletin";
 import { translatedBulletinRow } from "./bulletin-translation";
 import { englishWorshipPerson, isNextPrayerRow, isPrayerRow, isScriptureRow, newBulletinRow, withWorshipLabels, type BulletinContent } from "./bulletin-content";
@@ -72,7 +73,7 @@ export function setPrayerName(content: BulletinContent, slot: PrayerSlot, name: 
 }
 
 export function applyPrayerRoster(content: BulletinContent, date: string, roster: PrayerRoster, previousDate?: string) {
-  const next = structuredClone(content);
+  const next = cloneBulletinData(content);
   const defaults = prayerDefaults(date, roster);
   const previous = previousDate ? prayerDefaults(previousDate, roster) : {};
   for (const slot of ["current", "next"] as const) {

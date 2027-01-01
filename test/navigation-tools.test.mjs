@@ -79,21 +79,23 @@ test("active link uses the longest visible ancestor and matches real path bounda
 });
 
 test("both menu modes display the same purpose groups above fixed preferences", () => {
+  assert.match(tools, /data-mode=\{mode\}/);
+  assert.doesNotMatch(tools, /matches\(":modal"\)/);
   assert.match(tools, /panel\.showModal\(\)/);
   assert.match(tools, /panel\.show\(\)/);
   assert.match(tools, /aria-controls="navigation-panel"/);
   assert.match(tools, /aria-haspopup="dialog"/);
   assert.match(tools, /<dialog ref=\{dialog\} className="sidebar-menu" id="navigation-panel"/);
   assert.match(tools, /<header className="nav-overlay-header"/);
-  assert.match(tools, /<MobileAwareNav items=\{visibleItems\} onNavigate=\{closeMenu\} \/>\s*<NavigationTools/);
+  assert.match(tools, /<MobileAwareNav items=\{visibleItems\} onNavigate=\{navigateFromMenu\} \/>\s*<NavigationTools/);
   assert.match(tools, /if \(event !== "SIGNED_OUT"\) return;[\s\S]*?setSessionEnded\(true\);[\s\S]*?closeMenu\(\)/);
-  assert.match(menu, /#navigation-panel:modal \{[^}]*position: fixed;[^}]*height: 100vh;\s*height: 100dvh;/);
-  assert.match(menu, /#navigation-panel\[open\]:not\(:modal\) \{[^}]*position: absolute;[^}]*width: min\(360px,[^}]*height: auto;[^}]*max-height: calc\(100dvh - 80px - env\(safe-area-inset-bottom\)\)/);
+  assert.match(menu, /#navigation-panel\[open\]\[data-mode="mobile"\] \{[^}]*position: fixed;[^}]*height: 100vh;\s*height: 100dvh;/);
+  assert.match(menu, /#navigation-panel\[open\]\[data-mode="desktop"\] \{[^}]*position: absolute;[^}]*width: min\(360px,[^}]*height: auto;[^}]*max-height: calc\(100dvh - 80px - env\(safe-area-inset-bottom\)\)/);
   assert.doesNotMatch(menu, /--menu-panel-height/);
   assert.match(menu, /#navigation-panel\[open\] \{[^}]*overflow: hidden;/);
-  assert.doesNotMatch(menu, /#navigation-panel\[open\]:not\(:modal\) \.nav-list \{[^}]*grid-template-columns:/);
+  assert.doesNotMatch(menu, /#navigation-panel\[open\]\[data-mode="desktop"\] \.nav-list \{[^}]*grid-template-columns:/);
   assert.match(menu, /\.nav-quick-links \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
-  assert.match(menu, /#navigation-panel:modal \.nav-quick-links \{[^}]*grid-template-columns: repeat\(auto-fit, minmax\(min\(100%, 44px\), 1fr\)\)/);
+  assert.match(menu, /#navigation-panel\[open\]\[data-mode="mobile"\] \.nav-quick-links \{[^}]*grid-template-columns: repeat\(auto-fit, minmax\(min\(100%, 44px\), 1fr\)\)/);
   assert.match(menu, /#navigation-panel\[open\] \.nav-list \{[^}]*display: block;[^}]*flex: 1 1 auto;[^}]*min-height: 0;[^}]*overflow-y: auto;[^}]*overscroll-behavior-y: contain;/);
   assert.match(menu, /safe-area-inset-top/);
   assert.match(menu, /safe-area-inset-bottom/);
@@ -111,8 +113,8 @@ test("home is first and ministry links and weekly disclosure follow current acce
   const { MobileAwareNav } = appModuleLoader({ mocks: {
     "next/navigation": { usePathname: () => pathname, useSearchParams: () => new URLSearchParams(search) },
   } })("src/components/mobile-aware-nav.tsx");
-  const menuFor = (role, access = [], teams = [], duties = []) => load(renderToStaticMarkup(createElement(MobileAwareNav, {
-    items: getVisibleNavItems(role, access, false, teams, duties), onNavigate() {},
+  const menuFor = (role, access = [], teams = [], duties = [], shared = false) => load(renderToStaticMarkup(createElement(MobileAwareNav, {
+    items: getVisibleNavItems(role, access, false, teams, duties, shared), onNavigate() {},
   })));
   const hrefs = (menu, selector) => menu(selector).map((_, link) => menu(link).attr("href")).get();
   const weeklyTeams = ["music", "service"];
@@ -138,7 +140,7 @@ test("home is first and ministry links and weekly disclosure follow current acce
   assert.equal(admin('nav a[href="/permissions"]').text(), "권한 관리");
   assert.equal(admin('nav a[href="/permissions"]').length, 1);
   assert.deepEqual(hrefs(admin, ".nav-ministry-teams a"), spaces);
-  assert.deepEqual(hrefs(admin, ".nav-worship-teams a"), ["/worship", "/worship/cue", ...weeklyTeams.map(team => `/worship/teams/${team}`)]);
+  assert.deepEqual(hrefs(admin, ".nav-worship-teams a"), ["/worship", "/worship/cue", "/worship?task=script", ...weeklyTeams.map(team => `/worship/teams/${team}`)]);
   assert.deepEqual(admin(".nav-ministry-disclosure summary").map((_, summary) => admin(summary).text()).get(),
     ["이번 주 예배 준비", "팀별 공간"]);
   assert.equal(admin(".nav-ministry-disclosure[open]").length, 0);
@@ -150,22 +152,29 @@ test("home is first and ministry links and weekly disclosure follow current acce
   assert.equal(admin('.nav-ministry-pages a[href="/ministry/music"]').text(), "찬양팀");
   assert.equal(admin('.nav-ministry-pages a[href="/worship/teams/music"]').length, 0);
   assert.equal(member(".nav-ministry-pages").length, 0);
-  assert.deepEqual(hrefs(admin, '[aria-labelledby="nav-heading-ministry"] > .nav-purpose-items a'), ["/worship?task=script", "/sermons"]);
+  assert.deepEqual(hrefs(admin, '[aria-labelledby="nav-heading-ministry"] > .nav-purpose-items a'), ["/sermons"]);
   assert.equal(admin('a[href="/worship?task=script"]').text(), "사회자 대본");
-  assert.equal(menuFor("member", ["ministryLead"])('a[href="/worship?task=script"]').length, 1);
+  assert.equal(menuFor("member", ["ministryLead"])('.nav-worship-teams a[href="/worship?task=script"]').length, 1);
   const duties = [{day:"2027-01-03",task:"script"},{day:"2027-01-10",task:"music"}];
   const temporary = menuFor("member", [], [], duties);
-  assert.deepEqual(hrefs(temporary, 'a[href^="/worship"]'), ["/worship?date=2027-01-03&task=script","/worship/teams/music?date=2027-01-10&task=music"]);
+  assert.deepEqual(hrefs(temporary, ".nav-worship-teams a"), ["/worship?date=2027-01-03","/worship?date=2027-01-03&task=script"]);
+  assert.equal(temporary(".nav-worship-teams a").last().text(), "사회자 대본 · 01/03");
+  assert.deepEqual(hrefs(menuFor("member", [], [], [duties[1]]), ".nav-worship-teams a"), ["/worship?date=2027-01-10"]);
+  assert.deepEqual(hrefs(temporary, 'a[href^="/worship"]'), ["/worship?date=2027-01-03","/worship?date=2027-01-03&task=script","/worship/teams/music?date=2027-01-10&task=music"]);
+  assert.deepEqual(hrefs(menuFor("member", ["pastoral"]), ".nav-worship-teams a"), ["/worship"]);
   assert.equal(temporary(".nav-ministry-pages").length, 0);
   assert.equal(menuFor(null,[],[],duties)('a[href^="/worship"]').length,0);
   const assigned = menuFor("member", [], ["music", "welcome"]);
   assert.deepEqual(hrefs(assigned, ".nav-ministry-teams a"), ["/ministry/music", "/ministry/welcome"]);
   assert.deepEqual(hrefs(menuFor("member", [], ["music"]), ".nav-ministry-teams a"), ["/ministry/music"]);
   assert.deepEqual(hrefs(menuFor("member", [], ["welcome"]), ".nav-ministry-teams a"), ["/ministry/welcome"]);
-  assert.deepEqual(hrefs(assigned, ".nav-worship-teams a"), ["/worship/cue", "/worship/teams/music"]);
-  assert.equal(menuFor("member", [], ["welcome"])(".nav-worship-teams").length, 0);
+  assert.deepEqual(hrefs(assigned, ".nav-worship-teams a"), ["/worship", "/worship/cue", "/worship/teams/music"]);
+  assert.deepEqual(hrefs(menuFor("member", [], ["welcome"]), ".nav-worship-teams a"), ["/worship", "/worship/cue"]);
+  assert.deepEqual(hrefs(menuFor("member", [], [], [], true), ".nav-worship-teams a"), ["/worship", "/worship/cue"]);
+  assert.deepEqual(hrefs(menuFor("member", ["pastoral"], [], [], true), ".nav-worship-teams a"), ["/worship", "/worship/cue"]);
+  for (const team of ["groups", "admin"]) assert.deepEqual(hrefs(menuFor("member", [], [team]), ".nav-worship-teams a"), ["/worship", "/worship/cue"]);
   const service = menuFor("member", [], ["service"]);
-  assert.deepEqual(hrefs(service, ".nav-worship-teams a"), ["/worship/cue", "/worship/teams/service"]);
+  assert.deepEqual(hrefs(service, ".nav-worship-teams a"), ["/worship", "/worship/cue", "/worship/teams/service"]);
   assert.equal(service(".nav-ministry-pages").length, 0);
   assert.equal(assigned('a[href="/worship?task=script"]').length, 0);
   assert.equal(menuFor(null, ["ministryLead"], ["music"])(".nav-worship-teams").length, 0);
@@ -191,14 +200,19 @@ test("home is first and ministry links and weekly disclosure follow current acce
   assert.deepEqual(hrefs(musicSpace, 'nav [aria-current="page"]'), ["/ministry/music?date=2027-01-03"]);
   assert.deepEqual(hrefs(teamPage, 'nav [aria-current="page"]'), ["/ministry/welcome?date=2027-01-03"]);
   assert.deepEqual(hrefs(teamPage, ".nav-worship-teams a"), [
-    "/worship/cue?date=2027-01-03", "/worship/teams/music?date=2027-01-03",
+    "/worship?date=2027-01-03", "/worship/cue?date=2027-01-03", "/worship/teams/music?date=2027-01-03",
   ]);
 
   pathname = "/worship";
   search = "date=2027-01-03&task=script";
   const host = menuFor("admin");
   assert.deepEqual(hrefs(host, 'nav [aria-current="page"]'), ["/worship?date=2027-01-03&task=script"]);
-  assert.equal(host(".nav-worship-teams[open]").length, 0);
+  assert.equal(host(".nav-worship-teams[open]").length, 1);
+  const datedHost = menuFor("member", [], [], [duties[0], {day:"2027-01-10",task:"script"}]);
+  assert.deepEqual(hrefs(datedHost, ".nav-worship-teams[open] a"), [
+    "/worship?date=2027-01-03", "/worship?date=2027-01-03&task=script", "/worship?date=2027-01-10&task=script",
+  ]);
+  assert.deepEqual(hrefs(datedHost, 'nav [aria-current="page"]'), ["/worship?date=2027-01-03&task=script"]);
 });
 
 test("ministry shortcuts and independent music space preserve team access and the selected week", async () => {
@@ -222,6 +236,11 @@ test("ministry shortcuts and independent music space preserve team access and th
   await assert.rejects(visit("music"), /redirect \//);
   items = getVisibleNavItems("member", [], false, ["music"]);
   await assert.rejects(visit("admin"), /redirect \//);
+  items = getVisibleNavItems("member", [], false, ["welcome"]);
+  await assert.rejects(visit("music"), /^Error: redirect \/$/);
+  items = getVisibleNavItems("member", [], false, [], [{ day: "2027-01-03", task: "music" }]);
+  await assert.rejects(visit("music", "2027-01-03"), /^Error: redirect \/$/);
+  items = getVisibleNavItems("member", [], false, ["music"]);
   const music = await visit("music", "2027-01-03");
   const musicView = load(renderToStaticMarkup(await music.type(music.props)));
   assert.equal(musicView("h1").text(), "찬양팀");
@@ -233,12 +252,13 @@ test("ministry shortcuts and independent music space preserve team access and th
   items = getVisibleNavItems("welcome", [], false, ["welcome"]);
   const view = load(renderToStaticMarkup(await visit("welcome", "2027-01-03")));
   assert.equal(view("h1").text(), "웰컴팀");
+  assert.equal(view('a[href="/new-family#new-family-graduates"]').text(), "이번달 수료자");
   assert.deepEqual(view("main a").map((_, link) => view(link).attr("href")).get(), [
-    "/new-family", "/attendance?focus=extras#attendance-extra-entry",
+    "/new-family", "/new-family#new-family-graduates", "/attendance?focus=extras#attendance-extra-entry",
   ]);
 });
 
-test("help floats outside the header while notifications stay before the account action", () => {
+test("navigation owns only the shared help dialog while notifications stay before the account action", () => {
   const app = appModuleLoader({ mocks: {
     "next/navigation": { usePathname: () => "/guide", useRouter: () => ({}), useSearchParams: () => new URLSearchParams() },
   } });
@@ -252,12 +272,12 @@ test("help floats outside the header while notifications stay before the account
     const left = $(".brand-header .header-menu-tools .nav-tool");
     assert.deepEqual(left.map((_, node) => $(node).attr("aria-controls")).get(), ["navigation-panel"]);
     assert.equal($('.brand-header [aria-controls="page-help"]').length, 0);
-    assert.equal($('button[aria-controls="page-help"]').length, 1);
+    assert.equal($('dialog#page-help').length, 1);
     const actions = $(".brand-header .header-actions .nav-tool");
     assert.equal(actions.length, inboxMember ? 2 : 1);
     if (inboxMember) assert.ok(actions.first().hasClass("nav-tool-inbox"));
     assert.ok(actions.last().hasClass("nav-tool-account"));
-    assert.equal($('button[aria-controls="page-help"]').length, 1);
+    assert.equal($('button[aria-controls="page-help"]').length, 0);
   }
   assert.doesNotMatch(menu, /\.nav-tool-inbox\s*\{[^}]*position:\s*absolute/);
 });
@@ -275,11 +295,31 @@ test("signed-in menu links stay mounted during a background access refresh", () 
   assert.equal($('#navigation-panel nav a[href="/members"]').length, 1);
 });
 
+test("only signed-in owners see the separate site season row with the localized selection", () => {
+  const app = appModuleLoader({ mocks: {
+    "next/navigation": { usePathname: () => "/", useRouter: () => ({}), useSearchParams: () => new URLSearchParams() },
+  } });
+  const { NavigationMenu } = app("src/components/navigation-tools.tsx");
+  const { LanguageProvider } = app("src/components/language-provider.tsx");
+  for (const initialLocale of ["ko", "en"]) {
+    for (const [signedIn, canManageSeasonal] of [[true, true], [true, false], [false, true]]) {
+      const $ = load(renderToStaticMarkup(createElement(LanguageProvider, { initialLocale },
+        createElement(NavigationMenu, { signedIn, canManageSeasonal, items: [], authEnabled: false, initialTextSize: "large" }))));
+      assert.equal($(".nav-preferences-appearance select").length, 1);
+      const site = $(".nav-site-season");
+      assert.equal(site.length, signedIn && canManageSeasonal ? 1 : 0);
+      if (!site.length) continue;
+      assert.equal(site.find("select").attr("aria-label"), initialLocale === "en" ? "Site-wide seasonal theme" : "전체 사이트 계절 테마");
+      assert.equal(site.find("label > span").text(), site.find("option[selected]").text());
+    }
+  }
+});
+
 test("menu keeps the current account and preference controls", () => {
   for (const tag of ["LanguageToggle", "ThemeToggle", "PersonalSeasonalControl", "SeasonalThemeControl"]) {
     assert.match(tools, new RegExp(`<${tag} compact`));
   }
-  assert.match(tools, /canManageSeasonal && <SeasonalThemeControl/);
+  assert.match(tools, /canManageSeasonal && <div className="nav-preference nav-site-season"[\s\S]*?<SeasonalThemeControl compact/);
   assert.match(tools, /signedIn \? <SignOutButton enabled=\{authEnabled\} compact/);
   assert.match(tools, /href="\/#sign-in"/);
   assert.match(tools, /<PageHelp items=\{visibleItems\} signedIn=\{accountSignedIn\} closeMenu=\{closeMenu\}/);
@@ -304,4 +344,38 @@ test("preferences reopen collapsed and expand above the fixed disclosure button"
   assert.match(menu, /grid-template: "controls" auto "toggle" auto/);
   assert.match(menu, /\.nav-preferences-toggle \{[^}]*grid-area: toggle;[^}]*min-block-size: 56px/);
   assert.match(menu, /\.nav-preferences-controls\[hidden\] \{ display: none; \}/);
+});
+
+
+test("current location uses the same authorized destinations as the navigation", () => {
+  let pathname = "/groups/years";
+  let query = "";
+  const { NavigationLocation } = appModuleLoader({
+    mocks: { "next/navigation": { usePathname: () => pathname, useSearchParams: () => new URLSearchParams(query) } },
+  })("src/components/mobile-aware-nav.tsx");
+  const markup = (role, teams = []) => load(renderToStaticMarkup(createElement(NavigationLocation, {
+    items: getVisibleNavItems(role, [], false, teams),
+  })));
+  assert.equal(markup("admin")('[aria-current="page"]').text(), "연도별 편성");
+  assert.equal(markup("member")(".nav-current-location").length, 0);
+  pathname = "/members/fixture";
+  assert.equal(markup("admin")('[aria-current="page"]').text(), "멤버 상세");
+  assert.equal(markup(null)(".nav-current-location").length, 0);
+  pathname = "/ministry/welcome";
+  assert.ok(markup("member", ["welcome"])('[aria-current="page"]').text().length);
+  assert.equal(markup("member", ["music"])(".nav-current-location").length, 0);
+  pathname = "/worship";
+  query = "task=script";
+  assert.equal(markup("admin")('[aria-current="page"]').text(), "사회자 대본");
+});
+
+test("wide pin is opt-in, and notification preferences reuse the signed-in inbox", () => {
+  assert.match(tools, /aria-pressed=\{pinned\}/);
+  assert.match(tools, /if \(!pinned\) closeMenu\(\)/);
+  assert.match(menu, /@media \(min-width: 1180px\) and \(min-height: 501px\)/);
+  assert.match(menu, /margin-inline-start: var\(--pinned-sidebar-width\)/);
+  assert.match(tools, /accountSignedIn && inboxMember \? \(\) => notificationSettings.current\?\.openSettings/);
+  const notification = read("../src/components/notification-center.tsx");
+  assert.match(notification, /openSettings: \(\) => open\(true\)/);
+  assert.match(notification, /setSettings\(showSettings\)/);
 });

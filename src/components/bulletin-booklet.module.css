@@ -1,0 +1,158 @@
+/* The reader uses only the two Korean subsets it needs, not the studio's full font. */
+@font-face {
+  font-family: BulletinSans;
+  src: url("pretendard/dist/web/static/woff2-subset/Pretendard-Regular.subset.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: BulletinSans;
+  src: url("pretendard/dist/web/static/woff2-subset/Pretendard-Bold.subset.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
+.booklet {
+  --book-face: BulletinSans, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+  --book-rule: color-mix(in srgb, var(--ink) 16%, transparent);
+  --book-accent: var(--accent);
+  --font-weight-ui: 600;
+  font-family: var(--book-face);
+  letter-spacing: -.018em;
+}
+:root .booklet :global(.web-bulletin-title) { border: 0; padding: 0; container-type: inline-size; }
+.cover {
+  position: relative;
+  isolation: isolate;
+  --horizon: calc(30cqi + 6px);
+  padding: 0 clamp(16px, 5cqi, 32px) var(--horizon);
+  color: var(--book-ink);
+  background: var(--book-sky);
+  --secondary-ink: var(--book-ink);
+  --highlight-ink: var(--book-ink);
+  --muted: var(--book-ink);
+  --line: currentColor;
+}
+.cover::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 30cqi;
+  z-index: -1;
+  background: var(--book-image) center bottom / 100% auto no-repeat;
+}
+
+.cover[data-month="01"] { --horizon: calc(28cqi + 6px); }
+.imprint {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin-inline-end: 142px;
+  gap: 8px;
+  font: 700 .6875rem/1.2 var(--book-face);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+.imprint :global(.wave-line) { display: none; }
+@container (min-width: 425px) {
+  .imprint :global(.wave-line) { display: block; flex: none; width: 65px; height: 15px; color: currentColor; margin: 0; }
+}
+:root .booklet .cover :global(.reader-title-bar) {
+  position: relative;
+  margin-inline-end: -9px;
+  min-height: 44px;
+}
+@media screen {
+  :root .booklet .cover :global(.web-bulletin-tools) {
+    position: absolute;
+    inset: -44px 0 auto auto;
+    min-height: 44px;
+    margin: 0;
+  }
+}
+:root .booklet .cover :global(.reader-title-bar) > :is(h1,h2) {
+  text-align: left;
+  font: 700 clamp(1.5rem, 5.2cqi, 2rem)/1.28 var(--book-face);
+  letter-spacing: -.045em;
+  word-break: keep-all;
+  color: var(--book-ink);
+  margin: 0;
+}
+:root .booklet .cover :global(.web-bulletin-date) {
+  gap: 0 8px;
+  margin: 0;
+  font-weight: 400;
+  letter-spacing: -.015em;
+}
+:root .booklet :global(.web-bulletin-reader-nav[data-section-tabs]) {
+  justify-content: space-between;
+  border-block-start: 0;
+  border-block-end: 1px solid var(--book-rule);
+  margin-block-end: 0;
+}
+.booklet :global(.web-bulletin-reader-nav) button { scroll-margin-block-start: 80px; }
+:root .booklet :global(.web-bulletin-section) { padding-block: 22px 14px; }
+:root .booklet :global(.web-bulletin-section) > h3 {
+  font: 700 1.1875rem/1.4 var(--book-face);
+  letter-spacing: -.035em;
+  border-color: var(--book-rule);
+}
+.booklet :global(.web-bulletin-sequence) { color: var(--book-accent); font: 700 .8125rem/1.5 var(--book-face); }
+.booklet :global(.web-bulletin-person) { color: var(--secondary-ink); word-break: keep-all; }
+:root .booklet :global(.web-bulletin-row) { border-color: var(--book-rule); padding-block: 18px; }
+:root .booklet :global(.web-bulletin-worship .web-bulletin-row) { padding-block: 13px; border-bottom: 0; }
+.booklet :global(.web-bulletin-worship .web-bulletin-row-heading):has(> span)::before,
+.booklet :global(.web-bulletin-praise summary h4):has(> :global(.web-bulletin-person))::before {
+  content: "";
+  flex: 1;
+  min-width: 8px;
+  order: 1;
+  border-bottom: 1px dotted var(--book-rule);
+}
+.booklet :global(.web-bulletin-worship .web-bulletin-person) { order: 2; }
+.booklet :global(.web-bulletin-worship .web-bulletin-row-content) { margin-top: 4px; }
+.booklet :global(.web-bulletin-sermon-title),
+.booklet :global(.web-bulletin-scripture) p {
+  font-family: var(--book-face);
+  font-weight: 700;
+  color: var(--book-accent);
+}
+.booklet :global(.web-bulletin-row-content) { word-break: keep-all; }
+.booklet :global(.web-bulletin-links) > li { border-color: var(--book-rule); }
+.booklet :global(.web-bulletin-section) > h3 + p { margin-block-start: 14px; }
+:root .booklet :global(.web-bulletin-links a) { border: 0; padding-block: 14px; min-height: 48px; }
+.folio {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
+  gap: 8px;
+  align-items: center;
+  border-top: 1px solid var(--book-rule);
+  margin-top: 20px;
+  padding: 8px 0;
+  color: var(--secondary-ink);
+}
+.folio span { grid-area: 1 / 2; font: 500 .8125rem/1.6 var(--book-face); letter-spacing: .02em; }
+.folio button {
+  display: inline-flex; align-items: center; justify-self: start; gap: 6px;
+  min-height: 44px; padding: 8px 9px; border: 0; background: none;
+  font: inherit; font-size: .875rem; color: var(--ink); cursor: pointer;
+}
+.folio svg { flex: none; }
+.folio button:last-child { grid-area: 1 / 3; justify-self: end; }
+.folio button:hover { color: var(--book-accent); text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 360px) {
+  .folio:lang(en) { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 0; }
+  .folio:lang(en) span { grid-area: 1 / 1 / 2 / -1; justify-self: center; }
+  .folio:lang(en) button:first-child { grid-area: 2 / 1; }
+  .folio:lang(en) button:last-child { grid-area: 2 / 2; }
+}
+@container (max-width: 330px) {
+  .cover { padding-inline: 14px; }
+  .imprint { font-size: .625rem; letter-spacing: .08em; }
+}
+@media print {
+  .folio, .imprint { display: none; }
+  .cover[data-month], .cover { display: block; padding: 0; background: transparent !important; --book-ink: #111 !important; }
+  .cover::before { display: none; }
+}

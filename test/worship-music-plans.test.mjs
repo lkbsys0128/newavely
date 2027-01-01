@@ -5,12 +5,43 @@ import { PGlite } from "@electric-sql/pglite";
 import { loadTsModule } from "./load-ts-module.mjs";
 
 const read = file => readFileSync(new URL("../" + file, import.meta.url), "utf8");
-const { worshipMusicLink, isNativeWorshipMusic } = loadTsModule("../src/lib/worship-music.ts");
+const { worshipMusicLink, isNativeWorshipMusic, copyResponseSong, responseTitleLimit, worshipSongTitle } = loadTsModule("../src/lib/worship-music.ts");
 const { worshipSongTextFile } = loadTsModule("../src/lib/worship-song-export.ts");
 const { needsReview } = loadTsModule("../src/lib/worship-materials.ts");
 const { splitWorshipFlow, joinWorshipFlow, splitWorshipFlowLabel, withWorshipFlowNumber, worshipFlowLimit, worshipPartLyricsTextLimit } =
   loadTsModule("../src/lib/worship-song-flow.ts");
 const song = {title:"Synthetic song A",key:"G",flow:"Intro → Verse → Chorus",scoreUrl:"https://example.com/score",referenceUrl:""};
+
+test("a segue never follows a moved boundary or a response copy", () => {
+  const { retainSegues } = loadTsModule("../src/lib/worship-music.ts");
+  const first = { id: "first", song: { ...song, segue: true } };
+  const next = { id: "next", song };
+  const extra = { id: "extra", song };
+  const before = [first, next];
+  assert.equal(retainSegues(before,[extra,first,next])[1].song.segue,true);
+  assert.equal(retainSegues(before,[first,extra,next])[0].song.segue,undefined);
+  assert.equal(retainSegues(before,[next,first])[1].song.segue,undefined);
+  assert.equal(retainSegues(before,[first])[0].song.segue,undefined);
+  assert.equal(copyResponseSong(first.song).segue,undefined);
+  assert.equal(first.song.segue,true);
+});
+
+test("a response song is a separate editable copy with the existing post-sermon marker", () => {
+  const source = { ...song, referenceUrl: "https://example.com/demo", partLyrics: [{ label: "Verse", text: "Original" }] };
+  const copy = copyResponseSong(source);
+  assert.equal(copy.title, "설교 후 찬양: " + song.title);
+  assert.equal(worshipSongTitle(copy.title), song.title);
+  assert.deepEqual(JSON.parse(JSON.stringify(copy)), { ...source, title: copy.title });
+  copy.key = "A";
+  copy.partLyrics[0].text = "Edited";
+  assert.equal(source.key, "G");
+  assert.equal(source.partLyrics[0].text, "Original");
+  assert.equal(copyResponseSong(copy), null);
+  assert.equal(copyResponseSong({ ...song, title: "  설교후찬양：Test" }), null);
+  assert.equal(copyResponseSong({ ...song, title: " " }), null);
+  assert.equal(copyResponseSong({ ...song, title: "a".repeat(responseTitleLimit) }).title.length, 120);
+  assert.equal(copyResponseSong({ ...song, title: "a".repeat(responseTitleLimit + 1) }), null);
+});
 
 test("song text keeps repeated numbered labels, line breaks and song order without exporting unused lyrics", () => {
   const contents = worshipSongTextFile({
@@ -116,7 +147,40 @@ test("setlist permission, revisions, date locks and task state use the same tran
     assert.equal(draft.task.basis,"native-music:1");
     await db.exec("reset role");
     await db.exec(lyricsMigration);
+    const presenceMigration = read("db/162_worship_music_editors.sql");
+    const presenceBody = schema.split("-- 162_worship_music_editors.sql\n")[1];
+    assert.equal(presenceBody.split(/^-- \d{3}_\w+\.sql$/m)[0].trim(),presenceMigration.split("end $newavely_once$;")[1].trim());
+    await db.exec("create schema supabase_migrations; create table supabase_migrations.schema_migrations (name text,version text,statements text[])");
+    await db.exec(presenceMigration);
+    const segueMigration = read("db/163_worship_song_segue.sql");
+    const segueBody = schema.split("-- 163_worship_song_segue.sql\n")[1];
+    assert.equal(segueBody.split(/^-- \d{3}_\w+\.sql$/m)[0].trim(),segueMigration.split("end $newavely_once$;")[1].trim());
+    await db.exec(segueMigration);
+    const first = crypto.randomUUID(), secondTab = crypto.randomUUID(), manager = crypto.randomUUID();
+    const editors = (session,active=true,date=day) => get("select public.worship_music_editors($1,$2,$3) as value",[date,session,active]);
+    await db.exec("set role anon");
+    await assert.rejects(editors(first), /permission denied/);
+    for (const id of [pending,other]) {
+      await login(id);
+      await assert.rejects(editors(first),/forbidden/);
+    }
     await login(music);
+    await assert.rejects(db.exec("select * from app_private.worship_music_editors"),/permission denied/);
+    await assert.rejects(editors(first,true,prior),/week_read_only/);
+    await assert.rejects(editors(first,true,next),/week_read_only/);
+    assert.deepEqual(await editors(first),[]);
+    assert.deepEqual(await editors(secondTab),[]);
+    await editors(first,false);
+    await login(admin);
+    assert.deepEqual(await editors(manager),["Synthetic 1"]);
+    await login(music);
+    assert.deepEqual(await editors(secondTab),["Synthetic 0"]);
+    await editors(secondTab,false);
+    await login(admin);
+    assert.deepEqual(await editors(manager),[]);
+    await db.exec("reset role; update app_private.worship_music_editors set expires_at=now()-interval '1 second'");
+    await login(music);
+    assert.deepEqual(await editors(first),[]);
     assert.deepEqual(await plan(day),draft);
     assert.equal(draft.songs[0].partLyrics,undefined);
     const fixtureText="Synthetic line A\nSynthetic line B\n\nStandalone synthetic line";
@@ -129,12 +193,19 @@ test("setlist permission, revisions, date locks and task state use the same tran
     ]) {
       await assert.rejects(save(day,1,false,[{...second,partLyrics:invalid}]),/invalid_input/);
     }
-    const ready=await save(day,1,true,[second,song]);
+    await assert.rejects(save(day,1,true,[{...song,segue:true}]),/invalid_input/);
+    for (const segue of ["true",null,false,1]) {
+      await assert.rejects(save(day,1,true,[{...song,segue},second]),/invalid_input/);
+    }
+    const setlist=[{...second,segue:true},song,copyResponseSong(second)];
+    const ready=await save(day,1,true,setlist);
     assert.equal(ready.task.state,"done");
     assert.equal(ready.version,2);
-    assert.deepEqual((await plan(day)).songs.map(row=>row.title),["Synthetic song B","Synthetic song A"]);
+    assert.equal((await plan(day)).songs[0].segue,true);
+    assert.deepEqual((await plan(day)).songs.map(row=>row.title),["Synthetic song B","Synthetic song A","설교 후 찬양: Synthetic song B"]);
     assert.deepEqual((await plan(day)).songs[0].partLyrics,[verse,chorus]);
-    assert.equal((await save(day,2,true,[second,song])).version,2);
+    assert.deepEqual((await plan(day)).songs[2].partLyrics,[verse,chorus]);
+    assert.equal((await save(day,2,true,setlist)).version,2);
     const teamWeek=await get("select worship_team_week($1,'music') as value",[day]);
     assert.equal(teamWeek.tasks.music.state,"done");
     assert.doesNotMatch(JSON.stringify(teamWeek),/Synthetic line A|partLyrics/);
@@ -147,11 +218,15 @@ test("setlist permission, revisions, date locks and task state use the same tran
     await login(admin);
     await assert.rejects(db.query("select worship_week($1,p_step=>'music',p_revision=>2,p_state=>'working')",[day]),/music_plan_required/);
     await db.query("select set_worship_week_open($1,true)",[next]);
+    assert.deepEqual(await editors(manager,true,next),[]);
     await login(music);
+    assert.deepEqual(await editors(first),[]);
     assert.equal((await save(next,0,false)).editable,true);
     await login(admin);
     await db.query("select set_worship_team_assignments($1,'{}'::text[],array['music'])",[music]);
+    assert.deepEqual(await editors(manager),[]);
     await login(music);
+    await assert.rejects(editors(first),/forbidden/);
     await assert.rejects(save(day,2,false),/forbidden/);
 
     await db.exec("reset role");
@@ -175,9 +250,11 @@ test("setlist permission, revisions, date locks and task state use the same tran
     await login(other);
     assert.deepEqual(await list(day), {
       version:2, ready:true,
-      songs:[{title:"Synthetic song B",downloadable:true},{title:"Synthetic song A",downloadable:false}],
+      songs:[{title:"Synthetic song B",downloadable:true},{title:"Synthetic song A",downloadable:false},
+        {title:"설교 후 찬양: Synthetic song B",downloadable:true}],
     });
     assert.deepEqual(await file(0,2), {title:second.title,flow:second.flow,partLyrics:[verse,chorus]});
+    assert.deepEqual(await file(2,2), {title:setlist[2].title,flow:second.flow,partLyrics:[verse,chorus]});
     assert.equal(await file(3,2),null);
     await assert.rejects(file(0,1),/changed/);
     await assert.rejects(save(day,2,true),/forbidden/);

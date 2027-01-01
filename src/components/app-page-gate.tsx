@@ -1,3 +1,5 @@
+import { LocalizedText } from "@/components/language-provider";
+import { MemberName } from "@/components/member-name";
 import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 import { GuestCover } from "@/components/member-space/navigation";
@@ -64,43 +66,43 @@ function AdminNotificationBar({ data, showFeedbackAlerts }: { data: PageHeaderDa
     (message) => message.status === "open" || message.status === "reviewing",
   ) : [];
   if (pendingLinkRequests.length === 0 && activeFeedbackMessages.length === 0) return null;
-
   return (
     <details className="notification-bar">
       <summary>
         <span>
-          {pendingLinkRequests.length > 0 ? `${pendingLinkRequests.length}개의 교적 연결 요청` : ""}
+          {pendingLinkRequests.length > 0 ? <>{pendingLinkRequests.length}<LocalizedText id="uiPendingLinks" /></> : ""}
           {pendingLinkRequests.length > 0 && activeFeedbackMessages.length > 0 ? " · " : ""}
-          {activeFeedbackMessages.length > 0 ? `${activeFeedbackMessages.length}개의 피드백` : ""}
-          이 확인을 기다립니다
+          {activeFeedbackMessages.length > 0 ? <>{activeFeedbackMessages.length}<LocalizedText id="uiPendingFeedback" /></> : ""}
+          <LocalizedText id="uiWaiting" />
         </span>
-        <strong>확인</strong>
+        <strong><LocalizedText id="uiReview" /></strong>
       </summary>
       <div className="notification-list">
         {pendingLinkRequests.slice(0, 5).map((request) => (
           <article className="notification-item" key={request.id}>
-            <strong>{request.requesterName}</strong>
+            <strong>{request.requesterMemberId && (request.requesterStatus === "active" || request.requesterStatus === "care")
+                    ? <MemberName id={request.requesterMemberId} name={request.requesterName} /> : request.requesterName}</strong>
             <span>
-              {request.requesterEmail || "이메일 없음"} → {request.targetName}
+              {request.requesterEmail || <LocalizedText id="uiNoEmail" />} → {request.targetMemberId ? <MemberName id={request.targetMemberId} name={request.targetName} /> : request.targetName}
             </span>
           </article>
         ))}
         {pendingLinkRequests.length > 0 ? (
           <Link className="secondary-button" href="/permissions#link-requests">
-            요청 관리로 이동
+            <LocalizedText id="uiManageRequests" />
           </Link>
         ) : null}
         {activeFeedbackMessages.slice(0, 5).map((message) => (
           <article className="notification-item" key={message.id}>
             <strong>{message.title}</strong>
             <span>
-              {message.reporterName} · {message.status === "open" ? "접수" : "검토 중"}
+              <MemberName name={message.reporterName} /> · {message.status === "open" ? <LocalizedText id="uiReceived" /> : <LocalizedText id="uiReviewing" />}
             </span>
           </article>
         ))}
         {activeFeedbackMessages.length > 0 ? (
           <Link className="secondary-button" href="/feedback#feedback-list">
-            피드백 접수함으로 이동
+            <LocalizedText id="uiFeedbackInbox" />
           </Link>
         ) : null}
       </div>

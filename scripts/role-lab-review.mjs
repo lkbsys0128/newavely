@@ -127,19 +127,24 @@ function reviewedBody(item) {
   return body;
 }
 
-export function preflight(plan, changes) {
+export function validateMigrationChanges(plan, changes) {
   if (changes.some(([, file]) => file === "schema.sql") &&
       !changes.some(([status, file]) => status === "A" && file !== "schema.sql")) {
     throw new Error("db/schema.sql changed without a new numbered migration.");
   }
-  const failures = [];
+  const checked = [];
   for (const [status, filename] of changes) {
     if (filename === "schema.sql") continue;
     const item = plan.find(m => m.filename === filename);
     if (status !== "A" || !item?.sql) throw new Error("Append a new numbered migration; do not edit migration history.");
-    if (!automatic(reviewedBody(item)) && !item.approved) failures.push(approvalKey(item));
+    checked.push({ item, body: reviewedBody(item) });
   }
-  return failures;
+  return checked;
+}
+
+export function preflight(plan, changes) {
+  return validateMigrationChanges(plan, changes).filter(({ item, body }) =>
+    !automatic(body) && !item.approved).map(({ item }) => approvalKey(item));
 }
 
 export function automaticKeys(entries) {

@@ -1,3 +1,4 @@
+import type { ParticipationRevision } from "./member-participation";
 import type { Role } from "@/lib/rbac";
 
 export type Group = {
@@ -25,6 +26,8 @@ export type Member = {
   present: boolean;
   attendanceHistory: AttendanceRecordSummary[];
   attendanceHistoryHidden?: boolean;
+  participationHistory?: ParticipationRevision[];
+  participationNotExpectedDates?: string[];
   careFollowups: CareFollowup[];
 };
 
@@ -109,7 +112,7 @@ export type AuditLog = {
   afterData: Record<string, unknown> | null;
   metadata: Record<string, unknown>;
   eventSummaries: string[];
-  memberSummaries: string[];
+  memberSummaries: Array<{ id: string; name: string; group: string } | string>;
   createdAt: string;
 };
 

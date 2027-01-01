@@ -1,18 +1,24 @@
-import { calendarMonth, bulletinCalendarRows } from "./bulletin-calendar";
+import { bulletinEventDates, calendarMonth, bulletinCalendarRows } from "./bulletin-calendar";
 import {
   mergeCommunityCalendarEvents,
   publicBulletinContent,
   type BulletinCalendarSource,
   type CalendarSourceEvent,
 } from "./community-calendar";
-import { announcementStatus, groupAnnouncements, validAnnouncementDate } from "./bulletin-announcement-priority";
+import { announcementStatus, validAnnouncementDate } from "./bulletin-announcement-priority";
 import { translatedBulletinRow, translatedText } from "./bulletin-translation";
-import type { BulletinRow } from "./bulletin-content";
+import { bulletinReaderSections, type BulletinRow } from "./bulletin-content";
+import { bulletinApplications, hasBulletinSongs } from "./bulletin-week";
+import type { RecommendationSource } from "./home-recommendation";
+import { validPlan } from "./poster-plan";
+import { suggest, type Theme } from "../app/worship/announcements/slide-design";
 import type { Locale } from "./i18n";
 
 type LocalizedTitle = Record<Locale, string>;
 type PublishedAnnouncement = Pick<BulletinRow, "id" | "title" | "announcementPriority" | "deadlineDate"> & {
   englishTitle: string;
+  occurrences: { eventDate: string; time?: string }[];
+  theme: Theme;
 };
 
 export type HomeBulletin = {
@@ -21,15 +27,35 @@ export type HomeBulletin = {
   title: LocalizedTitle;
   calendar: BulletinCalendarSource | null;
   announcements: PublishedAnnouncement[];
+  recommendation: RecommendationSource | null;
 };
 
 export type HomeEvent = { id: string; date: string; title: LocalizedTitle; time: string; allDay: boolean; location?: LocalizedTitle };
 export type HomeAnnouncement = {
   id: string;
   title: LocalizedTitle;
-  status: "important" | "today" | "deadline";
+  status: "important" | "today" | "deadline" | "event";
+  theme: Theme;
+  eventDate?: string;
+  time?: string;
   deadline?: string;
 };
+
+// Extract once per cached public edition. A calendar entry must explicitly
+// reference this announcement. Never guess an association by title or index.
+function announcementDates(row: BulletinRow, calendar: BulletinRow[], day: string) {
+  const linked = calendar.flatMap(item => item.schedule?.sourceId === row.id ? [item.schedule] : []);
+  if (linked.length || row.schedule) {
+    const dates = linked.length ? linked : row.schedule ? [row.schedule] : [];
+    return dates.map(item => ({ eventDate: item.date, time: item.time || undefined }))
+      .sort((a, b) => a.eventDate.localeCompare(b.eventDate) || (a.time || "99:99").localeCompare(b.time || "99:99"));
+  }
+  const copy = row.title + " " + row.body;
+  if (/취소|연기|미정|cancelled|canceled|postponed/i.test(copy)) return [];
+  const dates = bulletinEventDates(row, day, calendarMonth(day));
+  if (copy.includes("매주")) dates.push(...bulletinEventDates(row, day, calendarMonth(day, 1)));
+  return [...new Set(dates)].sort().map(eventDate => ({ eventDate }));
+}
 
 export function projectHomeBulletin(value: unknown): HomeBulletin | null {
   if (!value || typeof value !== "object") return null;
@@ -38,31 +64,53 @@ export function projectHomeBulletin(value: unknown): HomeBulletin | null {
   const date = snapshot.event_date;
   const title = typeof snapshot.title === "string" ? snapshot.title.trim().slice(0, 120) : "";
   const content = publicBulletinContent(snapshot.content);
-  const sermon = content?.sections.find(section => section.title === "예배 순서" && section.visible)?.rows.find(row => row.title === "말씀");
+  const sections = content ? bulletinReaderSections(content) : [];
+  const worship = sections.find(section => section.title === "예배 순서")?.rows ?? [];
+  const sharing = sections.find(section => section.title === "말씀노트")?.rows ?? [];
+  const sermon = worship.find(row => row.title === "말씀");
+  const calendar = content ? { date, rows: bulletinCalendarRows(content, date) } : null;
   const announcements = content?.sections.find(section => section.title === "광고" && section.visible)?.rows ?? [];
   return {
     date,
     time: content?.time ?? "",
+    recommendation: content ? {
+      date,
+      sharing: sharing.some(row => row.body.trim()),
+      songs: worship.some(hasBulletinSongs),
+      apply: sharing.some(row => bulletinApplications(row).length > 0),
+      reflect: sharing.some(row => row.title === "묵상하기" && row.body.trim()),
+    } : null,
     title: {
       ko: sermon?.body.trim().slice(0, 120) || title,
       en: (sermon && translatedBulletinRow(sermon, "en").body.trim().slice(0, 120)) || translatedText(title, content?.titleEn, "en"),
     },
-    calendar: content ? { date, rows: bulletinCalendarRows(content, date) } : null,
+    calendar,
     announcements: announcements
-      .filter(row => row.title.trim() && (row.announcementPriority === "important" || row.announcementPriority === "deadline"))
+      .filter(row => row.title.trim())
       .map(row => ({
         id: row.id, title: row.title, englishTitle: translatedBulletinRow(row, "en").title,
+        occurrences: announcementDates(row, calendar?.rows ?? [], date),
+        theme: validPlan(row.poster) && row.poster.day === date ? row.poster.theme : suggest(row.title),
         announcementPriority: row.announcementPriority, deadlineDate: row.deadlineDate,
       })),
   };
 }
 
 export function homeAnnouncements(bulletin: HomeBulletin | null, today: string): HomeAnnouncement[] {
-  return groupAnnouncements(bulletin?.announcements ?? [], today).featured.flatMap(row => {
+  if (!bulletin) return [];
+  const through = homeCalendarThrough(today);
+  const items: HomeAnnouncement[] = [];
+  for (const row of bulletin.announcements) {
     const status = announcementStatus(row, today);
-    if (status === "normal" || status === "expired") return [];
-    return [{ id: row.id, title: { ko: row.title, en: row.englishTitle }, status, deadline: row.deadlineDate }];
-  });
+    const occurrence = row.occurrences.find(item => item.eventDate >= today && item.eventDate <= through);
+    if (status === "expired" || (status === "normal" && !occurrence)) continue;
+    items.push({ id: row.id, title: { ko: row.title, en: row.englishTitle }, theme: row.theme,
+      status: status === "normal" ? "event" : status, ...occurrence,
+      deadline: status === "deadline" || status === "today" ? row.deadlineDate : undefined });
+  }
+  const rank = { today: 0, deadline: 1, important: 2, event: 3 };
+  const order = (item: HomeAnnouncement) => item.deadline ?? item.eventDate ?? "";
+  return items.sort((a, b) => rank[a.status] - rank[b.status] || order(a).localeCompare(order(b))).slice(0, 3);
 }
 
 export function homeCalendarThrough(today: string) {

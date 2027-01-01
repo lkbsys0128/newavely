@@ -133,18 +133,18 @@
 .tabs button[aria-pressed=true] { color: var(--accent); box-shadow: inset 0 -2px currentColor; }
 .years button { flex: 1; padding-inline: 4px; }
 .candidates { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr)); column-gap: 22px; }
-.page button.candidate, .picks button {
+.page button.candidate, .pick {
   width: 100%; border-radius: 0; justify-content: flex-start; text-align: start; flex-wrap: nowrap;
   border-bottom: 1px solid var(--line); padding: 12px; gap: 12px; color: var(--ink);
 }
-.candidate > small, .person > small, .picks svg { margin-inline-start: auto; font-weight: 400; text-align: end; }
+.candidate > small, .person > small { margin-inline-start: auto; font-weight: 400; text-align: end; }
 .candidate span small, .person span small { font-weight: 400; display: inline; }
 .tick { display: grid; place-items: center; flex-shrink: 0; width: 20px; height: 20px; border: 1px solid var(--control-border); border-radius: 50%; }
 .page .candidate[aria-pressed=true] { background: var(--interaction-selected); }
 .candidate[aria-pressed=true] .tick { background: var(--interaction-solid); color: var(--interaction-solid-ink); border: none; }
 .candidate[aria-pressed=true] > small { color: var(--accent); font-weight: 600; }
 @media (hover:hover) {
-  .page button:is(.candidate,.person):hover, .page .picks button:hover { background: var(--interaction-hover); text-decoration: none; }
+  .page button:is(.candidate,.person):hover, .page .pick button:hover { background: var(--interaction-hover); text-decoration: none; }
 }
 .page .fine { font-size: var(--ui-meta-size); margin: 16px 0; }
 .selection, .pool { position: sticky; top: 88px; }
@@ -154,7 +154,8 @@
 .selection p { margin-top: 0; }
 .selection .primary { width: 100%; margin-top: 20px; }
 .picks { max-height: max(120px, 100dvh - 300px); overflow-y: auto; }
-.picks svg { flex-shrink: 0; color: var(--secondary-ink); }
+.page .pick { display: flex; align-items: center; padding-block: 2px; padding-right: 0; }
+.page .pick > button:last-child { margin-inline-start: auto; justify-content: center; min-width: 44px; min-height: 44px; padding: 0; color: var(--secondary-ink); }
 .page button.primary { background: var(--interaction-solid); color: var(--interaction-solid-ink); padding-inline: 18px; }
 .progress { flex: 1 1 14rem; }
 .track { display: flex; height: 5px; margin-top: 10px; background: var(--line); }
@@ -214,6 +215,22 @@
   .board .person svg:not(.star) { display: none; }
 }
 
+/* Chrome 91 ignores @container. Keep the board and picker usable on phones
+   in both orientations, including when the PWA has no browser toolbar. */
+@supports not (container-type: inline-size) {
+  @media (max-width: 1023px) {
+    .pickerLayout, .board, .groups { grid-template-columns: minmax(0, 1fr); }
+    .selection, .page .wideHint, .board[data-view="groups"] .pool, .board:not([data-view="groups"]) .groups,
+    .board[data-view="pool"] .pool > div:last-child, .board[data-view="hold"] .pool > div:first-child { display: none; }
+    .page .mobileTabs, .page .pickFooter { display: flex; }
+    .page .narrowHint { display: block; }
+    .page .tabs button { flex: 1 0 auto; }
+    .pool, .page .save, .page .pickFooter { position: static; }
+    .pool .column .roster { max-height: none; }
+    .board .person svg:not(.star) { display: none; }
+  }
+}
+
 .attendanceTools { padding-block: 12px; margin-block: 8px 16px; border-block: 1px solid var(--line); }
 .attendanceFilters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 148px), 1fr)); align-items: end; gap: 8px 12px; }
 .attendanceFilters label { min-width: 0; display: grid; gap: 4px; }
@@ -226,7 +243,30 @@
 .attendanceMark span { font-weight: 400; font-size: .75rem; color: var(--secondary-ink); }
 .page button.candidate:has(.attendanceMark) { gap: 8px; }
 
-.picks .attendanceMark + svg { margin-inline-start: 0; }
+.page .pick .attendanceMark + button { margin-inline-start: 0; }
 .person strong:has(+ .attendanceMark) { flex-shrink: 0; }
 .groupAverage { margin-top: 3px; }
 .groupAverage strong { color: var(--accent); font-variant-numeric: tabular-nums; }
+
+
+.attendanceTools > summary { cursor: pointer; color: var(--accent); font-weight: var(--font-weight-ui); min-height: 44px; align-content: center; overflow-wrap: anywhere; }
+.attendanceTools[open] > summary { margin-bottom: 12px; }
+.groupSlot { min-width: 0; }
+.mobileGroupSelect { display: none; }
+@container (max-width: 740px) {
+  .mobileGroupSelect { display: grid; gap: 6px; margin-bottom: 16px; font-size: var(--ui-meta-size); }
+  .groupSlot[data-mobile-hidden=true] { display: none; }
+  .page .save { position: sticky; bottom: 0; z-index: 4; flex-wrap: wrap; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  .page .save small { max-width: none; }
+  .save .tools { flex-wrap: wrap; flex-shrink: 1; margin-inline-start: auto; }
+}
+@media (max-height: 480px) { .page .save { position: static; } }
+:global(html[data-keyboard]) .page .save { position: static; }
+/* The narrow selector also works in the legacy viewport fallback. Keep the
+   existing non-sticky save bar on browsers without container queries. */
+@supports not (container-type: inline-size) {
+  @media (max-width: 740px) {
+    .mobileGroupSelect { display: grid; gap: 6px; margin-bottom: 16px; font-size: var(--ui-meta-size); }
+    .groupSlot[data-mobile-hidden=true] { display: none; }
+  }
+}

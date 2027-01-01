@@ -2,7 +2,7 @@
 
 import { useEffect, type RefObject } from "react";
 
-// Share scroll thresholds and keyboard behavior between floating help and the mobile dock.
+// Floating contextual help may yield to reading while the primary navigation stays visible.
 export function useScrollVisibility(ref: RefObject<HTMLElement | null>, route: string, query = "all") {
   useEffect(() => {
     const control = ref.current;
@@ -28,7 +28,7 @@ export function useScrollVisibility(ref: RefObject<HTMLElement | null>, route: s
         if (y <= 8 || anchor - y >= 10) show();
       } else {
         anchor = Math.min(anchor, y);
-        if (y - anchor < 32 || !control?.offsetHeight || control.matches(":focus-visible, :has(:focus-visible)")) return;
+        if (y - anchor < 32 || !control?.offsetHeight || control.matches(":focus-visible") || control.querySelector(":focus-visible")) return;
         hidden = true;
         anchor = y;
         control.setAttribute("data-scroll-hidden", "");
@@ -42,11 +42,13 @@ export function useScrollVisibility(ref: RefObject<HTMLElement | null>, route: s
     configure();
     media.addEventListener("change", configure);
     window.addEventListener("pageshow", show);
+    window.addEventListener("newavely:keyboard-closed", show);
     control.addEventListener("focusin", show);
     return () => {
       media.removeEventListener("change", configure);
       window.removeEventListener("scroll", scroll);
       window.removeEventListener("pageshow", show);
+      window.removeEventListener("newavely:keyboard-closed", show);
       control.removeEventListener("focusin", show);
     };
   }, [ref, route, query]);

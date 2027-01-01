@@ -24,6 +24,36 @@ const draft = {state:"review",host,script:createScript([{phase:"start",title:"�
 const render = (component,props) => html(renderToStaticMarkup(createElement(component,props)));
 const editor = (props={}) => render(ScriptEditor,{week,draft,current:true,saved:true,clean:true,...props});
 
+test("an assigned host can edit this draft but cannot publish, run AI or restore history",()=>{
+  const initial = {...week,editor:false,canImport:false,dutySteps:["script"],editableSteps:["script"],
+    overviewTeams:[],tasks:{script:{...draft,revision:1,assignee:"",note:""}}};
+  const $ = render(WorshipBoard,{initial,current:day,task:"script"});
+  assert.equal($("button:contains('mcEdit')").length,1);
+  assert.match($("form").text(),/mcAwaitingPublication/);
+  assert.doesNotMatch($("form").text(),/mcDraftAiStatus|mcDraftOnly/);
+  assert.doesNotMatch($("body").text(),/mcHistory|mcPublish|mcWrite|mcRefreshAds/);
+  assert.equal(render(WorshipBoard,{initial:{...initial,editableSteps:[]},current:day,task:"script"})("form").length,0);
+});
+
+test("announcement approval is separate from permission to publish a saved script",()=>{
+  for (const manager of [true,false]) {
+    const limited={...week,editor:manager,editableSteps:["script"],canImport:false};
+    const saved=editor({week:limited});
+    assert.equal(saved("small:contains('mcAwaitingPublication')").length,1);
+    assert.doesNotMatch(saved("body").text(),/mcDraftAiStatus|mcDraftOnly|mcReadyToReview|mcPublish/);
+    const changed=editor({week:limited,clean:false});
+    assert.match(changed("body").text(),/mcUnsaved.*mcDraftOnly/);
+    assert.doesNotMatch(changed("body").text(),/mcAwaitingPublication|mcDraftAiStatus/);
+    const pending=editor({week:{...limited,advertisementsConfirmed:false},draft:{
+      ...draft,host:{...host,source:"draft:0:v1"}
+    }});
+    assert.match(pending("body").text(),/mcDraftAiStatus/);
+    assert.doesNotMatch(pending("body").text(),/mcAwaitingPublication|mcPublish/);
+    assert.doesNotMatch(editor({week:{...limited,basis:{script:"v2"}}})("body").text(),/mcAwaitingPublication/);
+  }
+  assert.match(editor()("body").text(),/mcReadyToReview/);
+});
+
 test("confirmed announcements open directly in the script without setup or manual fields",()=>{
   const preview=[{phase:"start",title:"모임",body:"- 이번 주 수요일 오후 7시에 만납니다"}];
   const $ = render(WorshipBoard,{initial:week,current:day,task:"script",preview});
@@ -36,7 +66,8 @@ test("confirmed announcements open directly in the script without setup or manua
   assert.match($("form").text(),/mcWrite.*mcBasic.*mcUseBasic/);
   for (const overrides of [{advertisementsConfirmed:false},{canImport:false},{materials:{sheetError:true}}]) {
     const pending=render(WorshipBoard,{initial:{...week,...overrides},current:day,task:"script",preview});
-    assert.doesNotMatch(pending("form").text(),/mcCopy|mcWrite|mcUseBasic|수요일/);
+    assert.doesNotMatch(pending("form").text(),/mcCopy|mcUseBasic|수요일/);
+    assert.equal(pending("button:contains('mcWrite')").length,overrides.advertisementsConfirmed===false?1:0);
   }
 });
 
@@ -104,6 +135,27 @@ test("source fallback labels stay in the review UI and map to opening and closin
   assert.doesNotMatch(final.html(),/mcInvalidLine|mcSourceMismatch|data-fallback/);
 });
 
+test("the reader keeps full-script navigation, separate phase copies and accessible full-screen controls",()=>{
+  const {ScriptText,ScriptReader}=load("src/app/worship/script-reader.tsx");
+  const text="환영합니다.\n\n[예배 후 광고]\n\n광고를 시작합니다.";
+  const read=render(ScriptText,{text,allowCopy:true});
+  assert.equal(read("[data-script-phase=start]").attr("aria-pressed"),"true");
+  assert.equal(read("[data-script-phase=end]").is(":disabled"),false);
+  assert.equal(read("[data-script-phase=all]").length,1);
+  assert.equal(read("[role=group]").length,1);
+  assert.equal(read("button[aria-label=mcCopy]").length,2);
+  assert.equal(read("[hidden] button[aria-label=mcCopy]").length,1);
+  assert.match(read("[hidden]").text(),/광고를 시작합니다/);
+  const review=render(ScriptText,{text,issues:[]});
+  assert.equal(review("[data-script-phase=all],button[aria-label=mcCopy]").length,0);
+  const single=render(ScriptText,{text:"환영합니다."});
+  assert.equal(single("[data-script-phase=end]:disabled").length,1);
+  assert.equal(single("[data-script-phase=all]").length,0);
+  const reader=render(ScriptReader,{text});
+  assert.equal(reader("dialog button[aria-label=uiScriptTextSize]").attr("aria-pressed"),"false");
+  assert.equal(reader("dialog button[aria-label=mcReaderClose]").length,1);
+});
+
 test("a saved draft offers publish immediately and points to the rejected section",()=>{
   const initial={...week,tasks:{script:{...draft,basis:"v1",revision:3,at:"2027-01-03T03:00:00Z"}}};
   const $=render(WorshipBoard,{initial,current:day,task:"script"});
@@ -144,7 +196,9 @@ test("manual editing keeps the whole script together and separates drafting from
   const blank=editor({draft:{state:"todo",note:"",assignee:""}});
   assert.equal(blank("button:contains('mcManualStart')").length,1);
   const pending=editor({week:{...week,advertisementsConfirmed:false},draft:manual});
-  assert.doesNotMatch(pending("button").text(),/mcManualStart|mcEdit|mcPublish/);
+  assert.match(pending("button").text(),/mcEditAgain/);
+  assert.doesNotMatch(pending("button").text(),/mcPublish|mcOverwriteAction/);
+  assert.equal(pending("button:contains('mcRewrite')").length,1);
 });
 
 test("editing a published script offers a confirmed save and publish only to current publishers",()=>{
@@ -158,4 +212,31 @@ test("editing a published script offers a confirmed save and publish only to cur
     const view=editor({draft:edited,clean:false,...props});
     assert.equal(view("button:contains('mcSaveAndPublish')").length,Object.keys(props).length?0:1);
   }
+});
+
+test("managed drafts offer private preparation and comparison without the sheet or release controls",()=>{
+  const pending={...week,advertisementsConfirmed:false,sourceRevision:5,materials:{managedAds:true,sheetError:true}};
+  for (const canImport of [true,false]){
+    const props={initial:{...pending,canImport},current:day,task:"script",preview:[{phase:"start",title:"비공개 모임",body:"오늘 오후 5시"}]};
+    const first=render(WorshipBoard,props);
+    assert.match(first("form").text(),/mcBasicDraft/);
+    assert.doesNotMatch(first("form").text(),/mcPublish|mcCopy|비공개 모임/);
+    assert.equal(first("button:contains('mcWrite')").length,canImport?1:0);
+    const saved=editor({week:props.initial,draft:{...draft,host:{...host,source:"draft:5:v1"}}});
+    assert.match(saved("body").text(),/변경된 광고 비교/);
+    assert.doesNotMatch(saved("button").text(),/mcPublish|mcCopy|mcOverwriteAction/);
+    assert.equal(saved("button:contains('mcRewrite')").length,canImport?1:0);
+  }
+});
+
+test("a saved or stale draft exposes a dedicated greeting edit without requiring full regeneration",()=>{
+  const old={...hostFields(day),source:"before-sermon"};
+  const withPlaceholder={...draft,host:old,script:createScript([{phase:"start",title:"모임",body:"수요일 오후 3시"}],old)};
+  const view=props=>editor({draft:withPlaceholder,...props});
+  assert.equal(view({})("button:contains('mcGreetingOnly')").length,1);
+  assert.equal(view({week:{...week,sermonInfo:null}})("button:contains('mcGreetingOnly')").length,1);
+  assert.equal(view({week:{...week,canImport:false}})("button:contains('mcGreetingOnly')").length,0);
+  assert.equal(view({current:false})("button:contains('mcGreetingOnly')").length,0);
+  assert.equal(view({clean:false})("button:contains('mcSave')").length,1);
+  assert.equal(view({clean:false})("button:contains('mcPublish')").length,0);
 });

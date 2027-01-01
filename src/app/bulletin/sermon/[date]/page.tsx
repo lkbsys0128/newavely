@@ -1,6 +1,7 @@
 import { TitleHelp } from "@/components/page-help-button";
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { validBulletinDate, type Bulletin } from "@/lib/bulletin";
 import { isScriptureRow } from "@/lib/bulletin-content";
@@ -25,12 +26,14 @@ export default async function Page({ params }: { params: Promise<{ date: string 
     return title.length <= 100 && !title.includes("\n") &&
       /^(?:introduction|conclusion|application|\d{1,2}[.)]\s+.+)$/i.test(title) ? [[index, title] as const] : [];
   }));
-  return <main className={`main-content ${styles.page}`}><article className={styles.article} lang="en" id="sermon-top">
-    <Link className={styles.back} href="/bulletin">Back to bulletin</Link>
-    <header className={styles.header}><time dateTime={date}>{date}</time><h1>{sermon.title}<TitleHelp /></h1></header>
+
+  const dateLabel = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" }).format(new Date(date));
+  return <main className={`main-content ${styles.page}`} lang="en" data-sermon-reader><article className={styles.article} id="sermon-top">
+    <Link className={styles.back} href="/bulletin" prefetch={false}><ArrowLeft size={16} aria-hidden /><LocalizedText id="uiSermonBack" /></Link>
+    <header className={styles.header}><p><time dateTime={date}>{dateLabel}</time> · English Sermon</p><h1>{sermon.title}<TitleHelp /></h1></header>
     {niv && <p className={styles.scripture}><a href={niv.href} target="_blank" rel="noopener noreferrer">Read {niv.reference} (NIV) on Bible Gateway</a></p>}
     {sections.size > 1 && <details className={styles.contents}>
-      <summary><LocalizedText id="uiContents" /></summary>
+      <summary><LocalizedText id="sermonContents" /></summary>
       <nav aria-label="Sermon sections">{Array.from(sections, ([index, title]) => <a key={index} href={`#section-${index}`}>{title}</a>)}</nav>
     </details>}
     <div className={styles.body}>{paragraphs.map((paragraph, index) => sections.has(index)

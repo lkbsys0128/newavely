@@ -83,6 +83,7 @@ export const auditKo = {
   "audit.bulletin.draft": "주보 초안 저장",
   "audit.worship.duty": "주일별 예배 담당자 변경",
   "audit.worship.music.save": "찬양 콘티 저장",
+  "audit.worship.cue.save": "예배 큐시트 저장",
   "audit.bulletin.worship_sync": "예배 준비 자료를 주보 초안에 반영",
   "audit.worship.announcements.save": "주간 광고 초안 저장",
   "audit.worship.announcements.approve": "주간 광고 확정",
@@ -115,6 +116,7 @@ export const auditKo = {
   "audit.admin_feedback.update": "피드백 수정",
   "audit.new_family.convert_to_member": "새가족 등록",
   "audit.new_family.update": "새가족 수정",
+  "audit.new_family.graduation_month.save": "월별 수료자 명단 저장",
   "audit.new_family.sync_google_sheet": "새가족 동기화",
   "audit.new_family.sync_google_sheet.cron": "새가족 자동 동기화",
 };
@@ -204,6 +206,7 @@ export const auditEn = {
   "audit.bulletin.draft": "Bulletin draft saved",
   "audit.worship.duty": "Weekly worship assignment changed",
   "audit.worship.music.save": "Worship setlist saved",
+  "audit.worship.cue.save": "Worship cue sheet saved",
   "audit.bulletin.worship_sync": "Worship material synced to bulletin draft",
   "audit.worship.announcements.save": "Save weekly announcement draft",
   "audit.worship.announcements.approve": "Approve weekly announcements",
@@ -236,6 +239,7 @@ export const auditEn = {
   "audit.admin_feedback.update": "Feedback updated",
   "audit.new_family.convert_to_member": "Newcomer registered",
   "audit.new_family.update": "Newcomer updated",
+  "audit.new_family.graduation_month.save": "Monthly graduation list saved",
   "audit.new_family.sync_google_sheet": "Newcomers synced",
   "audit.new_family.sync_google_sheet.cron": "Newcomers auto-synced",
 };

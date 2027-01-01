@@ -1,0 +1,30 @@
+.panel { display: grid; gap: 14px; }
+.heading { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.heading h2, .panel h3, .panel p { margin: 0; }
+.heading label, .search { display: grid; gap: 6px; }
+.heading input, .search input { width: 100%; min-width: 0; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.selected, .candidates { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
+.candidates { max-height: 440px; overflow-y: auto; }
+.selected li, .candidates li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.selected li span, .candidates li span { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.selected small, .candidates small { opacity: .75; }
+.selected button, .candidates button { flex: none; min-height: 40px; }
+.error { color: var(--danger, #b42318); }
+
+
+.selection { border-block: 1px solid var(--line); padding-block: 4px; }
+.selection > summary { min-height: 44px; cursor: pointer; align-content: center; font-weight: var(--font-weight-ui); }
+.selected button, .candidates button { min-height: 44px; }
+.saveBar { position: sticky; bottom: 0; background: var(--bg); border-top: 1px solid var(--line); padding: 12px 0 max(12px,env(safe-area-inset-bottom)); z-index: 4; display: grid; gap: 8px; }
+.saveBar > span { color: var(--muted); font-size: var(--ui-meta-size); }
+.saveBar .controls { justify-content: flex-end; }
+@media (max-height:480px) { .saveBar { position: static; } }
+:global(html[data-keyboard]) .saveBar { position: static; }
+
+.filters { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 8px; }
+.filters select { min-width: 0; width: 100%; min-height: 44px; }
+.pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pager button { min-height: 44px; }
+.pager small { color: var(--muted); font-variant-numeric: tabular-nums; text-align: center; }
+@media (max-width: 370px) { .filters { grid-template-columns: minmax(0, 1fr); } }

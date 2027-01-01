@@ -45,12 +45,15 @@ export default async function PrayerRequestPage({ searchParams }: { searchParams
   return <main className="main-content"><div className={styles.page}>
     <header className={styles.header}>
       <h1>
-        <span className={styles.organisation}><LocalizedText id="pastoralPrayerOrganisation" /></span>{" "}
-        <LocalizedText id="pastoralPrayerHeading" />
+        <span>
+          <span className={styles.organisation}><LocalizedText id="pastoralPrayerOrganisation" /></span>{" "}
+          <LocalizedText id="pastoralPrayerHeading" />
+        </span>
         <TitleHelp />
       </h1>
       {showTeamRequests && <p className={styles.intro}><LocalizedText id="pastoralPrayerIntro" /></p>}
     </header>
+    {canReadInbox && <a className={styles.inboxJump} href="#prayer-team-inbox"><LocalizedText id="pastoralPrayerInboxHeading" /></a>}
     {showTeamRequests ? <PrayerRequestChannels personal={personal} canReadInbox={canReadInbox} /> : <section className={styles.personalOnly}>{personal}</section>}
     {canReadInbox && <PrayerTeamInbox locale={locale} before={(await searchParams).before} />}
   </div></main>;

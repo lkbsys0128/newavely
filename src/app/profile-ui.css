@@ -85,7 +85,7 @@
 .member-avatar { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--soft); color: var(--muted); overflow: hidden; }
 .member-avatar.large { width: 72px; height: 72px; }
 .member-avatar svg { width: 65%; height: 65%; }
-.member-avatar-art { aspect-ratio: 1; background: transparent; }
+.member-avatar-art { aspect-ratio: 1; background: var(--soft); }
 .member-avatar-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
 :is(.member-avatar, .avatar-frame-sample)[data-avatar-frame="thin"] { border: 1px solid var(--accent); }
 :is(.member-avatar, .avatar-frame-sample)[data-avatar-frame="bold"] { border: 3px solid var(--accent); }
@@ -102,18 +102,29 @@
 .member-avatar-trigger { position: relative; border: 0; padding: 4px; min-width: 44px; min-height: 44px; background: transparent; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; }
 .member-avatar-trigger:hover { background: var(--interaction-hover); }
 .avatar-edit-badge { position: absolute; right: 0; bottom: 4px; box-sizing: content-box; padding: 5px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 50%; }
-.member-profile-peek { position: relative; display: inline-flex; }
-.member-profile-peek-label { position: absolute; top: 100%; left: 0; z-index: 20; min-width: 140px; width: max-content; max-width: 220px; padding: 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); box-shadow: 0 4px 16px #0002; visibility: hidden; opacity: 0; pointer-events: none; display: grid; gap: 4px; font-size: 13px; }
-.member-profile-peek:hover .member-profile-peek-label, .member-profile-peek:focus-within .member-profile-peek-label { visibility: visible; opacity: 1; }
-.member-profile-peek-label > span:last-child { color: var(--muted); }
-.avatar-dialog { width: min(420px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; box-sizing: border-box; padding: 24px 24px 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); scroll-padding-bottom: 84px; overscroll-behavior: contain; }
+.avatar-dialog { --picker-inset: 24px; width: min(420px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; box-sizing: border-box; padding: var(--picker-inset) var(--picker-inset) 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); scroll-padding-bottom: 84px; overscroll-behavior: contain; }
 .avatar-dialog::backdrop { background: #0008; }
 .avatar-dialog-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .avatar-dialog-heading h2 { font-size: 1.25rem; margin: 0; }
 .avatar-dialog form { display: grid; gap: 12px; margin-top: 12px; }
 .avatar-editor-preview { display: flex; gap: 12px; align-items: center; font-size: .875rem; }
 .avatar-editor-preview small { display: block; margin-top: 2px; color: var(--muted); font-size: .75rem; }
+@media (min-height: 520px) {
+  .avatar-dialog { scroll-padding-top: 96px; }
+  .avatar-editor-preview {
+    position: sticky;
+    top: calc(-1 * var(--picker-inset));
+    z-index: 1;
+    padding-block: 8px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+  }
+}
 .avatar-collections { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+@media (max-width: 390px) {
+  .avatar-dialog:lang(en) .avatar-frame-options { grid-template-columns: 1fr 1fr 1fr 1.3fr; }
+  .avatar-dialog:lang(en) .avatar-collections { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .avatar-collections button {
   min-width: 0; min-height: 44px; padding: 8px 2px; border: 0; border-bottom: 2px solid transparent;
   color: var(--muted); background: transparent; font: inherit; font-size: .875rem;
@@ -149,14 +160,21 @@
 .avatar-presets button[aria-pressed="true"] .member-avatar { outline: 2px solid var(--interaction-border); outline-offset: 2px; }
 .avatar-dialog .meta { margin: 0; font-size: 13px; }
 .avatar-dialog-actions { position: sticky; bottom: 0; z-index: 1; display: flex; justify-content: flex-end; gap: 12px; padding: 12px 0 16px; border-top: 1px solid var(--line); background: var(--surface); }
-@media (max-width: 480px) { .roster-inactive-filter { font-size: 12px; } .avatar-dialog { padding: 16px 16px 0; } .personal-attendance-summary { gap: 16px; } .compact-page-toolbar .new-family-header-pill { display: none; } }
+@media (max-width: 480px) { .roster-inactive-filter { font-size: 12px; } .avatar-dialog { --picker-inset: 16px; } .personal-attendance-summary { gap: 16px; } .compact-page-toolbar .new-family-header-pill { display: none; } }
 @media (max-height: 640px) {
   .avatar-dialog form { gap: 8px; margin-top: 6px; }
   .avatar-editor-preview .member-avatar.large { width: 48px; height: 48px; }
 }
 @media (max-width: 350px) { .avatar-presets { column-gap: 4px; } }
 @media (prefers-reduced-motion: reduce) { .profile-spin { animation: none; } }
-@media (forced-colors: active) { :root select:not([multiple]):not([size]):not(.nav-tool-seasonal select) { appearance: auto; background-image: none; } }
+@media (forced-colors: active) {
+  :root select:not([multiple]):not([size]):not(.nav-tool-seasonal select):not(:where(#attendance-event-date)),
+  :root[data-theme="dark"] select:not([multiple]):not([size]):not(.nav-tool-seasonal select):not(:where(#attendance-event-date)) {
+    appearance: auto;
+    background-image: none;
+    padding-inline-end: 12px;
+  }
+}
 
 .self-profile { max-width: 640px; margin-inline: auto; }
 .self-profile-identity {
@@ -247,4 +265,144 @@
 .self-profile .status-quick-list button { white-space: normal; }
 @media (max-width: 760px) {
   .self-profile-identity .member-avatar-trigger .member-avatar.large { inline-size: 96px; block-size: 96px; }
+}
+
+/* Name triggers inherit the surrounding typography, including compact table cells. */
+:root body button[data-profile-name]:not(.member-avatar-trigger) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  max-width: 100%;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 5px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+[data-profile-name] { cursor: pointer; }
+[data-profile-name]:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 3px; }
+[data-profile-name]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.profile-card-bounds {
+  position: fixed;
+  z-index: 1000;
+  inset: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  pointer-events: none;
+}
+:root .profile-card {
+  position: absolute;
+  inset: 0 auto auto 0;
+  pointer-events: auto;
+  width: min(100%, 320px);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 18px;
+  color: var(--ink);
+  background: var(--surface-strong);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 10px 36px rgb(0 0 0 / 16%);
+  font-size: .9375rem;
+  line-height: 1.5;
+  text-align: left;
+  overflow-wrap: anywhere;
+  outline: none;
+}
+:root .profile-card-body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+:root .profile-card header {
+  flex: none;
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 12px;
+  font-size: 1.125rem;
+}
+:root .profile-card header strong { max-height: 35vh; overflow: auto; }
+:root .profile-card .member-avatar { width: 56px; height: 56px; }
+:root .profile-card button {
+  background: transparent;
+  color: var(--secondary-ink);
+  border: 0;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  border-radius: 8px;
+}
+:root .profile-card button:hover { background: var(--interaction-hover); }
+:root .profile-card dl { display: grid; gap: 8px; margin: 17px 0; }
+:root .profile-card dl div { display: grid; grid-template-columns: 6em minmax(0, 1fr); gap: 8px; }
+:root .profile-card dt { display: flex; align-items: center; gap: 7px; color: var(--secondary-ink); font-size: .875rem; }
+:root .profile-card dd { margin: 0; font-weight: var(--font-weight-ui); }
+:root .profile-card-note { border-top: 1px solid var(--line); padding-top: 13px; }
+:root .profile-card-note strong { font-size: .8125rem; color: var(--highlight-ink); }
+:root .profile-card p { margin: 5px 0 0; color: inherit; font: inherit; white-space: pre-wrap; }
+:root .profile-card-body > p { color: var(--secondary-ink); margin-top: 14px; }
+:root .profile-card button.profile-card-action {
+  width: 100%;
+  margin-top: 14px;
+  background: var(--soft);
+  color: var(--interaction-ink);
+  font-weight: var(--font-weight-ui);
+}
+
+/* Native top layer keeps the sheet above the dock, artwork and any parent dialog. */
+html:has(dialog.profile-card[open]),
+body:has(dialog.profile-card[open]) { overflow: hidden; }
+:root dialog.profile-card:not([open]) { display: none; }
+:root dialog.profile-card::backdrop { background: rgb(0 0 0 / 42%); }
+:root dialog.profile-card {
+  position: fixed;
+  inset: auto 0 0;
+  margin: 0 auto;
+  width: 100%;
+  max-width: 640px;
+  max-height: min(85dvh, 100dvh - env(safe-area-inset-top) - 12px);
+  padding: 20px max(20px, env(safe-area-inset-right))
+    calc(24px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  border: 0;
+  border-radius: 20px 20px 0 0;
+  background: var(--surface);
+  font-size: 1rem;
+  line-height: 1.6;
+}
+:root dialog.profile-card header { font-size: 1.1875rem; }
+:root dialog.profile-card dl { margin: 20px 0; gap: 12px; }
+:root dialog.profile-card dl div { grid-template-columns: min(6em, 40%) minmax(0, 1fr); }
+:root dialog.profile-card dt { align-self: start; min-width: 0; }
+:root dialog.profile-card dt svg { flex: none; }
+:root dialog.profile-card dd { min-width: 0; }
+:root dialog.profile-card .profile-card-note { padding-top: 16px; }
+:root dialog.profile-card .profile-card-note strong { font-size: .875rem; }
+@media (max-height: 500px) {
+  :root dialog.profile-card {
+    padding-block: 12px calc(12px + env(safe-area-inset-bottom));
+    max-height: calc(100dvh - env(safe-area-inset-top) - 8px);
+  }
+}
+/* env() defers validation of dvh on Chrome 91, leaving the sheet unbounded. */
+@supports not (height: 100dvh) {
+  :root dialog.profile-card { max-height: calc(100vh - env(safe-area-inset-top) - 8px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root dialog.profile-card[open] { animation: profile-sheet-enter 180ms ease-out; }
+}
+@keyframes profile-sheet-enter {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
 }

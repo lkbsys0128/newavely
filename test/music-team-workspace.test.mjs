@@ -4,14 +4,14 @@ import assert from "node:assert/strict";
 import { migrationGuard } from "../scripts/migration-guard.mjs";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
-const migration = read("../db/141_music_team_workspace.sql");
+const migration = read("../db/168_music_team_workspace.sql");
 const schema = read("../db/schema.sql");
 const ui = read("../src/app/ministry/[team]/music-team-operations.tsx");
 
 test("music team migration is additive and included in clean installs", () => {
-  const guard = migrationGuard("141_music_team_workspace.sql");
+  const guard = migrationGuard("168_music_team_workspace.sql");
   assert.ok(migration.startsWith(guard));
-  assert.ok(schema.endsWith(migration.slice(guard.length)));
+  assert.ok(schema.includes("-- 168_music_team_workspace.sql\n" + migration.slice(guard.length)));
   for (const name of ["parts", "rotation", "availability", "practice", "retrospective"]) {
     assert.match(migration, new RegExp("create table app_private.music_team_" + name));
     assert.match(migration, new RegExp("alter table app_private.music_team_" + name + " enable row level security"));

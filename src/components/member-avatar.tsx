@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState, useTransition } from "react";
-import Image from "next/image";
+import { FadeImage } from "@/components/fade-image";
 import { useRouter } from "next/navigation";
 import { UserRound, Cross, Church, BookOpen, Fish, Wheat, Grape, Heart, HandHeart, Flame, Sunrise, Rainbow, Anchor, Crown, Star, Gift, Music, ShieldCheck, Footprints, Lamp, Sprout, Check, Pencil, X, type LucideIcon } from "lucide-react";
 import { useLanguage } from "./language-provider";
@@ -28,6 +28,7 @@ const legacyPresets: Record<LegacyAvatarPreset, { icon: LucideIcon; label: Messa
 const collections = {
   bible: { label: "profileAvatarBible", groups: [
     { category: "person", label: "profileAvatarBiblePeople" },
+    { category: "scene", label: "profileAvatarBibleScenes" },
     { category: "symbol", label: "profileAvatarBibleSymbols" },
   ] },
   newave: { label: "profileAvatarNewave", groups: [
@@ -53,7 +54,7 @@ export function MemberAvatar({ value, size = "small" }: { value?: unknown; size?
   const [failedSrc, setFailedSrc] = useState<string>();
   if (illustration && failedSrc !== illustration.src) {
     return <span className={`member-avatar member-avatar-art ${size}`} data-avatar-frame={frame} aria-hidden="true">
-      <Image src={illustration.src} width={256} height={256} alt="" unoptimized onError={() => setFailedSrc(illustration.src)} />
+      <FadeImage src={illustration.src} width={256} height={256} alt="" unoptimized onError={() => setFailedSrc(illustration.src)} />
     </span>;
   }
 
@@ -67,12 +68,13 @@ const frameLabels: Record<AvatarFrame, MessageKey> = {
   double: "profileAvatarFrameDouble",
 };
 
-export function MemberProfilePeek({ member, onOpen }: { member: Member; onOpen: () => void }) {
-  const { t } = useLanguage(); const id = useId(); const [peek, setPeek] = useState(false);
-  return <span className="member-profile-peek" onMouseEnter={() => setPeek(true)} onMouseLeave={() => setPeek(false)} onFocus={() => setPeek(true)} onBlur={() => setPeek(false)} onKeyDown={(event) => { if (event.key === "Escape") setPeek(false); }}>
-    <button type="button" className="member-avatar-trigger" aria-label={`${member.displayName} · ${t("profileView")}`} aria-describedby={peek ? id : undefined} onClick={(event) => { event.stopPropagation(); setPeek(false); onOpen(); }}><MemberAvatar value={member.customFields.profile_avatar} /></button>
-    {peek ? <span className="member-profile-peek-label" id={id} role="tooltip"><MemberAvatar value={member.customFields.profile_avatar} size="large" /><strong>{member.displayName}</strong><span>{member.groupName}</span></span> : null}
-  </span>;
+export function MemberProfilePeek({ member }: { member: Member }) {
+  const { t } = useLanguage();
+  return <button type="button" className="member-avatar-trigger" aria-haspopup="dialog"
+    aria-label={`${member.displayName} · ${t("profileView")}`}
+    data-profile-id={member.id} data-profile-name={member.displayName}>
+    <MemberAvatar value={member.customFields.profile_avatar} />
+  </button>;
 }
 
 export function ProfileAvatarEditor({ value }: { value: unknown }) {

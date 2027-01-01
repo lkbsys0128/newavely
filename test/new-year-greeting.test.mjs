@@ -20,12 +20,16 @@ test("first paint and active page agree at Seattle midnight on each campaign day
     ["2027-01-01T08:00:00Z", "dawn"],
     ["2027-01-02T07:59:59Z", "dawn"],
     ["2027-01-02T08:00:00Z", "none"],
-    ["2027-12-31T08:00:00Z", "none"],
+    ["2027-12-29T07:59:59Z", "none"],
+    ["2027-12-29T08:00:00Z", "eve"],
+    ["2027-12-31T08:00:00Z", "eve"],
+    ["2028-01-01T08:00:00Z", "dawn"],
+    ["2028-01-02T08:00:00Z", "none"],
   ]) {
     for (const preference of ["auto", "on", "off"]) {
       const scene = resolveSeasonalScene(new Date(instant), preference);
       assert.equal(scene.newYear, preference === "off" ? "none" : expected, instant);
-      assert.equal(scene.holidayScheme, expected === "dawn" ? "light" : "none", instant);
+      assert.equal(scene.holidayScheme, scene.seattleDate === "2027-01-01" ? "light" : "none", instant);
       const dataset = {};
       vm.runInNewContext(seasonalBootstrapScript(preference), {
         document: { documentElement: { dataset } }, Intl,
@@ -61,17 +65,19 @@ test("a personal opt-out or a sermon reader suppresses the greeting from first p
 test("the bilingual greeting omits dates and stays out of other guest sign-in gates", () => {
   let pathname = "/";
   let locale = "ko";
-  const { NewYearGreeting } = appModuleLoader({ mocks: {
+  const { SeasonalGreeting } = appModuleLoader({ mocks: {
     "next/navigation": { usePathname: () => pathname },
     "@/components/language-provider": { useLanguage: () => ({ locale }) },
-  } })("src/components/new-year-greeting.tsx");
-  const render = () => renderToStaticMarkup(createElement(NewYearGreeting));
+  } })("src/components/seasonal-greeting.tsx");
+  const render = () => renderToStaticMarkup(createElement(SeasonalGreeting));
   for (const [lang, eve, dawn] of [["ko", "사무엘상 7장 12절", "이사야 43장 19절"], ["en", "1 Samuel 7:12", "Isaiah 43:19"]]) {
     locale = lang;
     const $ = load(render());
     assert.equal($("time").length, 0);
     assert.doesNotMatch($("body").text(), /2026|2027/);
-    assert.deepEqual($("span").map((_, el) => $(el).text()).get(), [eve, dawn]);
+    const christmas = lang === "ko" ? "누가복음 2장 11절" : "Luke 2:11";
+    const easter = lang === "ko" ? "마태복음 28장 6절" : "Matthew 28:6";
+    assert.deepEqual($("span").map((_, el) => $(el).text()).get(), [christmas, easter, eve, dawn]);
   }
   pathname = "/members";
   assert.equal(render(), "");
@@ -99,4 +105,30 @@ test("preview links only pin the two approved scenes on the preview home", () =>
     assert.equal(dataset.newYear, active.newYear);
     assert.equal(dataset.season, active.season);
   }
+});
+
+test("Easter Sunday through Saturday uses Seattle dates, including March/April and century exceptions", () => {
+  // Western Gregorian calendar. Include the 1954 and 1981 epact exceptions.
+  for (const sunday of ["1954-04-18", "1981-04-19", "2026-04-05", "2027-03-28", "2028-04-16", "2038-04-25", "2100-03-28"]) {
+    for (const offset of [-1, 0, 6, 7]) {
+      const instant = Date.parse(sunday + "T12:00:00Z") + offset * 86400000;
+      const expected = offset === 0 || offset === 6 ? "easter" : "none";
+      for (const preference of ["auto", "on", "off"]) {
+        const scene = resolveSeasonalScene(new Date(instant), preference);
+        assert.equal(scene.season, preference === "off" ? "none" : expected, sunday + " " + offset);
+        assert.equal(scene.newYear, "none");
+        assert.equal(scene.holidayScheme, "none");
+        const dataset = {};
+        vm.runInNewContext(seasonalBootstrapScript(preference), {
+          document: { documentElement: { dataset } }, Intl,
+          Date: class extends Date { constructor() { super(instant); } },
+        });
+        assert.deepEqual(dataset, { ...scene });
+      }
+    }
+  }
+  for (const [instant, season] of [
+    ["2027-03-28T06:59:59Z", "none"], ["2027-03-28T07:00:00Z", "easter"],
+    ["2027-04-04T06:59:59Z", "easter"], ["2027-04-04T07:00:00Z", "none"],
+  ]) assert.equal(resolveSeasonalScene(new Date(instant), "on").season, season);
 });

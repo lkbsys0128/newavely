@@ -14,7 +14,7 @@
 .sectionHeading h2, .dialogHeader h2 { margin: 0; font-size: var(--section-title-size); font-weight: var(--font-weight-ui); }
 .sectionHeading > span, .followupFacts { color: var(--muted); font-size: .82rem; }
 
-.memberName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.memberName { min-width: 0; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; line-height: 1.35; }
 .noteIcon { flex: 0 0 auto; color: var(--link, var(--accent)); }
 .rosterHeading {
   display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px;
@@ -22,13 +22,15 @@
 }
 .rosterHeading strong { color: var(--ink); font-weight: var(--font-weight-ui); }
 .roster :global(.snapshot-member-row) { border-bottom: 1px solid var(--line); }
-.roster :global(.snapshot-member-row) > :is(button, a) {
+.roster :global(.snapshot-member-row) :is(button, a) {
   min-height: 44px; border: 0; border-radius: 0; padding-inline: 4px;
 }
-.roster :global(.snapshot-member-row > .snapshot-member-name) { background: transparent; gap: 4px; box-shadow: none; }
+.roster :global(.snapshot-member-row > .snapshot-member-name) {
+  min-width: 0; background: transparent; gap: 6px; box-shadow: none;
+}
 .roster :global(.snapshot-member-row > .snapshot-member-name:hover) { background: var(--interaction-hover); }
-.roster :global(.snapshot-member-row > .snapshot-status) { border-radius: var(--radius-control); }
-.roster :global(.snapshot-member-row > .snapshot-status.absent) { background: var(--surface); color: var(--muted); }
+.roster :global(.snapshot-member-row .snapshot-status) { border-radius: var(--radius-control); }
+.roster :global(.snapshot-member-row .snapshot-status.absent) { background: var(--surface); color: var(--muted); }
 .roster :global(.snapshot-grid-head) { padding-inline: 2px; white-space: normal; }
 .statusButton { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; }
 .statusButton svg { flex: 0 0 auto; }
@@ -166,7 +168,34 @@
 }
 .leaderRow:hover:not(:disabled) { background: var(--interaction-hover); }
 .leaderRow[aria-pressed="true"] > strong { color: var(--accent-3); }
-.leaderRow small { color: var(--muted); margin-inline-start: 5px; }
+.leaderRow small { color: var(--secondary-ink); margin-inline-start: 8px; font-size: var(--ui-meta-size); }
+.leaderRow > span { overflow-wrap: anywhere; }
+.leaderRow > strong { display: flex; align-items: center; gap: 4px; flex-shrink: 0; color: var(--secondary-ink); font-size: var(--ui-meta-size); }
+.leaderRow[aria-pressed="true"] { background: var(--positive-surface); }
+.leaderList .leaderRow { padding: 8px 12px; min-height: 52px; border-radius: var(--radius-control); }
+.leaderTools { display: flex; gap: 8px; align-items: center; justify-content: space-between; color: var(--secondary-ink); margin-bottom: 8px; }
+.leaderTools small { font-size: var(--ui-meta-size); }
+.extraSection[data-welcome] { container-type: inline-size; }
+.extraSection[data-welcome] .extraInner { max-width: none; gap: 20px 32px; align-items: start; }
+.extraSection[data-welcome] .extraForm { grid-template-columns: minmax(0,1fr); gap: 12px; }
+.extraSection[data-welcome] .stepper { box-shadow: inset 0 0 0 1px var(--line); }
+.extraSection[data-welcome] .counter { grid-template-columns: minmax(0,1fr) min(54%, 156px); }
+.guestHeading { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; }
+.guestHeading h2 { margin: 0; }
+.guestHeading strong { font-size: var(--section-title-size); color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.extraSection[data-welcome] .extraActions { grid-template-columns: 1fr auto; align-items: center; }
+.extraSection[data-welcome] .extraActions button { grid-column: 2; min-height: 48px; }
+.extraSection[data-welcome] .leaderDetails summary { font-size: var(--section-title-size); }
+.extraSection[data-welcome] .leaderDetails summary small { font-size: var(--ui-meta-size); }
+@container (min-width: 300px) and (max-width: 699px) {
+  .extraSection[data-welcome] .extraForm { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px 16px; }
+  .extraSection[data-welcome] .counter { grid-template-columns: 1fr; }
+  .extraSection[data-welcome] .extraForm > :not(.counter) { grid-column: 1 / -1; }
+}
+@container (min-width: 700px) {
+  .extraSection[data-welcome] .extraInner { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); padding-block: 16px; }
+  .extraSection[data-welcome] .leaderDetails { border-top: 0; padding-left: 24px; border-left: 1px solid var(--line); }
+}
 .reasonFields {
   display: grid; grid-column: 1 / -1; grid-template-columns: repeat(2,minmax(0,1fr));
   min-width: 0; border: 0; margin: 0; padding: 0; gap: 12px;
@@ -174,7 +203,7 @@
 .reasonFields :global(.reason-note-field) { grid-column: 1 / -1; }
 .reasonScope { grid-column: 1 / -1; color: var(--muted); margin: 0; font-size: .8rem; }
 .checkToolbar:global(.attendance-check-toolbar) { grid-template-columns: repeat(auto-fit, minmax(min(118px, 100%), 1fr)); }
-.checkToolbar:global(.attendance-check-toolbar):has(> .extraSection) { grid-template-columns: minmax(0, 1fr); }
+.checkToolbar.dateToolbar:global(.attendance-check-toolbar) { grid-template-columns: minmax(0, 1fr); }
 .checkToolbar :is(select,input) { min-width: 0; min-height: 44px; }
 .dateField { min-width: 0; }
 .dateNavigator { display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px; min-width: 0; }
@@ -198,17 +227,79 @@
 .dateNavigator > button:focus-visible, .stepper > button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
 .rosterSearch:global(.attendance-check-toolbar) { grid-template-columns: minmax(0, 1fr); margin-bottom: 0; }
 .rosterSearch > input { min-height: 44px; }
-.dateSearch { color: var(--muted); margin-block: 6px; font-size: .82rem; }
-.dateSearch summary { cursor: pointer; min-height: 44px; align-content: center; }
+.dateSearch { color: var(--secondary-ink); margin-block: 0 8px; font-size: var(--ui-meta-size); }
+.checkToolbar .welcomeShortcut {
+  display: flex; align-items: center; gap: 10px; min-height: 48px; padding-inline: 8px;
+  color: var(--accent); border-radius: var(--radius-control); text-decoration: none;
+  font-weight: var(--font-weight-ui); font-size: var(--ui-meta-size);
+}
+.welcomeShortcut svg:last-child { margin-inline-start: auto; }
+.welcomeShortcut:hover { background: var(--interaction-hover); }
+.dateSearch > summary, .extraSection > summary {
+  display: flex; align-items: center; justify-content: space-between; list-style: none; gap: 8px;
+  padding: 6px 4px; min-height: 44px; cursor: pointer;
+}
+.dateSearch > summary::-webkit-details-marker, .extraSection > summary::-webkit-details-marker { display: none; }
+.dateSearch[open] > summary svg, .extraSection[open] > summary svg { transform: rotate(90deg); }
+.filterLabel { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+.rosterSearch:global(.attendance-check-toolbar):has(> label + input) {
+  display: grid; grid-template-columns: minmax(0, 34%) minmax(0, 1fr); gap: 10px; margin-bottom: 12px;
+}
+.rosterSearch > :is(label,input), .rosterSearch select { min-width: 0; width: 100%; }
+.rosterSearch :is(select,input) { min-height: 44px; }
+.sessionList { margin-top: 20px; }
+.sessionList h2 { font-size: var(--section-title-size); margin: 0 0 8px; }
+.sessionList button {
+  display: grid; align-items: center; grid-template-columns: minmax(0,1fr) minmax(0,1.2fr) 18px;
+  gap: 12px; width: 100%; min-height: 56px; padding: 10px 8px; text-align: start;
+  border: 0; border-top: 1px solid var(--line); background: transparent; color: var(--ink);
+  white-space: normal; overflow-wrap: anywhere;
+}
+.sessionList button:hover { background: var(--interaction-hover); }
+.sessionList time { font-weight: var(--font-weight-ui); }
+.sessionList span { font-size: var(--ui-meta-size); color: var(--secondary-ink); text-align: end; }
+.sessionList svg { color: var(--accent); }
 
 @media (max-width: 460px) {
   .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .roster :global(.group-attendance-snapshot-grid.combined-events .snapshot-grid-row) {
-    grid-template-columns: minmax(0,1fr) minmax(44px,.58fr) repeat(2,minmax(44px,.67fr));
+  .rosterSearch:lang(en):global(.attendance-check-toolbar):has(> label + input),
+  .followup:lang(en) .filters { grid-template-columns: minmax(0, 1fr); }
+  .followup:lang(en) .followupShortcuts {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .followup:lang(en) .followupShortcuts button {
+    flex: 1 0 min-content;
+    overflow-wrap: normal;
+  }
+}
+
+.statusColumns { display: contents; }
+@media (max-width: 760px) {
+  /* Wrap the controls together only when the full name and note need their own line.
+     Keep the same columns under the header on both kinds of row. */
+  .roster :global(.snapshot-grid-row) {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 3px;
+  }
+  .roster :global(.snapshot-member-name) { flex: 1 1 max-content; max-width: 100%; }
+  .statusColumns {
+    margin-inline-start: auto;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(44px, 1fr);
+    column-gap: 3px;
+    flex: 0 0 34%;
+  }
+  .roster :global(.two-events) .statusColumns { flex-basis: 50%; }
+  .roster :global(.combined-events) .statusColumns { flex-basis: 66%; }
+  .roster:lang(en) :global(.combined-events) .statusColumns {
+    flex-basis: max(67%, 10.9rem);
+    grid-template-columns: 1fr 1.15fr .8fr;
   }
   .roster :global(.snapshot-status) { font-size: .71rem; white-space: normal; line-height: 1.15; }
   .roster .statusButton { flex-direction: column; gap: 3px; overflow-wrap: anywhere; }
-  .checkToolbar:global(.attendance-check-toolbar):has(.dateField) { grid-template-columns: minmax(0, 1fr); }
 }
 @media (min-width: 461px) {
   .checkToolbar:global(.attendance-check-toolbar) { align-items: end; }
@@ -220,15 +311,13 @@
     column-gap: 8px;
   }
   .roster :global(.snapshot-status) { white-space: normal; overflow-wrap: anywhere; }
-  .checkToolbar:global(.attendance-check-toolbar):has(> .dateField) {
+  .checkToolbar.dateToolbar:global(.attendance-check-toolbar) {
     display: flex;
     flex-wrap: wrap;
     align-items: end;
     gap: 12px 24px;
   }
   .dateField { flex: 0 1 340px; }
-  .checkToolbar > label { min-width: 0; }
-  .dateField ~ label { flex: 1 1 180px; max-width: 360px; }
   .checkToolbar > .extraSection {
     order: 1;
     flex: 0 0 100%;
@@ -242,4 +331,20 @@
   .extraInner .extraActions button { grid-column: 2; }
   .rosterSearch:global(.attendance-check-toolbar) { max-width: 520px; }
   .dateSearch .checkToolbar { grid-template-columns: minmax(0, 340px) auto; justify-content: start; }
+}
+
+.statusButton[data-participation-optional="true"] { color: var(--muted); background: var(--surface); }
+
+
+@media (max-width: 760px) {
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .sessionList button {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .sessionList time { white-space: nowrap; }
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .sessionList span {
+    grid-column: 1; grid-row: 2; text-align: start;
+  }
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .sessionList svg {
+    grid-column: 2; grid-row: 1 / span 2;
+  }
 }

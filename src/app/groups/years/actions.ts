@@ -16,7 +16,7 @@ const operation = z.discriminatedUnion("action", [
   expected.extend({ action: z.literal("activate"), confirm: z.string().length(4) }).strict(),
 ]);
 
-export async function manageYear(input: z.input<typeof operation>): Promise<YearState | "stale" | "denied" | "error"> {
+export async function manageYear(input: z.input<typeof operation>): Promise<YearState | "stale" | "denied" | "blocked" | "error"> {
   if (process.env.ROLE_LAB_ENABLED === "true") return "denied";
   const request = operation.safeParse(input);
   if (!request.success) return "error";
@@ -34,6 +34,7 @@ export async function manageYear(input: z.input<typeof operation>): Promise<Year
     });
   if (error?.code === "40001") return "stale";
   if (error?.code === "42501") return "denied";
+  if (error?.code === "21000" && error.message === "UPDATE requires a WHERE clause") return "blocked";
   if (error || !data) return "error";
   if (args.action !== "save") revalidatePath("/", "layout");
   return data;
@@ -54,9 +55,9 @@ export async function loadYearAttendance(input: YearAttendanceRange): Promise<Ye
   if (!request.success || !validYearAttendanceRange(request.data, pacificCalendarToday())) return null;
   const { supabase, user } = await getRequestAuth();
   if (!user) return null;
-  // Only the existing owner/admin planning RPC may establish the candidate roster.
+  // Keep whole-roster attendance summaries manager-only; staff may save drafts, not read other groups’ rates.
   const { data, error } = await supabase.rpc("read_group_year");
-  if (error || !data) return null;
+  if (error || !data || (data as YearState).draftOnly) return null;
   const ids = (data as YearState).members.map(member => member.id);
   if (!ids.length) return buildYearAttendance(ids, [], request.data);
   const records: { memberId: string; date: string; title: string; status: string }[] = [];

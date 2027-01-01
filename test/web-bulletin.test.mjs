@@ -3,11 +3,31 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import { loadTsModule } from "./load-ts-module.mjs";
 
-const { validBulletinContent, safeBulletinUrl, bulletinSections, emptyBulletinContent, bulletinReaderSections } = loadTsModule("../src/lib/bulletin-content.ts");
+const { validBulletinContent, safeBulletinUrl, bulletinSections, emptyBulletinContent, bulletinReaderSections, bulletinStaffForDate } = loadTsModule("../src/lib/bulletin-content.ts");
 const { translatedBulletinRow } = loadTsModule("../src/lib/bulletin-translation.ts");
 const content = () => ({ time: "14:00", sections: Array.from(bulletinSections, title => ({ title, visible: true, rows: [] })) });
 const row = () => ({ id: "one", title: "기도", body: "공동체를 위한 기도", person: "인도자", url: "", image: "", standing: false });
 const sql = readFileSync(new URL("../db/065_web_bulletins.sql", import.meta.url), "utf8");
+
+test("each printed bulletin month has a self-contained 10:3 cover including the January original", () => {
+  const reader = readFileSync(new URL("../src/components/web-bulletin.tsx", import.meta.url), "utf8");
+  const styles = readFileSync(new URL("../src/components/bulletin-art.module.css", import.meta.url), "utf8");
+  assert.match(reader, /data-month=\{date\.slice\(5, 7\)\}/);
+  const months = "january february march april may june july august september october november december".split(" ");
+  for (const [i, name] of months.entries()) {
+    const month = String(i + 1).padStart(2, "0");
+    const path = `/newave/bulletin/${name}.svg`;
+    const rule = styles.split(`.cover[data-month="${month}"]`)[1]?.split("}")[0];
+    assert.ok(rule?.includes(`url("${path}")`), name);
+    const svg = readFileSync(new URL(`../public${path}`, import.meta.url), "utf8");
+    const [, width, height] = svg.match(/viewBox="0 0 (\d+) (\d+)"/);
+    assert.equal(Number(width) * 3, Number(height) * 10, name);
+    assert.doesNotMatch(svg, /<script|href="(?!#)|url\((?!#)/i);
+    for (const [, id] of svg.matchAll(/(?:href="#|url\(#)([\w-]+)/g)) {
+      assert.ok(svg.includes(`id="${id}"`), `${name} missing #${id}`);
+    }
+  }
+});
 
 test("switching tabs after sermon notes replaces the sharing fragment and preserves the edition", () => {
   const { bulletinTabFromHash, bulletinTabHash } = loadTsModule("../src/lib/bulletin-tabs.ts");
@@ -104,4 +124,59 @@ test("web bulletin validation limits payloads and rejects unsafe URLs", () => {
   assert.equal(safeBulletinUrl("//example.com/image.png", true), "");
   assert.equal(safeBulletinUrl("/api/bulletin-image?path=12345678-1234-1234-1234-123456789abc.png", true).startsWith("/api/"), true);
   assert.ok(readFileSync(new URL("../db/schema.sql", import.meta.url), "utf8").includes(sql.trim()));
+});
+
+test("home links open one published announcement regardless of display order and reject stale sheet positions",()=>{
+  const {announcementHash,linkedAnnouncement,bulletinTabFromHash,bulletinTabHash}=loadTsModule("../src/lib/bulletin-tabs.ts");
+  const day="2026-12-27";
+  const row={id:"sheet-0-row-1",title:"겨울 MT & 모임 #1"};
+  const hash=announcementHash(day,row);
+  assert.equal(bulletinTabFromHash(hash),"광고");
+  assert.equal(bulletinTabHash("예배 순서",hash),"#worship");
+  assert.equal(linkedAnnouncement(hash,day,[{id:"other",title:row.title},row]),row.id);
+  assert.equal(linkedAnnouncement(hash,"2027-01-03",[row]),undefined);
+  assert.equal(linkedAnnouncement(hash,day,[{...row,title:"다른 광고"}]),undefined);
+  assert.equal(linkedAnnouncement(hash,day,[]),undefined);
+  assert.equal(linkedAnnouncement("#news",day,[row]),undefined);
+  assert.equal(linkedAnnouncement("#news?id=bad%",day,[row]),undefined);
+  const other={id:"event &= #1",title:"겨울 MT"};
+  assert.equal(linkedAnnouncement(announcementHash(day,other),day,[other]),other.id);
+});
+
+test("2027 bulletin staff uses the assigned leaders, without editing historical or custom entries", () => {
+  const date = "2027-01-03";
+  const fresh = emptyBulletinContent(date);
+  assert.ok(validBulletinContent(fresh));
+  const staff = fresh.sections[4].rows;
+  assert.deepEqual(Array.from(staff, r => r.title), ["담당 교역자", "부장", "청년 리더 · 순장"]);
+  const roster = staff[2];
+  assert.deepEqual(roster.person.split(/, |\n/), ["김도현", "김우영", "김한솔", "이준혁", "이진혁", "최영민"]);
+  assert.equal(translatedBulletinRow(roster, "en").person, roster.person);
+  const team = { ...row(), title: "팀장", body: "", person: "이전 담당자" };
+  const ministry = { ...team, id: "ministry", title: "청년 리더 · 찬양팀장" };
+  const next = { ...team, id: "next", title: "다음 주 기도" };
+  const draft = [team, ministry, next];
+  const seeded = bulletinStaffForDate(draft, date);
+  assert.deepEqual(structuredClone(seeded), structuredClone([{ ...roster, id: team.id }, ministry, next]));
+  assert.deepEqual(bulletinStaffForDate(seeded, date), seeded);
+  assert.deepEqual(bulletinStaffForDate([ministry, next], date), [ministry, next]);
+  assert.equal(bulletinStaffForDate(draft, "2026-12-27"), draft);
+  assert.equal(draft[0].title, "팀장");
+  const custom = { ...roster, person: "직접 입력" };
+  assert.deepEqual(bulletinStaffForDate([team, custom, next], date, true), [custom, next]);
+  assert.deepEqual(bulletinStaffForDate([custom], "2028-01-02", true), [custom]);
+  assert.deepEqual(bulletinStaffForDate([roster], "2028-01-02", true), []);
+  assert.equal(bulletinStaffForDate(Array(50).fill(ministry), date, true).length, 50);
+});
+
+test("copying the former small group list replaces stale names in both languages only once", () => {
+  for (const separator of [" / ", "\n"]) {
+    const person = "임주환, 이진혁, 이준혁, 김도현 형제" + separator + "안은지, 강주은 자매";
+    const legacy = { ...row(), title: "청년리더 · 순장", person, en: { person: { source: person, value: "Old names" } } };
+    const [updated] = bulletinStaffForDate([legacy], "2027-01-10", true);
+    assert.equal(updated.id, legacy.id);
+    assert.equal(updated.person, emptyBulletinContent("2027-01-10").sections[4].rows[2].person);
+    assert.equal(translatedBulletinRow(updated, "en").person, updated.person);
+    assert.equal(legacy.en.person.value, "Old names");
+  }
 });

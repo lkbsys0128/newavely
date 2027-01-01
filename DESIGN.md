@@ -318,6 +318,12 @@ Newavely에는 계절마다 화면 하단에 고정된 픽셀 아트가 이미 �
 - 폭이 좁거나 문구가 길면 문구나 버튼 그룹을 다음 줄로 넘기고 높이가 늘어나게 한다. 한 줄에 맞추려고 글자를 줄이거나 해당 요소의 여백을 깎지 않는다.
 - 컨테이너의 `button` 초기화는 화면 전용 컨트롤에만 적용한다. 상위 선택자의 `padding: 0`이나 모바일 규칙이 공통 스타일을 덮지 않는지 브라우저의 계산된 스타일로 확인한다. 호버·포커스·선택 시에만 배경이나 테두리가 나타나는 요소도 같은 기준을 적용한다.
 
+### 320px 영어 큰 글씨 점검
+
+- 320 × 568에서 영어와 큰 글씨를 함께 선택하고 스크롤바가 너비를 차지하는 경우도 확인한다. 문서 너비가 맞아도 선택한 값, 검색 안내, 이름, 상태가 컨트롤 안에서 잘릴 수 있다.
+- 영문 단어가 한 글자만 다음 줄에 남으면 제목과 행동 버튼, 검색과 필터를 먼저 나눈다. 긴 선택 항목의 검토 상태는 줄바꿈 가능한 별도 영역에서 확인할 수 있게 한다.
+- 하단 고정 버튼은 계절 삽화와 탐색 바의 표시 높이 및 안전 영역을 반영한다. 아래로 스크롤하고 다시 위로 올렸을 때, 키보드를 닫았을 때 버튼 전체가 보여야 한다.
+
 ### 목록과 구분선 사이 여백
 
 - 목록, 표, 검색 결과, 펼침 영역에서 첫 줄과 마지막 줄이 구분선에 닿거나 잘리지 않게 한다. 제목뿐 아니라 날짜·작성자·상태·오류 문구까지 포함해 **선 위아래 각각 12px 이상**을 확보한다. 여러 줄로 구성된 목록 행은 **상하 16px**, 한 줄짜리 고밀도 행은 **최소 8px**을 기준으로 한다. 세로 구분선과 글자 사이는 좌우 각각 12px을 기본으로 한다. 송폼 내부 구분 기호와 탭 선택 표시에는 해당 컴포넌트의 기준을 적용한다.
@@ -348,6 +354,9 @@ Newavely에는 계절마다 화면 하단에 고정된 픽셀 아트가 이미 �
 - 무엇이 비어 있고 사용자가 무엇을 할 수 있는지 간결하게 표시한다.
 - 실제 레이아웃과 유사한 skeleton을 필요한 경우 사용한다.
 - 오류를 숨기거나 가짜 성공 상태, 가짜 콘텐츠를 표시하지 않는다.
+
+- 광고를 열면 같은 카드에서 이미 받은 썸네일을 유지하고 상세 이미지나 캔버스가 준비되면 200ms 동안 전환한다. 사진 영역만 짙은 차콜을 사용하고 본문과 일반 카드에는 현재 테마를 적용한다. 악보는 흰 종이 위에 표시하되 대기 중에는 차콜 배경을 유지한다.
+- 미디어 로딩 표시는 450ms 뒤에만 노출한다. 동작 줄이기에서는 회전과 전환을 생략한다. 비공개 사진과 악보는 별도로 저장하거나 미리 요청하지 않는다.
 
 ## 9. Motion & Interaction
 
@@ -540,12 +549,14 @@ Sections 1-16 preserve the adopted source guide. This section records how it map
 | Quiet Wave page presentation | `src/app/quiet-wave.css` defines shared title, section, and metadata sizes. `src/app/mobile-first.css` adapts the layout for smaller screens. |
 | Mobile section navigation | `PageViews` and `WebBulletinDocument` share the icon strip defined by `data-section-tabs`. Visible labels and underlines show the active section. Larger type and longer collections may scroll within the strip. |
 | Editors | `src/app/editor-design.css`, `EditorSectionNav`, `EditorCloseButton`, existing save bars |
+| Weekly announcements | `src/app/worship/announcements/weekly-announcements-editor.tsx` and `weekly-review.module.css` group notices before worship, after worship and under Other. Each populated section has a heading, count and independent numbering. In the add and edit dialog, the fields scroll between the title and a separate action row so focused controls stay clear of the buttons. The editor follows the visual viewport when a keyboard opens. In short landscape windows the actions sit beside the fields. Weekly music cues use independent checkboxes. Keep confirmed team instructions visible above collapsed notice details on the cue sheet. |
+| Cue sheet | The assignment view editor uses the same Sunday, running order and role labels as the timeline. A single status selector per cue distinguishes primary, standby and normal rows. |
 | Tab motion | `TabTransition`: 180ms directional entrance, frame-synchronized touch dragging, short-drag snapback and boundary resistance; mounted panels and reduced-motion opt-out; shared by `PageViews`, bulletin reader and section editors |
 | Wave Line | `src/components/wave-line.tsx`: six static, decorative SVG paths using currentColor |
 | Edition typography | `src/components/weekly-edition.tsx`, `src/lib/weekly-edition.ts` |
 | Public edition data | `src/components/public-weekly-edition.tsx`: existing `get_public_bulletin` RPC; only valid `event_date` passed to the client |
 | Public home and protected page guest state | `AppPageGate` reuses `GuestCover` for the server-rendered public edition, Google sign-in, four shortcuts and install guide. For contextual public member features, inline login remains in place. `AuthPanel` is a legacy design-preview fixture. |
-| Signed-in home | `CommunityHome` shows the same read-only edition, upcoming events, announcements, notes and birthdays to registered roles. Role-scoped dashboards live at `/operations/overview`. |
+| Signed-in home | `CommunityHome` shows the same read-only edition, upcoming events, announcements, notes and birthdays to registered roles. Each widget groups its title, content and actions within a single bordered surface. Keep the seasonal greeting above the bulletin. On both homes, show the install guide immediately below the bulletin when needed. Place The Weekly Wave next, with the poster and secondary stories together. Follow with upcoming events and birthdays side by side when space permits, stacking them for narrow screens and large text. Keep team actions in the corresponding team's box. Role-scoped dashboards live at `/operations/overview`. |
 | Publication | `WebBulletinDocument`: existing title, date, time, language controls and five tabs retained |
 | Seasonal signature | Existing `SeasonalTheme`, `seasonal-theme.ts`, `christmas-theme.css`, all nine original local SVG assets |
 
@@ -557,14 +568,30 @@ Sections 1-16 preserve the adopted source guide. This section records how it map
 - Use `--line` between content groups and `--control-border` for form boundaries. Page titles and section labels use the shared 650 weight, with 400 for body text.
 - Landscape heights: <=760px wide: 40px; 761-1024px: 56px; >1024px: 68px; landscape <=500px high: 32px. Reserve bottom navigation and safe area once. Preserve sprite aspect ratios and hide decorations during keyboard entry.
 - Member experience: `src/app/member-space.css` and `src/components/member-space/` extend the Weekly Edition, existing six-line Wave Line and seasonal art. Use date-led lists, one reading column and a four-link mobile bar, not administrative metrics or public participation counters. See [member experience](docs/member-experience.md).
-- The scene remains fixed and inert. Existing top-layer dialogs, open navigation and edit exclusions are preserved. Input focus hides decoration. Below 500px viewport height, save bars return to normal document flow to avoid covering keyboard-focused fields.
-- The winter waterfront runs in December and through January 1, 2027 in Seattle time. The app and PWA default to light mode. December 29–31, 2026 respects the saved choice. The greeting starts in light mode at Seattle midnight on January 1, 2027. During the greeting, switching modes immediately switches the landscape, message and Scripture reference together. Dark mode shows the night sky and 1 Samuel 7:12. Light mode shows sunrise and Isaiah 43:19. The member home displays the localized Seattle month, day and weekday once above the greeting. Outside the greeting the heading uses MM.DD with a quieter weekday. Both layouts update at midnight and expose the full date to screen readers. The bulletin retains its own publication date. Manual changes persist in this browser across reloads and app restarts. The January 1 light default takes priority over earlier choices until the user toggles again. January 2 resumes the latest manual preference or the usual light default. Forced preview links leave saved preferences untouched. The artwork follows the existing global setting and personal override, with Christmas decorations hidden during the greeting. The greeting ends on January 2 even when seasonal artwork is manually enabled. Other seasons must extend the existing configuration, not create another provider.
+- The scene remains fixed and inert. Existing top-layer dialogs, open navigation and edit exclusions are preserved. Input focus hides decoration. Short screens generally use in-flow save bars. The prayer editor keeps a compact sticky save bar in landscape and returns it to normal flow while the keyboard is open to keep fields visible.
+- The winter waterfront runs each December through January 1 in Seattle time. The header mark and home follow the [seasonal calendar](docs/seasonal-theme.md), including the Easter week illustration. Installed icons stay fixed. The app and PWA default to light mode. December 29–31, 2026 respects the saved choice. The greeting starts in light mode at Seattle midnight on January 1, 2027. During the greeting, switching modes immediately switches the landscape, message and Scripture reference together. Dark mode shows the night sky and 1 Samuel 7:12. Light mode shows sunrise and Isaiah 43:19. The member home displays the localized Seattle month, day and weekday once above the greeting. Outside the greeting the heading uses MM.DD with a quieter weekday. Both layouts update at midnight and expose the full date to screen readers. The bulletin retains its own publication date. Manual changes persist in this browser across reloads and app restarts. The January 1 light default takes priority over earlier choices until the user toggles again. January 2 resumes the latest manual preference or the usual light default. Forced preview links leave saved preferences untouched. The artwork follows the existing global setting and personal override, with Christmas decorations hidden during the greeting. The greeting ends on January 2 even when seasonal artwork is manually enabled. Other seasons must extend the existing configuration, not create another provider.
 - Edition dates are the persisted bulletin calendar DATE, never inferred from the current browser timezone or substituted with the upcoming Sunday. A stale published edition is honestly labeled "Latest bulletin", not claimed to be this week's. Empty and unavailable states never invent content.
 - The guest home reads one cached public bulletin projection. The registered home reuses it alongside a bounded calendar read and the existing registered-only notes and birthday RPCs. Keep role-dependent data loads on their respective pages and invalidate the home when the source is updated.
 - General page sections are unframed. Actual record cards, tables, popovers, dialogs and semantic statuses keep useful boundaries. Legacy CSS outside the common presentation layer is not wholesale rewritten.
 - Print hides the decorative Wave Line and seasonal art. The design-preview fixtures remain development-only.
 - Mobile tab swipes require a deliberate horizontal gesture, do not wrap, and never replace the visible tab buttons. Inputs, links, drag handles, nested tab surfaces, horizontal scrollers, text selection, multi-touch and browser-edge gestures are excluded. Use `data-no-tab-swipe` for additional custom interactive surfaces. Keep save bars outside section motion and do not key-remount forms on tab changes.
 - Calendar date buttons opt in with `data-tab-swipe`: a horizontal drag navigates tabs, while an ordinary tap still selects the date. Only the synthetic click following a drag is suppressed; the next tap or keyboard activation must work immediately. Role experience uses a compact, wrapping top toolbar with a persistent return action, never a replacement for the production navigation.
+
+### Accessible reading and editing
+
+- Preserve the Quiet Wave reading hierarchy at every text size. Keep the existing three choices and offer 150% and 200% root text scaling; use rem typography, wrapping layout and narrow-screen stacking rather than shrinking text or clipping essential labels. Keep short numeric dates together.
+- Aim for at least 44 × 44 CSS pixels for primary interactive targets, including compact select and disclosure controls. Maintain visible focus and semantic labels.
+- Set the document language to the selected UI locale on the server and when switching languages. Mark clearly Korean authored content separately, rather than pronouncing untranslated content as English.
+- Unsaved editors use the shared draft-navigation guard for internal links, browser history and reload/close. Do not store private drafts for this guard. In-place tabs, same-page anchors and explicit editor save/discard actions retain their own behavior.
+- Apple HIG is a design reference for the web/PWA, not a claim of native Dynamic Type or VoiceOver certification.
+
+### Navigation continuity (P6)
+
+- Primary mobile destinations remain visible while scrolling on ordinary screens. Keep the established exclusions for a keyboard, short landscape, open dialog or active editor; match the dock clearance and seasonal scene offset to its actual text-size tier.
+- Preserve directory filters, selected group and scroll when a user follows a member detail link and returns in the same tab. New-family in-place details already keep their roster controls mounted. Keep return state short-lived, scoped to the account and role, and only in tab memory; never send search text to the URL, browser storage, server or logs. Deep links and reloads retain their existing default behavior.
+- Use the permitted menu registry for a concise current-location line on operations and ministry pages and reveal the active item when the menu opens. Existing server-side access checks still decide which pages are available.
+- The environment settings disclosure includes a direct notification-settings action for registered users, reusing the existing inbox and push controls. Language, appearance and text-size choices keep their existing preference scope.
+- On tablets the menu uses 44px touch rows. On windows at least 1180 × 501 CSS px, users may explicitly pin a 288px leading sidebar for the current session. Content reflows next to it. Closing, resizing below the threshold or signing out removes the pin. Narrower and legacy browsers retain the existing overlay. No new prefetch or data requests are introduced by pinning.
 
 ### Required regression checks
 

@@ -54,6 +54,15 @@
 }
 .workspace .create { background: var(--interaction-solid); color: var(--interaction-solid-ink); min-height: 48px; }
 .workspace :is(.create, .back) { flex: none; white-space: nowrap; }
+@media (max-width: 460px) {
+  .workspace:lang(en) :global(.collection-heading),
+  .workspace:lang(en) :global(.editor-toolbar) {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .workspace:lang(en) :global(.collection-heading) > div,
+  .workspace:lang(en) :global(.editor-toolbar) h1 { flex: 1 0 min(100%, 13rem); }
+}
 .workspace .resume { text-align: start; margin-bottom: 12px; background: var(--surface); }
 .workspace .resume svg { flex: none; }
 .workspace :is(.create, .back, .resume, .featured, .entry):not(:disabled):active { transform: none; }

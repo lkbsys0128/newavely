@@ -1,5 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { load } from "cheerio";
+import { appModuleLoader } from "./helpers/load-app-module.mjs";
 import {loadTsModule} from "./load-ts-module.mjs";
 const {publicBulletinCalendarSource,mergeCommunityCalendarEvents}=loadTsModule("../src/lib/community-calendar.ts");
 const {projectHomeBulletin, homeUpcomingEvents}=loadTsModule("../src/lib/community-home.ts");
@@ -66,4 +70,40 @@ test("calendar respects current translations and preserves worship identity",()=
 test("unsafe links invalidate the public projection and missing sources preserve manual events",()=>{
  const bad=row("bad");bad.url="javascript:alert(1)";assert.equal(publicBulletinCalendarSource(snapshot([bad])),null);
  assert.equal(mergeCommunityCalendarEvents([manual("공동체 모임")],null,"2026-12-01").length,1);
+});
+
+test("every Sunday in the day and month agendas uses Newave's Seattle time without duplicate services", () => {
+  let locale = "ko";
+  const language = { useLanguage: () => ({ locale, t: key => translate(locale, key) }) };
+  const childrenOnly = ({children}) => children;
+  const app = appModuleLoader({ mocks: {
+    "@/app/actions": { createCalendarEvent() {}, updateCalendarEvent() {}, deleteCalendarEvent() {} },
+    "@/components/language-provider": language, "./language-provider": language,
+    "@/components/page-views": { PageView: childrenOnly, PageViews: childrenOnly },
+    "@/components/page-help-button": { TitleHelp: () => null },
+    "@/components/prayer-share": { PageShare: () => null },
+  } });
+  const { translate } = app("src/lib/i18n.ts");
+  const { CalendarPageContent } = app("src/components/dashboard.tsx");
+  const worship = row("w", "Newave Sunday Worship");
+  worship.schedule.date = "2027-01-17";
+  const event = (eventDate, title, description) => ({...manual(title, description), id: title, eventDate});
+  const render = () => load(renderToStaticMarkup(createElement(CalendarPageContent, {
+    today: "2027-01-03", user: {role: "admin"}, members: [], groups: [],
+    attendanceEvents: [{id: "linked", title: "주일 예배", eventDate: "2027-01-03"}],
+    calendarEvents: [event("2027-01-03", "저녁 모임", "18:00"), event("2027-01-03", "오전 모임", "10:00"),
+      event("2027-01-10", "뉴웨이브 주일 예배"), event("2027-01-17", "주일 예배")],
+    bulletinCalendar: {date: "2027-01-17", rows: [worship]},
+  })));
+  const ko = render();
+  assert.deepEqual(ko("#calendar-month li [data-kind] + span").map((_, el) => ko(el).children().first().text()).get(),
+    ["오전 모임", "뉴웨이브 주일 예배", "저녁 모임"]);
+  assert.equal(ko('#calendar-month a[href="/attendance?eventId=linked"]').length, 1);
+  locale = "en";
+  const en = render();
+  for (const [$, title, time] of [[ko, "뉴웨이브 주일 예배", "오후 2시"], [en, "Newave Sunday Worship", "2 PM"]]) {
+    const services = $("#calendar-list li [data-kind] + span").filter((_, el) => $(el).children().first().text() === title);
+    assert.equal(services.length, 5);
+    services.each((_, el) => assert.ok($(el).children().last().text().startsWith(time + " · ")));
+  }
 });

@@ -3,16 +3,18 @@
 import { useLanguage } from "../language-provider";
 import { noteArchivePath, type Actor, type NoteHistoryKind, type Viewer } from "@/lib/member-space";
 import Link from "next/link";
-import { CalendarCheck, CalendarDays, CircleUserRound, HandHeart, Link2, NotebookTabs, UsersRound } from "lucide-react";
+import { CalendarCheck, CalendarDays, CalendarSync, CircleUserRound, HandHeart, Link2, NotebookTabs, UsersRound } from "lucide-react";
 import type { HomeEvent } from "@/lib/community-home";
 import { formatClockTime } from "@/lib/clock-time";
 import { CollectionHeading } from "../collection-heading";
 import { WaveLine } from "../wave-line";
 import { Gate, Heading } from "./common";
+import { GroupPrayerMoment } from "./group-prayer-moment";
 import { Archive } from "./notes";
 import { PrayerAttendance } from "./prayer-attendance";
 import { SharedPrayerPage } from "./prayer-history";
 import { Gatherings, SundayWorship } from "./gatherings";
+import { Rotations } from "./rotations";
 import { Visits } from "./visits";
 
 const records = [
@@ -31,7 +33,7 @@ const communityLinks = [
 
 type Overview = { today: string; worshipTime?: string; events: HomeEvent[] | null };
 
-function Tiles({ items }: { items: typeof records | typeof communityLinks }) {
+function Tiles({ items }: { items: readonly (typeof records[number] | typeof communityLinks[number])[] }) {
   const { t } = useLanguage();
   return items.map(([href, label, Icon, tone]) => (
     <Link key={href} href={href} data-tone={tone} prefetch={false}>
@@ -65,6 +67,7 @@ export function SpacePage({
   const path =
     view === "community"
       ? "/community" + (attendance ? "?attendance=" + attendance : session ? "?session=" + session : prayer ? "?prayer=" + prayer : kind ? "?kind=" + kind : "")
+      : view === "rotations" && kind ? "/space/rotations?kind=" + kind
       : view === "notes" ? noteArchivePath(noteKind) : "/space" + (view ? "/" + view : "");
   return (
     <main className="main-content mx" lang={locale}>
@@ -87,6 +90,8 @@ export function SpacePage({
             <Visits actor={actor} />
           ) : communityHub ? (
             <CommunityHub key={kind || "overview"} actor={actor} initialWorshipOpen={kind === "worship"} overview={overview} />
+          ) : view === "rotations" ? (
+            <Rotations key={kind} initial={kind} />
           ) : view === "prayers" ? (
             <SharedPrayerPage actor={actor} />
           ) : view === "community" ? (
@@ -103,6 +108,10 @@ export function SpacePage({
                   <WaveLine />
                 </Link>
                 <Tiles items={records} />
+                <Link href="/space/rotations" prefetch={false} data-tone="mint" style={{gridColumn:"1 / -1"}}>
+                  <CalendarSync size={23} aria-hidden /><strong>{t("mxRotations")}</strong>
+                  <small>{t("prayerRotation")} · {t("qtRotation")}</small>
+                </Link>
               </nav>
             </Archive>
           )
@@ -125,11 +134,12 @@ function CommunityHub({ actor, initialWorshipOpen, overview }: { actor: Actor; i
       <CollectionHeading community title={t("homeAccount")} />
       <SundayWorship actor={actor} initiallyExpanded={initialWorshipOpen} service={service} />
       <nav className="mx-record-links" aria-label={t("homeAccount")}>
-        <Tiles items={communityLinks} />
+        <Tiles items={communityLinks.slice(0, 2)} />
       </nav>
+      <GroupPrayerMoment actor={actor} />
       <section className="mx-agenda" aria-labelledby="community-agenda">
         <h2 id="community-agenda" className="mx-recent-title">{t("communityHomeUpcoming")}</h2>
-        {events?.length ? <ul role="list">{events.map(event => {
+        {events?.length ? <ul role="list">{events.slice(0, 3).map(event => {
           const [Icon, tone] = /기도회|prayer/i.test(event.title.ko) ? [HandHeart, "rose"]
             : /순모임|small group/i.test(event.title.ko) ? [UsersRound, "blue"] : [CalendarDays, "mint"];
           const detail = [event.allDay ? t("sermonAllDay") : formatClockTime(event.time, locale), event.location?.[locale]].filter(Boolean).join(" · ");
@@ -140,6 +150,9 @@ function CommunityHub({ actor, initialWorshipOpen, overview }: { actor: Actor; i
           </li>;
         })}</ul> : <p>{t(events ? "communityHomeNoEvents" : "communityHomeUnavailable")}</p>}
       </section>
+      <nav className="mx-record-links p2-community-resources" aria-label={t("homeLinks")}>
+        <Tiles items={communityLinks.slice(2)} />
+      </nav>
     </>
   );
 }

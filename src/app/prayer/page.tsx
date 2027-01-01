@@ -1,3 +1,4 @@
+import { restoreScoreSource } from "@/lib/prayer-score-source";
 import { PrayerMeetingPage } from "@/components/prayer-meeting-page";
 import { canManagePrayer } from "@/lib/prayer-access";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
@@ -77,12 +78,17 @@ export default async function PrayerPage({ searchParams }: { searchParams: Promi
   } catch {
     error = "기도회 순서를 불러오지 못했습니다. 잠시 후 다시 확인해주세요.";
   }
+  if (meeting) {
+    const original = meeting.entries;
+    const entries = original.map(restoreScoreSource);
+    if (entries.some((entry, i) => entry !== original[i])) meeting = { ...meeting, entries };
+  }
   const editingRequested = canEdit && params.edit === "1";
   const regenerating = canEdit && generationEnabled && !error && !creating && !editingRequested && Boolean(meeting) && params.regenerate === "1";
   return <main className="main-content prayer-page">
     <PrayerMeetingPage key={`${meeting?.id ?? (creating ? "new" : "empty")}:${meeting?.version ?? 0}:${editingRequested}:${regenerating}:${params.mode}`}
     initialCreationMode={params.mode === "manual" ? "manual" : params.mode === "ai" && generationEnabled ? "ai" : undefined}
-    meeting={meeting} viewer={spaceEnabled && !error ? viewer : undefined} isAdmin={isAdmin} leaders={leaders} history={history} canEdit={canEdit && !error} creating={creating} today={today}
+    meeting={meeting} shareLatest={!canEdit || typeof params.id !== "string"} viewer={spaceEnabled && !error ? viewer : undefined} isAdmin={isAdmin} leaders={leaders} history={history} canEdit={canEdit && !error} creating={creating} today={today}
     page={page} count={count} error={error} generationEnabled={generationEnabled} editingRequested={editingRequested} regenerating={regenerating} />
     {isAdmin && !creating && !editingRequested && !regenerating ? <PrayerApiUsage /> : null}</main>;
 }

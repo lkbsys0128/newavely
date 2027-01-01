@@ -6,14 +6,14 @@ import { revalidatePath, updateTag } from "next/cache";
 import { publicLinksTag } from "@/lib/supabase/cached-public-read";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { createServiceRoleClient } from "@/lib/supabase/service-role";
 import { hasPermission, type Role } from "@/lib/rbac";
 import { createAttendanceEvents, getOrCreateCurrentMember } from "@/lib/supabase/data";
-import { canDeleteMemberRole, canUseDeleteActions, getRoleChangeBlockReason } from "@/lib/role-policy";
+import { attendanceDeleteScope, canDeleteMemberRole, getRoleChangeBlockReason } from "@/lib/role-policy";
 import { replaceGoogleSheetValues } from "@/lib/google-sheets";
 import { syncNewFamilyApplicantsFromSheet } from "@/lib/new-family-sync";
 import { readNewFamilyField, getNewFamilyAge } from "@/lib/new-family-fields";
 import {
+  baptismStatusOptions,
   calculateKoreanAge,
   normalizeBaptismStatus,
   normalizeJobValue,
@@ -126,12 +126,6 @@ const leaderExtraAttendanceSchema = z.object({
   nextPresent: z.boolean(),
 });
 
-function getCommunityLeaderRoleValue(customFields: unknown) {
-  if (!customFields || typeof customFields !== "object" || Array.isArray(customFields)) return "";
-  const value = (customFields as Record<string, unknown>).community_leader_role;
-  return value === "clergy" || value === "team_leader" || value === "elder" || value === "deaconess" ? value : "";
-}
-
 const updateAdminFeedbackSchema = z.object({
   id: z.string().uuid(),
   status: z.enum(["open", "reviewing", "resolved", "closed"]),
@@ -190,7 +184,6 @@ const deleteGroupSchema = z.object({
 });
 
 const attendanceEventTitles = ["주일 예배", "순모임"] as const;
-const communityLeaderGroupName = "공동체 리더";
 
 const attendanceEventSchema = z.object({
   eventDate: z.string().min(1, "날짜를 선택해주세요."),
@@ -1483,6 +1476,25 @@ export async function reopenMemberLinkRequest(_previousState: ActionState, formD
 }
 
 
+export async function updateMemberParticipation(_previousState: ActionState, formData: FormData): Promise<ActionState> {
+  return runAction(async () => {
+    const { supabase, currentMember } = await getAuthorizedCurrentMember("members:write");
+    const id = z.string().uuid().parse(formData.get("memberId"));
+    const kind = z.enum(["regular", "occasional", "seasonal", "away"]).parse(formData.get("kind"));
+    const revision = String(formData.get("revision") ?? "");
+    const expectedRevision = revision ? z.coerce.number().int().positive().safe().parse(revision) : null;
+    const start = kind === "seasonal" ? z.iso.date().parse(formData.get("seasonStart")) : null;
+    const end = kind === "seasonal" ? z.iso.date().parse(formData.get("seasonEnd")) : null;
+    await assertStaffCanManageMember({ supabase, currentMember, targetMemberId: id });
+    const { error } = await supabase.rpc("save_member_participation", {
+      p_member_id: id, p_kind: kind, p_start: start, p_end: end, p_expected_revision: expectedRevision,
+    });
+    if (error) throw error;
+    revalidateAttendanceData(id);
+    return "participationSaved";
+  });
+}
+
 export async function updateMemberCustomFields(_previousState: ActionState, formData: FormData) {
   return runAction(async () => {
     const { supabase, currentMember } = await getAuthorizedCurrentMember("members:read");
@@ -1669,7 +1681,7 @@ export async function createAttendanceEvent(_previousState: ActionState, formDat
 export async function deleteAttendanceEvent(_previousState: ActionState, formData: FormData) {
   return runAction(async () => {
     const { supabase, currentMember } = await getAuthorizedCurrentMember("attendance:write");
-    if (!canUseDeleteActions(currentMember.role)) {
+    if (!attendanceDeleteScope(currentMember.role)) {
       throw new Error("삭제 권한이 없습니다.");
     }
 
@@ -1677,41 +1689,20 @@ export async function deleteAttendanceEvent(_previousState: ActionState, formDat
       id: formData.get("id"),
     });
 
-    const { data: beforeData, error: beforeError } = await supabase
-      .from("attendance_events")
-      .select("*")
-      .eq("id", parsed.id)
-      .single();
-
-    if (beforeError) throw beforeError;
-
-    const { data: pairedEvents, error: pairedEventsError } = await supabase
-      .from("attendance_events")
-      .select("*")
-      .eq("event_date", beforeData.event_date)
-      .in("title", attendanceEventTitles);
-    if (pairedEventsError) throw pairedEventsError;
-
-    const pairedEventIds = (pairedEvents ?? []).map((event) => event.id as string);
-    const deleteIds = pairedEventIds.length > 0 ? pairedEventIds : [parsed.id];
-    const { error } = await supabase.from("attendance_events").delete().in("id", deleteIds);
+    const { error } = await supabase.rpc("delete_attendance_session", { p_event_id: parsed.id });
     if (error) throw error;
-
-    await writeAuditLog({
-      supabase,
-      action: "attendance_event.delete",
-      targetTable: "attendance_events",
-      targetId: parsed.id,
-      beforeData: beforeData as Record<string, unknown>,
-      metadata: {
-        eventDate: beforeData.event_date,
-        deletedEventIds: deleteIds,
-        deletedEventTitles: (pairedEvents ?? []).map((event) => event.title),
-      },
-    });
     revalidateAppData();
     return "선택한 날짜의 주일 예배와 순모임 출석 이벤트를 함께 삭제했습니다.";
   });
+}
+
+export async function staffCanDeleteAttendanceSession(eventId: string): Promise<boolean> {
+  const parsed = deleteAttendanceEventSchema.safeParse({ id: eventId });
+  if (!parsed.success) return false;
+  // The RPC derives the active staff member from auth.uid(), not from the roster.
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("staff_can_delete_attendance_session", { p_event_id: parsed.data.id });
+  return !error && data === true;
 }
 
 export async function updateAttendanceExtraCounts(_previousState: ActionState, formData: FormData) {
@@ -1766,77 +1757,14 @@ export async function updateAttendanceExtraCounts(_previousState: ActionState, f
 }
 
 export async function toggleLeaderExtraAttendance(memberId: string, eventId: string, nextPresent: boolean) {
-  const { supabase, currentMember } = await getAuthorizedCurrentMember("attendance:extras:write");
+  const { supabase } = await getAuthorizedCurrentMember("attendance:extras:write");
   const parsed = leaderExtraAttendanceSchema.parse({ memberId, eventId, nextPresent });
-  // Welcome cannot read private member rows or write general attendance through RLS.
-  // Keep this privileged client local to the validated extra-attendance operation.
-  const attendanceClient = createServiceRoleClient();
-
-  const [
-    { data: targetEvent, error: targetEventError },
-    { data: targetMember, error: targetMemberError },
-  ] = await Promise.all([
-    attendanceClient.from("attendance_events").select("id, title, event_date").eq("id", parsed.eventId).single(),
-    attendanceClient
-      .from("members")
-      .select("id, group_id, custom_fields, groups!members_group_id_fkey(name)")
-      .eq("id", parsed.memberId)
-      .neq("status", "inactive")
-      .single(),
-  ]);
-
-  if (targetEventError) throw targetEventError;
-  if (targetMemberError) throw targetMemberError;
-  if (targetEvent.title !== "주일 예배") {
-    throw new Error("교역자/팀장 이상 출석은 주일 예배에만 체크할 수 있습니다.");
-  }
-
-  const group = Array.isArray(targetMember.groups) ? targetMember.groups[0] : targetMember.groups;
-  const communityLeaderRole = getCommunityLeaderRoleValue(targetMember.custom_fields);
-  if (!communityLeaderRole && !String(group?.name ?? "").includes(communityLeaderGroupName)) {
-    throw new Error("공동체 리더 구분이 있거나 공동체 리더 순에 속한 멤버만 예배 추가 출석으로 체크할 수 있습니다.");
-  }
-  if (!communityLeaderRole) {
-    throw new Error("먼저 멤버 상세에서 공동체 리더 구분을 지정해주세요.");
-  }
-
-  const { data: beforeData, error: beforeError } = await attendanceClient
-    .from("attendance_records")
-    .select("*")
-    .eq("event_id", parsed.eventId)
-    .eq("member_id", parsed.memberId)
-    .maybeSingle();
-
-  if (beforeError) throw beforeError;
-
-  const { data: afterData, error } = await attendanceClient
-    .from("attendance_records")
-    .upsert(
-      {
-        event_id: parsed.eventId,
-        member_id: parsed.memberId,
-        status: parsed.nextPresent ? "present" : "absent",
-        note: beforeData?.note ?? null,
-        excuse_start_date: beforeData?.excuse_start_date ?? null,
-        excuse_end_date: beforeData?.excuse_end_date ?? null,
-        checked_by_member_id: currentMember.id,
-        checked_at: new Date().toISOString(),
-      },
-      { onConflict: "event_id,member_id" },
-    )
-    .select("*")
-    .single();
-
-  if (error) throw error;
-  await writeAuditLog({
-    supabase,
-    action: "attendance.extra_leader.toggle",
-    targetTable: "attendance_records",
-    targetId: afterData.id as string,
-    beforeData: beforeData as Record<string, unknown> | null,
-    afterData: afterData as Record<string, unknown>,
-    metadata: { eventId: parsed.eventId, memberId: parsed.memberId, nextPresent: parsed.nextPresent },
+  const { error } = await supabase.rpc("set_leader_attendance", {
+    p_member_id: parsed.memberId,
+    p_event_id: parsed.eventId,
+    p_present: parsed.nextPresent,
   });
+  if (error) throw new Error("Leader attendance save failed", { cause: error });
   revalidateAppData();
 }
 
@@ -2486,6 +2414,33 @@ export async function createGroup(_previousState: ActionState, formData: FormDat
   });
 }
 
+export async function bulkEditMembers(members: unknown, patch: unknown) {
+  try {
+    const { supabase } = await getAuthorizedCurrentMember("roles:manage");
+    const selected = z.array(z.strictObject({
+      id: z.uuid(), name: z.string(), authUserId: z.uuid().nullable(), role: z.string(),
+      status: memberSchema.shape.status, groupId: z.uuid().nullable(), baptismStatus: z.string(),
+    })).min(1).max(200).parse(members);
+    const changes = z.strictObject({
+      status: memberSchema.shape.status.optional(),
+      groupId: z.uuid().nullable().optional(),
+      baptismStatus: z.enum(baptismStatusOptions).optional(),
+    }).parse(patch);
+    if (!Object.keys(changes).length || new Set(selected.map(row => row.id)).size !== selected.length) {
+      return { error: "invalid" } as const;
+    }
+    const { data, error } = await supabase.rpc("bulk_edit_members", { p_members: selected, p_patch: changes });
+    if (error?.message === "bulk_changed") return { error: "changed" } as const;
+    if (error?.message === "bulk_leader") return { error: "leader" } as const;
+    if (error?.message === "bulk_activation") return { error: "activation" } as const;
+    if (error || typeof data !== "number") return { error: "failed" } as const;
+    if (data > 0) revalidateAppData();
+    return { count: data } as const;
+  } catch {
+    return { error: "failed" } as const;
+  }
+}
+
 export async function bulkAssignGroupMembers(_previousState: ActionState, formData: FormData) {
   return runAction(async () => {
     const { supabase } = await getAuthorizedCurrentMember("groups:write");
@@ -2737,54 +2692,15 @@ export async function updateAttendanceReason(_previousState: ActionState, formDa
         if (!targetEventIds.length) throw new Error("선택한 기간에 해당하는 출석 회차가 없습니다.");
       }
     }
-
-    if (delegated) {
-      const { error } = await supabase.rpc("set_delegated_attendance", {
-        p_present:null,
-        p_member_id:parsed.memberId, p_event_ids:targetEventIds, p_note:note,
-        p_start:parsed.excuseStartDate || null, p_end:parsed.excuseEndDate || null,
-      });
-      if (error) throw error;
-      revalidateAttendanceData(parsed.memberId);
-      return `${targetEventIds.length}개 이벤트에 출석 사유를 저장했습니다.`;
-    }
-
-    const { data: beforeData, error: beforeError } = await supabase
-      .from("attendance_records")
-      .select("*")
-      .eq("member_id", parsed.memberId)
-      .in("event_id", targetEventIds);
-
-    if (beforeError) throw beforeError;
-
-    const { data: afterData, error } = await supabase
-      .from("attendance_records")
-      .upsert(
-        targetEventIds.map((eventId) => ({
-          event_id: eventId,
-          member_id: parsed.memberId,
-          status: "excused",
-          note,
-          excuse_start_date: parsed.excuseStartDate,
-          excuse_end_date: parsed.excuseEndDate,
-          checked_by_member_id: currentMember.id,
-          checked_at: new Date().toISOString(),
-        })),
-        { onConflict: "event_id,member_id" },
-      )
-      .select("*");
-
+    const args = {
+      p_member_id: parsed.memberId, p_event_ids: targetEventIds, p_note: note,
+      p_start: parsed.excuseStartDate || null, p_end: parsed.excuseEndDate || null,
+    };
+    const { error } = delegated
+      ? await supabase.rpc("set_delegated_attendance", { ...args, p_present: null })
+      : await supabase.rpc("save_attendance_reason", args);
     if (error) throw error;
-    await writeAuditLog({
-      supabase,
-      action: "attendance.reason.update",
-      targetTable: "attendance_records",
-      targetId: ((afterData as Array<{ id: string }> | null)?.[0]?.id ?? parsed.memberId),
-      beforeData: { records: beforeData ?? [] },
-      afterData: { records: afterData ?? [] },
-      metadata: { eventIds: targetEventIds, memberId: parsed.memberId },
-    });
-    revalidateAppData();
+    revalidateAttendanceData(parsed.memberId);
     return `${targetEventIds.length}개 이벤트에 출석 사유를 저장했습니다.`;
   });
 }

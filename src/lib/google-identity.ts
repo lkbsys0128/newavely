@@ -34,10 +34,13 @@ export function isGoogleWebClientId(value: string | undefined): value is string 
   return typeof value === "string" && /^[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(value);
 }
 
+function hex(bytes: Uint8Array) {
+  return Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
 // Raw nonce stays in memory. Google receives only its SHA-256 digest; Supabase
 // checks the raw nonce against the signed ID token, not a client-decoded JWT.
 export async function createGoogleNonce() {
-  const hex = (bytes: Uint8Array) => Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
   const raw = hex(crypto.getRandomValues(new Uint8Array(32)));
   const hashed = hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw))));
   return { raw, hashed };
@@ -135,19 +138,37 @@ export async function renderGoogleIdentityButton(options: {
   const { clientId, container, locale, signal } = options;
   const { api, session } = await initialize(clientId);
   if (signal.aborted || !container.isConnected) return null;
-  const state = crypto.randomUUID();
+  // GIS echoes an opaque button identifier. Chrome 91 has getRandomValues but no randomUUID.
+  const state = hex(crypto.getRandomValues(new Uint8Array(16)));
+  let observer: ResizeObserver | undefined;
+  let timer: number | undefined;
+  let retired = false;
+  const clearButton = () => {
+    if (retired) return;
+    retired = true;
+    observer?.disconnect();
+    if (timer !== undefined) window.clearTimeout(timer);
+    container.replaceChildren();
+  };
   const unregister = session.register(state, {
     credential: (token, nonce) => {
-      container.replaceChildren();
+      clearButton();
       options.onCredential(token, nonce);
     },
     unavailable: () => {
-      container.replaceChildren();
+      clearButton();
       options.onUnavailable();
     },
   });
   if (!unregister) return null;
-  try {
+  const cleanup = () => {
+    unregister();
+    clearButton();
+    signal.removeEventListener("abort", cleanup);
+  };
+  const buttonWidth = () => Math.min(400, Math.max(160, container.clientWidth));
+  let width = buttonWidth();
+  const render = () => {
     api.renderButton(container, {
       type: "standard",
       theme: "outline",
@@ -155,22 +176,41 @@ export async function renderGoogleIdentityButton(options: {
       text: "signin_with",
       shape: "pill",
       logo_alignment: "center",
-      width: Math.min(400, Math.max(160, container.clientWidth)),
+      width,
       locale,
       state,
     });
-  } catch (error) {
-    unregister();
+  };
+  // GIS fixes the iframe width at render time. After resizing settles, reuse
+  // this button's registration and nonce instead of starting another session.
+  const resize = () => {
+    if (retired || !container.isConnected || !container.clientWidth) return;
+    const nextWidth = buttonWidth();
+    if (nextWidth === width) return;
+    width = nextWidth;
     container.replaceChildren();
+    try {
+      render();
+    } catch {
+      cleanup();
+      options.onUnavailable();
+    }
+  };
+  try {
+    render();
+    if (typeof ResizeObserver !== "undefined" && !retired) {
+      observer = new ResizeObserver(() => {
+        if (timer !== undefined) window.clearTimeout(timer);
+        if (!retired && container.clientWidth && buttonWidth() !== width) {
+          timer = window.setTimeout(resize, 150);
+        }
+      });
+      observer.observe(container);
+    }
+  } catch (error) {
+    cleanup();
     throw error;
   }
-  let cleaned = false;
-  const cleanup = () => {
-    if (cleaned) return;
-    cleaned = true;
-    unregister();
-    container.replaceChildren();
-  };
   signal.addEventListener("abort", cleanup, { once: true });
   return cleanup;
 }

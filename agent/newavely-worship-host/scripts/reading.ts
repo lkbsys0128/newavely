@@ -2,6 +2,11 @@
 export const welcome = "할렐루야! 형제교회 청년부 뉴웨이브 예배에 오신 여러분을 주님의 이름으로 환영하고 축복합니다. 온라인으로 함께 예배드리시는 여러분도 환영합니다.";
 export const finish = "이상으로 광고를 마치겠습니다.";
 export const stand = "다 같이 일어나셔서 하나님께 영광의 박수를 올려드리며 찬양으로 예배를 시작하겠습니다.";
+export const closingStart = '[목사님께서 파송 찬양 후 "이어서 광고가 있겠습니다"라고 안내하신 후]';
+export const closingWelcome = "네, 광고 및 환영하는 시간이 있겠습니다.";
+export const closingFinish = "광고는 이상 마치겠습니다.";
+export const closingPrayerWords = "목사님께서 이번 달 생일자, 새가족 분들을 위하여 기도해주시겠습니다.";
+export const defaultGreeting = "주님 안에서 함께 예배드리게 되어 반갑습니다!";
 export const prayerCue = "[목사님 기도]";
 
 export function birthdayLines(names: string) {
@@ -14,8 +19,19 @@ export function birthdayLines(names: string) {
   ];
 }
 
+export function spokenFormatting(value:string) {
+  return value.split(/(https?:\/\/\S+|www\.\S+)/gi).map((part,i)=>i%2?part:part
+    .replace(/(?<!\d)(0?[1-9]|1[0-2]):([0-5]\d)\s*(AM|PM)\b/gi,(_,h,m,p)=> (p.toUpperCase()==="PM"?"오후 ":"오전 ")+Number(h)+"시 "+Number(m)+"분")
+    .replace(/\bRSVP(?:\s*를)?(?=\s*부탁드립니다)/gi,"참석 여부 등록을").replace(/\bRSVP\s*를/gi,"참석 여부 등록을").replace(/\bRSVP\b/gi,"참석 여부 등록")
+    .replace(/엑티비티/g,"액티비티")
+    .replace(/(\d{4})년의 시작,\s*/g,"$1년을 맞아 ")
+    .replace(/\bMT가 찾아옵니다[!.]*/g,"MT가 진행됩니다.")
+    .replace(/추억 쌓는/g,"추억을 쌓는")
+    .replace(/\p{Extended_Pictographic}|[\uFE0F\u200D]/gu,"")).join("");
+}
+
 export function spokenLine(value: string) {
-  const line = value.trim().replace(/^(?:[-•●▪▶]\s*)(?=[가-힣A-Za-z0-9])/, "");
+  const line = spokenFormatting(value).trim().replace(/^(?:[-•●▪▶]\s*)(?=[가-힣A-Za-z0-9])/, "");
   if (!line || /^(?:\[|https?:|www\.)/.test(line)) return line;
   const plan = /^((?:이번 달|[0-9]{1,2}월)\s*)?(?:성경\s*)?통독(?:\s*범위)?\s*[:：]\s*([가-힣0-9 ~,·–-]+)$/.exec(line);
   if (plan && !/명단|완료|완독|선물|형제|자매/.test(plan[2])) {
@@ -27,7 +43,7 @@ export function spokenLine(value: string) {
     const topic = /^(시간|대상|신청 방법|신청 마감|마감)$/.test(key) ? "은" : "는";
     return key + topic + " " + content + "입니다.";
   }
-  return /(?:니다|세요|해요|예요|이에요)$/.test(line) ? line + "." : line;
+  return /(?:니다|세요|해요|예요|이에요)$/.test(line) ? line + "." : line.replace(/~+$/,".").replace(/!{2,}$/,"!");
 }
 
 export function isOpeningCue(title: string, body: string) {

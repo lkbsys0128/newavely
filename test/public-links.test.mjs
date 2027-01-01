@@ -91,7 +91,8 @@ test("anonymous link UI has no mutation controls and does not load the roster", 
   assert.match(ui, /Boolean\(user && \(delegated \|\| hasPermission\(user.role, "links:write"\)\)\)/);
   assert.match(ui, /canCreateLinks && showCreateLink \? \([\s\S]*<PageActionDialog title=\{t\("linksAdd"\)\}/);
   assert.match(ui, /className="resource-list"/);
-  assert.doesNotMatch(ui, /ArrowUpRight/);
+  // The external arrow is decorative and belongs inside the existing safe link, not a mutation control.
+  assert.match(ui, /<a href=\{link.url\} target="_blank" rel="noopener noreferrer"[^>]*>[\s\S]*?<ArrowUpRight className="resource-external" size=\{16\} aria-hidden \/>[\s\S]*?<\/a>/);
   assert.match(ui, /<\/a>\s*<ResourceCopy [^>]*url=\{link.url\}/);
   assert.match(ui, /window.confirm\(t\("linksDeleteConfirm"\)\)/);
   assert.match(ui, /rel="noopener noreferrer"/);

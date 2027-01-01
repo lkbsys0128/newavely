@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, startTransition, useCallback, useContext, useState, type ReactNode, type Ref } from "react";
+import { CircleHelp } from "lucide-react";
+import { createContext, startTransition, useCallback, useContext, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useLanguage } from "./language-provider";
 import css from "./page-help.module.css";
 
@@ -23,30 +24,19 @@ export function useRegisterHelpAction() {
   return useContext(RegisterAction);
 }
 
+const subscribe = () => () => {};
+
 // Keep the shared dialog in the layout, outside any form or sticky heading.
 export function TitleHelp() {
   const action = useContext(Action);
-  if (action === undefined) return null;
-  // The page and navigation hydrate in separate Suspense boundaries.
-  return <HelpButton inline onClick={action?.toggle} />;
-}
-
-export function HelpButton({ inline, onClick, ref }: {
-  inline?: boolean;
-  onClick?: () => void;
-  ref?: Ref<HTMLButtonElement>;
-}) {
   const { locale } = useLanguage();
-  const label = locale === "ko" ? "사용법" : "Help";
+  // The dialog may register before this heading hydrates. Match the disabled server button first.
+  const hydrated = useSyncExternalStore(subscribe, () => true, () => false);
+  if (action === undefined) return null;
   return (
-    <button ref={ref} className={inline ? css.inline : css.trigger} type="button" disabled={!onClick} aria-haspopup="dialog"
-      aria-controls="page-help" aria-label={label} onClick={onClick} lang={locale}>
-      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor"
-        strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">
-        <path d="M7.6 8a4.4 4.1 0 1 1 7.1 3.2C13 12.4 12 12.6 12 15"/>
-        <circle cx="12" cy="19.5" r="1.25" fill="currentColor" stroke="none"/>
-      </svg>
-      {!inline && <span aria-hidden="true">{label}</span>}
+    <button className={css.inline} type="button" disabled={!hydrated || !action} aria-haspopup="dialog"
+      aria-controls="page-help" aria-label={locale === "ko" ? "사용법" : "Help"} onClick={action?.toggle} lang={locale}>
+      <CircleHelp size={22} strokeWidth={1.75} aria-hidden="true" />
     </button>
   );
 }

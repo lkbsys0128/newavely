@@ -77,7 +77,7 @@ async function loadPrepIssue(day: string, basis: string, publish: boolean): Prom
     if (draft?.imageOnly) return { error: "worshipSyncImage" };
     if (publish && (week.bulletin !== "published" || !draft?.content)) return { error: "wwConflict" };
     if (draft && !validBulletinContent(draft.content)) return { error: "prepPrayerReview" };
-    const content = draft?.content ?? emptyBulletinContent();
+    const content = draft?.content ?? emptyBulletinContent(day);
     return { content, draft, supabase };
   } catch { return { error: "wwError" }; }
 }

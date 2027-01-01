@@ -1,5 +1,9 @@
 "use client";
 
+import { MediaImage } from "./media-image";
+
+import { PageShare } from "@/components/prayer-share";
+
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
 import { useLanguage } from "./language-provider";
@@ -15,7 +19,7 @@ function subscribeToday(update: () => void) {
 }
 function serverToday() { return ""; }
 
-export function BulletinCalendar({ rows, date }: { rows: BulletinRow[]; date: string }) {
+export function BulletinCalendar({ rows, date, sharePublished = false }: { rows: BulletinRow[]; date: string; sharePublished?: boolean }) {
   const { locale, t } = useLanguage();
   const today = useSyncExternalStore(subscribeToday, pacificCalendarToday, serverToday);
   const [selection, setSelection] = useState<{ month: string; day: string } | null>(null);
@@ -30,10 +34,10 @@ export function BulletinCalendar({ rows, date }: { rows: BulletinRow[]; date: st
   const format = (value: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale === "ko" ? "ko-KR" : "en-US", { timeZone: "UTC", ...options }).format(new Date(`${value}T00:00:00Z`));
   const move = (offset: number) => { const next = calendarMonth(month, offset); setSelection({ month: next, day: next }); };
   const details = (items: BulletinRow[]) => items.map(original => { const row = translatedBulletinRow(original, locale); return <article key={row.id} className={styles.event}>
-    <h4>{row.title}</h4><p className={styles.person}>{row.schedule?.allDay ? t("sermonAllDay") : formatClockTime(row.schedule?.time, locale) || t("sermonUnknownTime")}</p>{row.person ? <p className={styles.person}>{row.person}</p> : null}
+    <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8}}><h4>{row.title}</h4>{sharePublished && <PageShare title={row.title} text={[row.title,row.schedule?.date || "",row.schedule?.allDay ? t("sermonAllDay") : formatClockTime(row.schedule?.time,locale),row.body].filter(Boolean).join("\n")} buildLink={origin=>new URL("/bulletin#calendar",origin).href} />}</div><p className={styles.person}>{row.schedule?.allDay ? t("sermonAllDay") : formatClockTime(row.schedule?.time, locale) || t("sermonUnknownTime")}</p>{row.person ? <p className={styles.person}>{row.person}</p> : null}
     {row.body ? <p>{row.body}</p> : null}
     {safeBulletinUrl(row.url) ? <a href={safeBulletinUrl(row.url)} target="_blank" rel="noopener noreferrer">{t("bulletinCalendarLink")}<ExternalLink size={14} aria-hidden="true" /></a> : null}
-    {safeBulletinUrl(row.image, true) ? <img src={safeBulletinUrl(row.image, true)} alt={row.title} loading="lazy" referrerPolicy="no-referrer" /> : null}
+    {safeBulletinUrl(row.image, true) ? <MediaImage src={safeBulletinUrl(row.image, true)} alt={row.title} /> : null}
   </article>; });
   return <div className={styles.calendar} lang={locale}>
     <div className={styles.toolbar}>

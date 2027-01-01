@@ -1,26 +1,32 @@
 "use client";
 
+import { MemberName } from "@/components/member-name";
 import Link from "next/link";
 import { useRef, useState, useSyncExternalStore } from "react";
-import { CalendarDays, CakeSlice, ChevronRight, ClipboardList, HandHeart, LayoutGrid, LockKeyhole,
-  MessageCircle, Minus, Music2, Plus, Presentation, RotateCcw, UsersRound, X } from "lucide-react";
+import { BookOpen, CalendarDays, CakeSlice, Check, ChevronRight, ClipboardCheck, ClipboardList, Compass, HandHeart, LayoutGrid, LockKeyhole,
+  MessageCircle, Music2, Presentation, RotateCcw, UsersRound, X } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
+import { formatTurn, rotationCaption, rotationLabels, useRotations, type RotationSummary } from "@/lib/rotations";
 import { navMessageKeys } from "@/lib/i18n";
 import type { HomeWidgets } from "@/lib/supabase/home-widgets";
 import { labels } from "@/lib/weekly-worship";
-import { tasksForWorshipView, worshipHref, worshipTeamHomeHref, worshipTeams, type WorshipTeam } from "@/lib/worship-workspaces";
+import { ministryTeamHref, tasksForWorshipView, worshipHref, worshipTeamHomeHref, worshipTeams, type WorshipTeam } from "@/lib/worship-workspaces";
 import styles from "./community-home.module.css";
 
 const optional = {
+  recommendation: "homeRecommendation",
+  attendance: "attendance",
   agenda: "communityHomeUpcoming",
   birthdays: "dashboardBirthdaysTitle",
   shortcuts: "navQuickLinks",
   notes: "memberNotesTitle",
 } as const;
-type WidgetId = keyof typeof optional | WorshipTeam;
+type WidgetId = keyof typeof optional | (typeof rotationLabels)[keyof typeof rotationLabels] | WorshipTeam;
 type Preferences = Partial<Record<WidgetId, boolean>>;
 const widgetIcons = {
-  agenda: CalendarDays, birthdays: CakeSlice, shortcuts: LayoutGrid, notes: MessageCircle,
+  recommendation: Compass,
+  prayerRotation: HandHeart, qtRotation: BookOpen,
+  attendance: ClipboardCheck, agenda: CalendarDays, birthdays: CakeSlice, shortcuts: LayoutGrid, notes: MessageCircle,
   music: Music2, service: Presentation, welcome: HandHeart, groups: UsersRound, admin: ClipboardList,
 };
 
@@ -42,7 +48,7 @@ function readPreferences(raw: string | null): Preferences {
   return {};
 }
 
-export function useHomeWidgets({ memberId, teams }: HomeWidgets) {
+export function useHomeWidgets({ memberId, teams, attendance }: HomeWidgets, rotationsEnabled = false) {
   const key = memberId && `newavely:home-widgets:${memberId}`;
   const [local, setLocal] = useState<Preferences | null>(null);
   const raw = useSyncExternalStore(subscribe, () => {
@@ -63,73 +69,120 @@ export function useHomeWidgets({ memberId, teams }: HomeWidgets) {
   // Only iterate server-authorized teams, never keys read from storage.
   const visible = (id: WidgetId, fallback = true) => typeof choices[id] === "boolean" ? choices[id] : fallback;
   const activeTeams = teams.filter(({ team, assigned }) => visible(team, assigned));
-  return { visible, activeTeams, teams, choices, temporary: !key || local !== null, save };
+  const [open, setOpen] = useState(false);
+  const rotations = useRotations(true, !!memberId && rotationsEnabled &&
+    (open || visible("prayerRotation", false) || visible("qtRotation", false)));
+  const activeRotations = rotations?.lists.filter(({ kind }) => visible(rotationLabels[kind], false));
+  return { open, setOpen, rotations, activeRotations, visible, activeTeams, teams, attendance, activeAttendance: visible("attendance") ? attendance : null, choices, temporary: !key || local !== null, save };
 }
 
-export function WidgetSettings({ visible, teams, choices, temporary, save }: ReturnType<typeof useHomeWidgets>) {
+export function WidgetSettings({ open, setOpen, rotations, visible, teams, attendance, choices, temporary, save }: ReturnType<typeof useHomeWidgets>) {
   const { t } = useLanguage();
-  const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
+  const toggleLabel = t(open ? "close" : "homeCustomize");
+  function close() {
+    setOpen(false);
+    trigger.current?.focus();
+  }
   function option(id: WidgetId, label: string, fallback = true) {
     const active = visible(id, fallback);
     const Icon = widgetIcons[id];
-    const Action = active ? Minus : Plus;
     const action = t(active ? "homeRemoveWidget" : "homeAddWidget").replace("{name}", label);
     return <button type="button" key={id} aria-pressed={active} aria-label={action} title={action}
       onClick={() => save({ ...choices, [id]: !active })}>
-      <Icon size={18} aria-hidden /><span>{label}</span><Action size={17} aria-hidden />
+      <Icon size={18} aria-hidden />
+      <span>{label}</span>
+      <span className={styles.check} aria-hidden>{active && <Check size={14} strokeWidth={3} />}</span>
     </button>;
   }
   return <div className={styles.settings} onKeyDown={event => {
-    if (open && event.key === "Escape") {
-      setOpen(false);
-      trigger.current?.focus();
-    }
+    if (open && event.key === "Escape") close();
   }}>
-    <button ref={trigger} type="button" title={t(open ? "close" : "homeCustomize")} aria-label={t(open ? "close" : "homeCustomize")}
+    <button ref={trigger} type="button" title={toggleLabel} aria-label={toggleLabel}
       aria-expanded={open} aria-controls="home-options" onClick={() => setOpen(!open)}>
       {open ? <X size={19} aria-hidden /> : <LayoutGrid size={19} strokeWidth={1.6} aria-hidden />}
+      <span>{toggleLabel}</span>
     </button>
     <section id="home-options" hidden={!open} aria-label={t("homeCustomize")}>
+      <div className={styles.settingsHeading}>
+        <h2>{t("homeCustomize")}</h2>
+        <button type="button" onClick={() => save({})}><RotateCcw size={15} aria-hidden />{t("homeDefaults")}</button>
+      </div>
       <p><LockKeyhole size={14} aria-hidden />{t("homePinned")}: {t("editionLatest")} · {t("communityHomeAnnouncements")}</p>
       <div className={styles.options}>
-        {Object.entries(optional).map(([id, label]) => option(id as keyof typeof optional, t(label)))}
+        {Object.entries(optional).filter(([id]) => id !== "attendance" || attendance).map(([id, label]) => option(id as keyof typeof optional, t(label)))}
       </div>
+      {rotations && rotations.lists.length > 0 && <>
+        <h3>{t("mxRotations")}</h3>
+        <div className={styles.options}>
+          {rotations.lists.map(({kind}) => option(rotationLabels[kind], t(rotationLabels[kind]), false))}
+        </div>
+      </>}
       {teams.length > 0 && <>
-        <h2>{t("navMinistry")}</h2>
+        <h3>{t("navMinistry")}</h3>
         <div className={styles.options}>
           {teams.map(({ team, assigned }) => option(team, t(worshipTeams[team].title), assigned))}
         </div>
       </>}
       <div className={styles.settingsFooter}>
         <small role="status">{t(temporary ? "homeTemporary" : "homeDevice")}</small>
-        <button type="button" onClick={() => save({})}><RotateCcw size={15} aria-hidden />{t("homeDefaults")}</button>
+        <button type="button" onClick={close}>{t("communityDone")}</button>
       </div>
     </section>
   </div>;
 }
 
-export function MinistryWidgets({ teams }: Pick<HomeWidgets, "teams">) {
-  const { t } = useLanguage();
-  if (!teams.length) return null;
-  return <section className={styles.ministry} aria-label={t("homeMyTeams")}>
+export function MinistryWidgets({ teams, attendance, rotations = [] }: { rotations?: RotationSummary[] } & Pick<HomeWidgets, "teams"> & Partial<Pick<HomeWidgets, "attendance">>) {
+  const { t, locale } = useLanguage();
+  if (!teams.length && !attendance && !rotations.length) return null;
+  return <div className={styles.ministry}>
+    {rotations.map(list => {
+      const { kind, next } = list;
+      const title = t(rotationLabels[kind]);
+      const Icon = widgetIcons[rotationLabels[kind]];
+      return <nav key={kind} aria-label={title}>
+        <h2><Link href={"/space/rotations?kind=" + kind} prefetch={false}>
+          <Icon size={18} aria-hidden /><span>{title}</span><ChevronRight size={16} aria-hidden />
+        </Link></h2>
+        <Link className={styles.rotation} href={"/space/rotations?kind=" + kind} prefetch={false}>
+          {list.pair.map(({day,name},i) => <span key={day}>
+            <small>{rotationCaption(list,i,locale)} · <time dateTime={day}>{day.slice(5).replace("-", "/")}</time></small>
+            <strong>{name ? <MemberName inline name={name} /> : (locale === "ko" ? "연결 해제" : "Unlinked")}</strong>
+          </span>)}
+          <small>{t("mxRotations")} · <time dateTime={next}>{formatTurn(next, locale)}</time></small>
+        </Link>
+      </nav>;
+    })}
+    {attendance && <nav aria-label={t("attendance")}>
+      <h2><Link href="/attendance" prefetch={false}>
+        <ClipboardCheck size={18} aria-hidden /><span>{t("attendance")}</span><ChevronRight size={16} aria-hidden />
+      </Link></h2>
+      <div>
+        {attendance.canCheck ? <>
+          <Link href="/attendance#attendance-checklist" prefetch={false}>{t("viewAttendance")}</Link>
+          <Link href="/attendance#attendance-members" prefetch={false}>{t("atByMember")}</Link>
+        </> : attendance.canManageExtraCounts ? <Link href="/attendance?focus=extras" prefetch={false}>{t("atExtra")}</Link> : null}
+        <Link href="/attendance#attendance-stats" prefetch={false}>{t("viewStatistics")}</Link>
+      </div>
+    </nav>}
     {teams.map(({ team, shortcuts }) => {
       const title = t(worshipTeams[team].title);
       const tasks = tasksForWorshipView(team);
       const Icon = widgetIcons[team];
       return <nav key={team} aria-label={title}>
-        <h2><Link href={worshipTeamHomeHref(team)} prefetch={false}>
+        <h2><Link href={team === "music" ? ministryTeamHref(team) : worshipTeamHomeHref(team)} prefetch={false}>
           <Icon size={18} aria-hidden /><span>{title}</span><ChevronRight size={16} aria-hidden />
         </Link></h2>
-        <div>
+        {(tasks.length > 0 || shortcuts.length > 0) && <div>
           {tasks.map(task => <Link key={task} href={worshipHref({ team, task })} prefetch={false}>
             {t(labels[task][0])}
           </Link>)}
-          {shortcuts.map(path => <Link key={path} href={path} prefetch={false}>
+          {shortcuts.map(path => <Link key={path}
+            href={team === "welcome" && path === "/attendance" ? "/attendance?focus=extras" : path} prefetch={false}>
             {t(navMessageKeys[path])}
           </Link>)}
-        </div>
+        </div>}
       </nav>;
     })}
-  </section>;
+  </div>;
 }

@@ -12524,7 +12524,3677 @@ end $$;
 revoke all on function public.nw_slides_v2_queue_step(text,uuid) from public,anon,authenticated,service_role;
 grant execute on function public.nw_slides_v2_queue_step(text,uuid) to service_role;
 
--- 141: private worship-team coordination.
+-- 141_worship_cue_edits.sql
+-- Weekly running-order adjustments, separate from the bulletin and team sources.
+create table app_private.worship_cue_edits (
+  sunday date primary key check (isfinite(sunday) and extract(isodow from sunday)=7),
+  revision integer not null check (revision>0),
+  edits jsonb not null check (jsonb_typeof(edits)='object')
+);
+alter table app_private.worship_cue_edits enable row level security;
+revoke all on app_private.worship_cue_edits from public,anon,authenticated,service_role;
+
+create function app_private.worship_cue_editor()
+returns uuid language sql stable set search_path='' as $$
+  select m.id from app_private.worship_assignment_actor() m
+  where m.role in ('owner','admin') or 'ministryLead'=any(public.my_individual_permissions())
+$$;
+revoke all on function app_private.worship_cue_editor() from public,anon,authenticated,service_role;
+
+alter function public.read_worship_cue(date) set schema app_private;
+alter function app_private.read_worship_cue(date) rename to read_worship_cue_materials;
+revoke all on function app_private.read_worship_cue_materials(date) from public,anon,authenticated,service_role;
+
+create function public.read_worship_cue(p_day date)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare
+  cue jsonb;
+  saved app_private.worship_cue_edits;
+begin
+  -- The existing function enforces the account, publication, team and date boundaries.
+  cue:=app_private.read_worship_cue_materials(p_day);
+  select * into saved from app_private.worship_cue_edits where sunday=p_day;
+  return cue || jsonb_build_object('cueSettings',jsonb_build_object(
+    'version',coalesce(saved.revision,0), 'edits',coalesce(saved.edits,'{}'::jsonb),
+    'editable',app_private.bulletin_worship_sync_open(p_day) and app_private.worship_cue_editor() is not null));
+end $$;
+revoke all on function public.read_worship_cue(date) from public,anon,authenticated,service_role;
+grant execute on function public.read_worship_cue(date) to authenticated;
+
+create function public.save_worship_cue_edits(p_day date,p_version integer,p_edits jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  actor uuid:=app_private.worship_cue_editor();
+  saved app_private.worship_cue_edits;
+  cue record;
+  field record;
+  guide record;
+  next_version integer;
+begin
+  if actor is null then raise exception 'forbidden' using errcode='42501'; end if;
+  if p_day is null or p_day not between date '2000-01-01' and date '2099-12-31'
+    or extract(isodow from p_day)<>7 or p_version is null or p_version<0
+    or jsonb_typeof(p_edits) is distinct from 'object' or octet_length(p_edits::text)>48000
+    then raise exception 'invalid_cue' using errcode='22023'; end if;
+  if p_edits - array['time','rows','guides'] <> '{}'::jsonb
+    or (p_edits ? 'time' and (jsonb_typeof(p_edits->'time')<>'string' or p_edits->>'time' !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'))
+    or coalesce(jsonb_typeof(p_edits->'rows'),'object')<>'object'
+    or coalesce(jsonb_typeof(p_edits->'guides'),'object')<>'object'
+    then raise exception 'invalid_cue' using errcode='22023'; end if;
+  for cue in select key,value from jsonb_each(coalesce(p_edits->'rows','{}'::jsonb)) loop
+    if cue.key not in ('cuePrepare','cueVideo','cueWelcome','cueAnnouncements','cuePraise','cuePrayer','cueReading',
+         'cueSermon','cueResponse','cueBlessing','cueSending','cueEnd','cueCommunity','cueClosing')
+      or jsonb_typeof(cue.value)<>'object'
+      then raise exception 'invalid_cue' using errcode='22023'; end if;
+    for field in select key,value from jsonb_each(cue.value) loop
+      if not (case field.key
+        when 'seconds' then case
+          when jsonb_typeof(field.value)='number' and field.value::text ~ '^[0-9]{1,4}$'
+          then field.value::text::integer<=3600 and cue.key not in ('cueEnd','cueCommunity','cueClosing')
+          else false end
+        when 'mic' then jsonb_typeof(field.value)='string' and char_length(field.value#>>'{}') between 1 and 80
+        when 'screen' then jsonb_typeof(field.value)='string' and char_length(field.value#>>'{}') between 1 and 120
+        when 'note' then jsonb_typeof(field.value)='string' and char_length(field.value#>>'{}') between 1 and 500
+        else false end) then raise exception 'invalid_cue' using errcode='22023'; end if;
+    end loop;
+  end loop;
+  for guide in select key,value from jsonb_each(coalesce(p_edits->'guides','{}'::jsonb)) loop
+    if guide.key not in ('cueGuideHost','cueGuideMusic','cueGuidePrayer','cueGuideReader','cueGuideSpeaker','cueGuideBlessing','cueGuideService')
+      or jsonb_typeof(guide.value)<>'string' or char_length(guide.value#>>'{}') not between 1 and 500
+      then raise exception 'invalid_cue' using errcode='22023'; end if;
+  end loop;
+
+  perform pg_advisory_xact_lock(84001,p_day-date '2000-01-01');
+  perform 1 from public.members where id=actor for share;
+  if app_private.worship_cue_editor() is distinct from actor then raise exception 'forbidden' using errcode='42501'; end if;
+  if not app_private.bulletin_worship_sync_open(p_day) then raise exception 'week_read_only'; end if;
+  select * into saved from app_private.worship_cue_edits where sunday=p_day;
+  if p_version<>coalesce(saved.revision,0) then raise exception 'changed' using errcode='40001'; end if;
+  if p_edits=coalesce(saved.edits,'{}'::jsonb) then
+    return jsonb_build_object('version',p_version,'edits',p_edits,'editable',true);
+  end if;
+
+  next_version:=p_version+1;
+  insert into app_private.worship_cue_edits(sunday,revision,edits) values(p_day,next_version,p_edits)
+  on conflict(sunday) do update set revision=excluded.revision,edits=excluded.edits;
+  perform public.record_audit_log('worship.cue.save','worship_cue_edits',null,null,null,
+    jsonb_build_object('sunday',p_day,'revision',next_version));
+  return jsonb_build_object('version',next_version,'edits',p_edits,'editable',true);
+end $$;
+revoke all on function public.save_worship_cue_edits(date,integer,jsonb) from public,anon,authenticated,service_role;
+grant execute on function public.save_worship_cue_edits(date,integer,jsonb) to authenticated;
+-- Web Push devices and delivery
+
+-- Only the server may access browser subscription secrets.
+create table app_private.push_devices (
+  id uuid primary key default gen_random_uuid(),
+  account_id uuid not null references auth.users on delete cascade,
+  member_id uuid not null references public.members on delete cascade,
+  session_id uuid not null,
+  endpoint text unique not null check(length(endpoint) between 15 and 2048),
+  keys jsonb not null,
+  locale text not null check(locale in ('ko','en')),
+  groups boolean not null default true,
+  music boolean not null default true,
+  created_at timestamptz not null default now()
+);
+create index push_account on app_private.push_devices(account_id, member_id);
+create table app_private.push_deliveries (
+  device_id uuid references app_private.push_devices on delete cascade,
+  event_key text,
+  claim uuid unique not null default gen_random_uuid(),
+  attempts smallint not null default 1,
+  leased_until timestamptz not null default now()+interval '3 minutes',
+  finished boolean not null default false,
+  created_at timestamptz not null default now(),
+  primary key(device_id,event_key)
+);
+alter table app_private.push_devices enable row level security;
+alter table app_private.push_deliveries enable row level security;
+revoke all on app_private.push_devices,app_private.push_deliveries from public,anon,authenticated,service_role;
+
+-- Never backfill older plans. Saving the same confirmed set list is not a new event.
+alter table app_private.worship_music_plans add column push_confirmed_at timestamptz;
+create function app_private.push_music_confirmation() returns trigger
+language plpgsql set search_path='' as $$
+begin
+  if not new.ready then new.push_confirmed_at:=null;
+  elsif tg_op='INSERT' or not old.ready or old.songs is distinct from new.songs then
+    new.push_confirmed_at:=clock_timestamp();
+  end if;
+  return new;
+end $$;
+revoke all on function app_private.push_music_confirmation() from public,anon,authenticated,service_role;
+create trigger music_confirmation before insert or update of ready,songs on app_private.worship_music_plans
+for each row execute function app_private.push_music_confirmation();
+
+create function public.web_push_device(p_account uuid,p_session uuid,p_action text,p_endpoint text,
+  p_keys jsonb,p_locale text,p_groups boolean,p_music boolean) returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare
+  actor uuid;
+  device app_private.push_devices;
+begin
+  select m.id into actor from public.members m
+    join auth.sessions s on s.id=p_session and s.user_id=m.auth_user_id
+    where m.auth_user_id=p_account and m.status in ('active','care')
+      and (s.not_after is null or s.not_after>now())
+      and not exists(select from public.deleted_auth_users where auth_user_id=p_account);
+  if actor is null then raise exception 'forbidden'; end if;
+  if p_action='enable' then
+    perform pg_advisory_xact_lock(hashtextextended(p_account::text, 142));
+    if (select count(*) from app_private.push_devices where account_id=p_account and endpoint<>p_endpoint)>=10 then
+      raise exception 'device limit';
+    end if;
+    insert into app_private.push_devices as d(account_id,member_id,session_id,endpoint,keys,locale)
+    values(p_account,actor,p_session,p_endpoint,p_keys,p_locale)
+    on conflict(endpoint) do update set session_id=p_session,locale=p_locale,
+      created_at=case when d.session_id=p_session then d.created_at else now() end
+    where d.account_id=p_account and d.member_id=actor and d.keys=p_keys;
+    if not found then raise exception 'device in use'; end if;
+  elsif p_action='disable' then
+    delete from app_private.push_devices where endpoint=p_endpoint and keys=p_keys and account_id=p_account and member_id=actor;
+  elsif p_action='settings' then
+    update app_private.push_devices set groups=p_groups,music=p_music,locale=p_locale
+      where endpoint=p_endpoint and keys=p_keys and account_id=p_account and member_id=actor and session_id=p_session;
+    if not found then raise exception 'not registered'; end if;
+  elsif p_action<>'status' then raise exception 'unknown action';
+  end if;
+  select * into device from app_private.push_devices
+    where endpoint=p_endpoint and keys=p_keys and account_id=p_account and member_id=actor and session_id=p_session;
+  return jsonb_build_object('enabled',found,'groups',coalesce(device.groups,true),'music',coalesce(device.music,true));
+end $$;
+revoke all on function public.web_push_device(uuid,uuid,text,text,jsonb,text,boolean,boolean) from public,anon,authenticated,service_role;
+grant execute on function public.web_push_device(uuid,uuid,text,text,jsonb,text,boolean,boolean) to service_role;
+
+create function public.web_push_claim() returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare
+  batch jsonb;
+begin
+  if not exists(select from app_private.push_devices) then return '[]'; end if;
+  delete from app_private.push_devices d where not exists (
+    select from auth.sessions s join public.members m on m.auth_user_id=s.user_id
+    where s.id=d.session_id and s.user_id=d.account_id and (s.not_after is null or s.not_after>now())
+      and m.id=d.member_id and m.status in ('active','care')
+      and not exists(select from public.deleted_auth_users where auth_user_id=d.account_id)
+  );
+  delete from app_private.push_deliveries where created_at<now()-interval '1 day';
+  with devices as materialized (
+    select d.*,m.role,m.group_id,m.custom_fields,coalesce(p.muted,'{}') muted
+    from app_private.push_devices d
+    join public.members m on m.id=d.member_id and m.auth_user_id=d.account_id and m.status in ('active','care')
+    left join app_private.inbox_preferences p using(account_id,member_id)
+  ), candidates as materialized (
+    select d.id device_id,e.* from devices d cross join lateral (
+      select i.id::text event_key,i.kind,i.occurred_at at_time,
+        case when i.member_id is null then i.kind else 'duty' end topic
+      from app_private.inbox_events i
+      where (i.account_id is null or (i.member_id=d.member_id and i.account_id=d.account_id))
+        and ((i.kind in ('bulletin','worshipDuty') and exists (
+          select from public.bulletin b where b.edition_id=i.source_id and b.published
+            and b.event_date=(select max(event_date) from public.bulletin where published)))
+          or (i.kind in ('prayer','prayerDuty') and exists (select from public.prayer_meetings p where p.id=i.source_id)))
+      union all
+      select 'group:'||g.id,'group',g.opened_at,'group'
+      from app_private.gatherings g join public.groups t on t.id=g.group_id
+      join public.attendance_events a on a.id=g.event_id and a.title='순모임'
+      where d.groups and g.group_id=d.group_id and t.name not like '%공동체 리더%'
+        and not (d.custom_fields @> '{"test_account":true}')
+        and not g.cancelled and least(g.closes_at,g.expires_at)>now()
+        and not exists(select from app_private.self_checkins c where c.session_id=g.id
+          and c.account=d.account_id and c.member=d.member_id and (c.confirmed_at is not null or c.revoked_at is not null))
+      union all
+      select 'music:'||w.sunday||':'||extract(epoch from w.push_confirmed_at),'music',w.push_confirmed_at,'music'
+      from app_private.worship_music_plans w where d.music and w.ready and exists (
+        select from app_private.worship_team_assignments where member_id=d.member_id and team='music')
+      union all
+      select 'request:'||r.id,'request',r.created_at,'admin' from public.permission_requests r
+        where d.role in ('admin','owner') and r.member_id<>d.member_id and r.status='pending'
+          and (d.role='owner' or (r.previous_role<>'owner' and r.requested_role<>'owner'))
+      union all
+      select 'grant:'||i.id,'request',i.created_at,'admin' from public.individual_permissions i
+        join public.members m on m.id=i.member_id and m.auth_user_id=i.account_id
+        where d.role in ('admin','owner') and i.member_id<>d.member_id and i.status='pending'
+          and (d.role='owner' or m.role<>'owner')
+      union all
+      select 'link:'||l.id,'link',l.created_at,'admin' from public.member_link_requests l
+        join public.members m on m.id=l.requester_member_id
+        where d.role in ('admin','owner') and l.status='pending' and m.status='new' and m.name<>'알 수 없음'
+    ) e
+    left join app_private.push_deliveries prev on prev.device_id=d.id and prev.event_key=e.event_key
+    where e.at_time>d.created_at and e.at_time between now()-interval '2 hours' and now()
+      and not (e.topic=any(d.muted))
+      and not exists(select from app_private.inbox_reads r where r.member_id=d.member_id
+        and r.account_id=d.account_id and r.event_key=e.event_key)
+      and (prev.claim is null or (not prev.finished and prev.leased_until<=now() and prev.attempts<3))
+    order by e.at_time,d.id,e.event_key limit 100
+  ), claimed as (
+    insert into app_private.push_deliveries as q(device_id,event_key)
+    select device_id,event_key from candidates
+    on conflict(device_id,event_key) do update set claim=excluded.claim,
+      leased_until=excluded.leased_until,attempts=q.attempts+1
+    where not q.finished and q.leased_until<=now() and q.attempts<3
+    returning device_id,event_key,claim
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('claim',c.claim,'locale',d.locale,'kind',e.kind,
+    'tag',md5(c.device_id::text||c.event_key),'endpoint',d.endpoint,'keys',d.keys)),'[]')
+    into batch from claimed c join candidates e using(device_id,event_key) join devices d on d.id=c.device_id;
+  return batch;
+end $$;
+revoke all on function public.web_push_claim() from public,anon,authenticated,service_role;
+grant execute on function public.web_push_claim() to service_role;
+
+create function public.web_push_finish(p_results jsonb) returns void
+language plpgsql security definer set search_path='' as $$
+begin
+  delete from app_private.push_devices d using app_private.push_deliveries q,
+    jsonb_to_recordset(p_results) r(claim uuid, result text)
+    where d.id=q.device_id and q.claim=r.claim and r.result='expired';
+  update app_private.push_deliveries q set finished=true
+    from jsonb_to_recordset(p_results) r(claim uuid, result text)
+    where r.claim=q.claim and r.result in ('accepted','invalid');
+end $$;
+revoke all on function public.web_push_finish(jsonb) from public,anon,authenticated,service_role;
+grant execute on function public.web_push_finish(jsonb) to service_role;
+
+-- 143_attendance_reason_delete.sql
+-- Mutations use caller identity, never a client-supplied actor or role.
+create function public.save_attendance_reason(
+  p_member_id uuid, p_event_ids uuid[], p_note text, p_start date, p_end date
+) returns void language plpgsql security definer set search_path='' as $$
+declare
+  actor public.members%rowtype;
+  target public.members%rowtype;
+  eid uuid;
+  prior public.attendance_records%rowtype;
+  saved public.attendance_records%rowtype;
+  n int := cardinality(p_event_ids);
+  lab boolean := to_regclass('role_lab_sync.applied') is not null;
+begin
+  select * into actor from public.members where auth_user_id=auth.uid() for share;
+  if actor.id is null or actor.status not in ('active','care')
+    or actor.role not in ('owner','admin','leader','staff','assistant')
+    or exists(select from public.deleted_auth_users where auth_user_id=auth.uid())
+  then raise exception 'attendance_denied' using errcode='42501'; end if;
+
+  select * into target from public.members where id=p_member_id for share;
+  if target.id is null or not app_private.checklist_member(target.id)
+    or (actor.role in ('staff','assistant') and actor.id<>target.id and not (
+      coalesce(target.group_id=actor.group_id,false) or
+      (actor.role='staff' and exists(select from public.groups where id=target.group_id and leader_member_id=actor.id))
+    ))
+    or (lab and (actor.custom_fields->>'role_lab' is distinct from 'true'
+      or target.custom_fields->>'role_lab' is distinct from 'true'
+      or actor.group_id is distinct from target.group_id and actor.role in ('staff','assistant')))
+  then raise exception 'attendance_denied' using errcode='42501'; end if;
+
+  if n is null or n=0 or (p_start is null)<>(p_end is null)
+    or p_start>p_end or not isfinite(p_start) or not isfinite(p_end)
+    or (p_start is null and n<>1) then raise exception 'invalid_attendance'; end if;
+  perform 1 from public.attendance_events where id=any(p_event_ids) order by id for share;
+  if not (select count(*)=n and count(distinct title)=1
+      and bool_and(title in ('주일 예배','순모임') and (p_start is null or event_date between p_start and p_end))
+    from public.attendance_events where id=any(p_event_ids))
+  then raise exception 'invalid_attendance'; end if;
+
+  -- Same lock key and ordering as set_member_attendance, including first check-in.
+  for eid in select id from unnest(p_event_ids) id order by id loop
+    perform pg_advisory_xact_lock(hashtextextended(p_member_id::text || ':' || eid::text,0));
+    select * into prior from public.attendance_records where event_id=eid and member_id=p_member_id for update;
+    insert into public.attendance_records(event_id,member_id,status,note,excuse_start_date,excuse_end_date,checked_by_member_id,checked_at)
+      values(eid,p_member_id,'excused',p_note,p_start,p_end,actor.id,clock_timestamp())
+    on conflict(event_id,member_id) do update set status=excluded.status,note=excluded.note,
+      excuse_start_date=excluded.excuse_start_date,excuse_end_date=excluded.excuse_end_date,
+      checked_by_member_id=actor.id,checked_at=excluded.checked_at returning * into saved;
+    perform public.record_audit_log('attendance.reason.update','attendance_records',saved.id,
+      case when prior.id is not null then to_jsonb(prior) end,to_jsonb(saved),
+      jsonb_build_object('memberId',p_member_id,'eventId',eid));
+  end loop;
+end $$;
+
+create function public.delete_attendance_session(p_event_id uuid)
+returns void language plpgsql security definer set search_path='' as $$
+declare
+  actor public.members%rowtype;
+  chosen public.attendance_events%rowtype;
+  pair uuid[];
+  titles text[];
+  lab boolean := to_regclass('role_lab_sync.applied') is not null;
+begin
+  select * into actor from public.members where auth_user_id=auth.uid() for share;
+  if actor.id is null or actor.status not in ('active','care')
+    or actor.role not in ('owner','admin','leader','staff')
+    or exists(select from public.deleted_auth_users where auth_user_id=auth.uid())
+    or (lab and actor.custom_fields->>'role_lab' is distinct from 'true')
+  then raise exception 'attendance_denied' using errcode='42501'; end if;
+
+  perform pg_advisory_xact_lock(hashtextextended('newavely:attendance-event-provisioning',0));
+  select * into chosen from public.attendance_events
+    where id=p_event_id and title in ('주일 예배','순모임') for update;
+  if not found then raise exception 'invalid_attendance'; end if;
+  select array_agg(id order by id),array_agg(title order by id) into pair,titles from (
+    select id,title from public.attendance_events
+    where event_date=chosen.event_date and title in ('주일 예배','순모임') order by id for update
+  ) locked;
+
+  -- Do not cascade into private check-ins or shared prayer content.
+  if exists(select from app_private.gatherings where event_id=any(pair))
+  then raise exception 'attendance_linked_gathering'; end if;
+  if (actor.role='staff' or lab) and exists(
+    select from public.attendance_events e left join public.members m on m.id=e.created_by_member_id
+    where e.id=any(pair) and ((actor.role='staff' and e.created_by_member_id is distinct from actor.id)
+      or (lab and m.custom_fields->>'role_lab' is distinct from 'true'))
+  ) then raise exception 'attendance_denied' using errcode='42501'; end if;
+  if (actor.role='staff' or lab) and exists(
+    select from public.attendance_records r join public.members m on m.id=r.member_id
+    where r.event_id=any(pair) and (
+      (lab and m.custom_fields->>'role_lab' is distinct from 'true') or
+      (actor.role='staff' and not (coalesce(m.group_id=actor.group_id,false)
+        or exists(select from public.groups where id=m.group_id and leader_member_id=actor.id)))
+    )
+  ) then raise exception 'attendance_denied' using errcode='42501'; end if;
+  delete from public.attendance_events where id=any(pair);
+  perform public.record_audit_log('attendance_event.delete','attendance_events',p_event_id,to_jsonb(chosen),null,
+    jsonb_build_object('eventDate',chosen.event_date,'deletedEventIds',pair,'deletedEventTitles',titles));
+end $$;
+
+revoke all on function public.save_attendance_reason(uuid,uuid[],text,date,date),
+  public.delete_attendance_session(uuid) from public,anon,authenticated,service_role;
+grant execute on function public.save_attendance_reason(uuid,uuid[],text,date,date),
+  public.delete_attendance_session(uuid) to authenticated;
+
+-- 144_worship_cue_order.sql
+-- Validate the optional running order without giving clients direct table access.
+create function app_private.valid_worship_cue_layout(p_layout jsonb)
+returns boolean language plpgsql immutable set search_path='' as $$
+declare
+  item jsonb;
+  item_id text;
+  seen text[] := array[]::text[];
+  field record;
+begin
+  if jsonb_typeof(p_layout) is distinct from 'array' then return false; end if;
+  if jsonb_array_length(p_layout)>32 then return false; end if;
+  for item in select value from jsonb_array_elements(p_layout) loop
+    if jsonb_typeof(item)='string' then
+      item_id:=item#>>'{}';
+      if item_id not in ('cuePrepare','cueVideo','cueWelcome','cueAnnouncements','cuePraise','cuePrayer',
+          'cueReading','cueSermon','cueResponse','cueBlessing','cueSending','cueEnd','cueAfter') then return false; end if;
+    elsif jsonb_typeof(item)='object' then
+      item_id:=item->>'id';
+      if item - array['id','title','seconds','mic','screen','note'] <> '{}'::jsonb
+        or jsonb_typeof(item->'id') is distinct from 'string'
+        or item_id !~ '^custom-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+        or jsonb_typeof(item->'title') is distinct from 'string'
+        or char_length(btrim(item->>'title'))=0 or char_length(item->>'title')>100 then return false; end if;
+      for field in select key,value from jsonb_each(item-array['id','title']) loop
+        if not (case field.key
+          when 'seconds' then case
+            when jsonb_typeof(field.value)='number' and field.value::text ~ '^[0-9]{1,4}$'
+            then field.value::text::integer<=3600 else false end
+          when 'mic' then jsonb_typeof(field.value)='string' and char_length(field.value#>>'{}') between 1 and 80
+          when 'screen' then jsonb_typeof(field.value)='string' and char_length(field.value#>>'{}') between 1 and 120
+          when 'note' then jsonb_typeof(field.value)='string' and char_length(field.value#>>'{}') between 1 and 500
+          else false end) then return false; end if;
+      end loop;
+    else
+      return false;
+    end if;
+    if item_id=any(seen) then return false; end if;
+    seen:=array_append(seen,item_id);
+  end loop;
+  return true;
+end $$;
+revoke all on function app_private.valid_worship_cue_layout(jsonb) from public,anon,authenticated,service_role;
+
+create or replace function public.save_worship_cue_edits(p_day date,p_version integer,p_edits jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  actor uuid:=app_private.worship_cue_editor();
+  saved app_private.worship_cue_edits;
+  cue record;
+  field record;
+  guide record;
+  next_version integer;
+begin
+  if actor is null then raise exception 'forbidden' using errcode='42501'; end if;
+  if p_day is null or p_day not between date '2000-01-01' and date '2099-12-31'
+    or extract(isodow from p_day)<>7 or p_version is null or p_version<0
+    or jsonb_typeof(p_edits) is distinct from 'object' or octet_length(p_edits::text)>48000
+    then raise exception 'invalid_cue' using errcode='22023'; end if;
+  if p_edits - array['time','rows','guides','layout'] <> '{}'::jsonb
+    or (p_edits ? 'time' and (jsonb_typeof(p_edits->'time')<>'string' or p_edits->>'time' !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'))
+    or coalesce(jsonb_typeof(p_edits->'rows'),'object')<>'object'
+    or coalesce(jsonb_typeof(p_edits->'guides'),'object')<>'object'
+    or (p_edits ? 'layout' and p_edits->'layout' <> 'null'::jsonb
+        and not app_private.valid_worship_cue_layout(p_edits->'layout'))
+    then raise exception 'invalid_cue' using errcode='22023'; end if;
+  for cue in select key,value from jsonb_each(coalesce(p_edits->'rows','{}'::jsonb)) loop
+    if cue.key not in ('cuePrepare','cueVideo','cueWelcome','cueAnnouncements','cuePraise','cuePrayer','cueReading',
+         'cueSermon','cueResponse','cueBlessing','cueSending','cueEnd','cueCommunity','cueClosing')
+      or jsonb_typeof(cue.value)<>'object'
+      then raise exception 'invalid_cue' using errcode='22023'; end if;
+    for field in select key,value from jsonb_each(cue.value) loop
+      if not (case field.key
+        when 'seconds' then case
+          when jsonb_typeof(field.value)='number' and field.value::text ~ '^[0-9]{1,4}$'
+          then field.value::text::integer<=3600 and cue.key not in ('cueEnd','cueCommunity','cueClosing')
+          else false end
+        when 'mic' then jsonb_typeof(field.value)='string' and char_length(field.value#>>'{}') between 1 and 80
+        when 'screen' then jsonb_typeof(field.value)='string' and char_length(field.value#>>'{}') between 1 and 120
+        when 'note' then jsonb_typeof(field.value)='string' and char_length(field.value#>>'{}') between 1 and 500
+        else false end) then raise exception 'invalid_cue' using errcode='22023'; end if;
+    end loop;
+  end loop;
+  for guide in select key,value from jsonb_each(coalesce(p_edits->'guides','{}'::jsonb)) loop
+    if guide.key not in ('cueGuideHost','cueGuideMusic','cueGuidePrayer','cueGuideReader','cueGuideSpeaker','cueGuideBlessing','cueGuideService')
+      or jsonb_typeof(guide.value)<>'string' or char_length(guide.value#>>'{}') not between 1 and 500
+      then raise exception 'invalid_cue' using errcode='22023'; end if;
+  end loop;
+
+  perform pg_advisory_xact_lock(84001,p_day-date '2000-01-01');
+  perform 1 from public.members where id=actor for share;
+  if app_private.worship_cue_editor() is distinct from actor then raise exception 'forbidden' using errcode='42501'; end if;
+  if not app_private.bulletin_worship_sync_open(p_day) then raise exception 'week_read_only'; end if;
+  select * into saved from app_private.worship_cue_edits where sunday=p_day;
+  if p_version<>coalesce(saved.revision,0) then raise exception 'changed' using errcode='40001'; end if;
+  -- Clients with the original editor keep the saved order when they omit layout.
+  if p_edits->'layout' = 'null'::jsonb then
+    p_edits:=p_edits-'layout';
+  elsif not (p_edits ? 'layout') and saved.edits ? 'layout' then
+    p_edits:=p_edits || jsonb_build_object('layout',saved.edits->'layout');
+  end if;
+  if octet_length(p_edits::text)>48000 then raise exception 'invalid_cue' using errcode='22023'; end if;
+  if p_edits=coalesce(saved.edits,'{}'::jsonb) then
+    return jsonb_build_object('version',p_version,'edits',p_edits,'editable',true);
+  end if;
+
+  next_version:=p_version+1;
+  insert into app_private.worship_cue_edits(sunday,revision,edits) values(p_day,next_version,p_edits)
+  on conflict(sunday) do update set revision=excluded.revision,edits=excluded.edits;
+  perform public.record_audit_log('worship.cue.save','worship_cue_edits',null,null,null,
+    jsonb_build_object('sunday',p_day,'revision',next_version));
+  return jsonb_build_object('version',next_version,'edits',p_edits,'editable',true);
+end $$;
+revoke all on function public.save_worship_cue_edits(date,integer,jsonb) from public,anon,authenticated,service_role;
+grant execute on function public.save_worship_cue_edits(date,integer,jsonb) to authenticated;
+
+-- 145_worship_cue_restore.sql
+create or replace function public.save_worship_cue_edits(p_day date,p_version integer,p_edits jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  actor uuid:=app_private.worship_cue_editor();
+  saved app_private.worship_cue_edits;
+  cue record;
+  field record;
+  guide record;
+  next_version integer;
+  positions integer[]:=array[]::integer[];
+  position_count integer;
+begin
+  if actor is null then raise exception 'forbidden' using errcode='42501'; end if;
+  if p_day is null or p_day not between date '2000-01-01' and date '2099-12-31'
+    or extract(isodow from p_day)<>7 or p_version is null or p_version<0
+    or jsonb_typeof(p_edits) is distinct from 'object' or octet_length(p_edits::text)>48000
+    then raise exception 'invalid_cue' using errcode='22023'; end if;
+  if p_edits - array['time','rows','guides','layout','removed'] <> '{}'::jsonb
+    or (p_edits ? 'time' and (jsonb_typeof(p_edits->'time')<>'string' or p_edits->>'time' !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'))
+    or coalesce(jsonb_typeof(p_edits->'rows'),'object')<>'object'
+    or coalesce(jsonb_typeof(p_edits->'guides'),'object')<>'object'
+    or (p_edits ? 'layout' and p_edits->'layout' <> 'null'::jsonb
+        and not app_private.valid_worship_cue_layout(p_edits->'layout'))
+    then raise exception 'invalid_cue' using errcode='22023'; end if;
+  -- Zero-based positions in the full list, including hidden standard cues.
+  if p_edits ? 'removed' then
+    if jsonb_typeof(p_edits->'removed') is distinct from 'object'
+      or jsonb_typeof(p_edits->'layout') is distinct from 'array'
+      then raise exception 'invalid_cue' using errcode='22023'; end if;
+    position_count:=jsonb_array_length(p_edits->'layout')+(select count(*) from jsonb_object_keys(p_edits->'removed'));
+    for field in select key,value from jsonb_each(p_edits->'removed') loop
+      if field.key not in ('cuePrepare','cueVideo','cueWelcome','cueAnnouncements','cuePraise','cuePrayer',
+          'cueReading','cueSermon','cueResponse','cueBlessing','cueSending','cueEnd','cueAfter')
+        or (p_edits->'layout') ? field.key or jsonb_typeof(field.value)<>'number'
+        or field.value::text !~ '^[0-9]{1,2}$'
+        then raise exception 'invalid_cue' using errcode='22023'; end if;
+      if field.value::integer>=position_count or field.value::integer=any(positions)
+        then raise exception 'invalid_cue' using errcode='22023'; end if;
+      positions:=array_append(positions,field.value::integer);
+    end loop;
+  end if;
+  for cue in select key,value from jsonb_each(coalesce(p_edits->'rows','{}'::jsonb)) loop
+    if cue.key not in ('cuePrepare','cueVideo','cueWelcome','cueAnnouncements','cuePraise','cuePrayer','cueReading',
+         'cueSermon','cueResponse','cueBlessing','cueSending','cueEnd','cueCommunity','cueClosing')
+      or jsonb_typeof(cue.value)<>'object'
+      then raise exception 'invalid_cue' using errcode='22023'; end if;
+    for field in select key,value from jsonb_each(cue.value) loop
+      if not (case field.key
+        when 'seconds' then case
+          when jsonb_typeof(field.value)='number' and field.value::text ~ '^[0-9]{1,4}$'
+          then field.value::text::integer<=3600 and cue.key not in ('cueEnd','cueCommunity','cueClosing')
+          else false end
+        when 'mic' then jsonb_typeof(field.value)='string' and char_length(field.value#>>'{}') between 1 and 80
+        when 'screen' then jsonb_typeof(field.value)='string' and char_length(field.value#>>'{}') between 1 and 120
+        when 'note' then jsonb_typeof(field.value)='string' and char_length(field.value#>>'{}') between 1 and 500
+        else false end) then raise exception 'invalid_cue' using errcode='22023'; end if;
+    end loop;
+  end loop;
+  for guide in select key,value from jsonb_each(coalesce(p_edits->'guides','{}'::jsonb)) loop
+    if guide.key not in ('cueGuideHost','cueGuideMusic','cueGuidePrayer','cueGuideReader','cueGuideSpeaker','cueGuideBlessing','cueGuideService')
+      or jsonb_typeof(guide.value)<>'string' or char_length(guide.value#>>'{}') not between 1 and 500
+      then raise exception 'invalid_cue' using errcode='22023'; end if;
+  end loop;
+
+  perform pg_advisory_xact_lock(84001,p_day-date '2000-01-01');
+  perform 1 from public.members where id=actor for share;
+  if app_private.worship_cue_editor() is distinct from actor then raise exception 'forbidden' using errcode='42501'; end if;
+  if not app_private.bulletin_worship_sync_open(p_day) then raise exception 'week_read_only'; end if;
+  select * into saved from app_private.worship_cue_edits where sunday=p_day;
+  if p_version<>coalesce(saved.revision,0) then raise exception 'changed' using errcode='40001'; end if;
+  -- Clients with the original editor keep the saved order when they omit layout.
+  if p_edits->'layout' = 'null'::jsonb then
+    p_edits:=p_edits-'layout';
+  elsif not (p_edits ? 'layout') and saved.edits ? 'layout' then
+    p_edits:=p_edits || jsonb_build_object('layout',saved.edits->'layout');
+  end if;
+  -- Retain positions for older editors when the running order is unchanged.
+  if not (p_edits ? 'removed') and saved.edits ? 'removed' and p_edits->'layout'=saved.edits->'layout' then
+    p_edits:=p_edits || jsonb_build_object('removed',saved.edits->'removed');
+  end if;
+  if octet_length(p_edits::text)>48000 then raise exception 'invalid_cue' using errcode='22023'; end if;
+  if p_edits=coalesce(saved.edits,'{}'::jsonb) then
+    return jsonb_build_object('version',p_version,'edits',p_edits,'editable',true);
+  end if;
+
+  next_version:=p_version+1;
+  insert into app_private.worship_cue_edits(sunday,revision,edits) values(p_day,next_version,p_edits)
+  on conflict(sunday) do update set revision=excluded.revision,edits=excluded.edits;
+  perform public.record_audit_log('worship.cue.save','worship_cue_edits',null,null,null,
+    jsonb_build_object('sunday',p_day,'revision',next_version));
+  return jsonb_build_object('version',next_version,'edits',p_edits,'editable',true);
+end $$;
+revoke all on function public.save_worship_cue_edits(date,integer,jsonb) from public,anon,authenticated,service_role;
+grant execute on function public.save_worship_cue_edits(date,integer,jsonb) to authenticated;
+
+-- 146_staff_attendance_delete_visibility.sql
+-- Only return the staff member's own eligibility, never other groups' data.
+-- delete_attendance_session (143) rechecks under lock, even after a positive result.
+create function public.staff_can_delete_attendance_session(p_event_id uuid)
+returns boolean language plpgsql stable security definer set search_path='' as $$
+declare
+  actor public.members%rowtype;
+  pair uuid[];
+  lab boolean := to_regclass('role_lab_sync.applied') is not null;
+begin
+  select * into actor from public.members where auth_user_id=auth.uid()
+    and role='staff' and status in ('active','care');
+  if actor.id is null or exists(select from public.deleted_auth_users where auth_user_id=auth.uid())
+    or (lab and actor.custom_fields->>'role_lab' is distinct from 'true')
+  then return false; end if;
+
+  select array_agg(e.id) into pair
+  from public.attendance_events chosen
+  join public.attendance_events e on e.event_date=chosen.event_date
+  where chosen.id=p_event_id and chosen.title in ('주일 예배','순모임')
+    and e.title in ('주일 예배','순모임')
+  having bool_and(e.created_by_member_id is not distinct from actor.id);
+
+  return pair is not null
+    and not exists(select from app_private.gatherings where event_id=any(pair))
+    and not exists(
+      select from public.attendance_records r join public.members m on m.id=r.member_id
+      where r.event_id=any(pair) and (
+        (lab and m.custom_fields->>'role_lab' is distinct from 'true') or
+        not (coalesce(m.group_id=actor.group_id,false)
+          or exists(select from public.groups where id=m.group_id and leader_member_id=actor.id))
+      )
+    );
+end $$;
+revoke all on function public.staff_can_delete_attendance_session(uuid) from public,anon,authenticated,service_role;
+grant execute on function public.staff_can_delete_attendance_session(uuid) to authenticated;
+
+-- 147_worship_cue_assignee.sql
+-- Optional display assignments only. Week access and editing use the existing RPCs.
+create or replace function app_private.valid_worship_cue_layout(p_layout jsonb)
+returns boolean language plpgsql immutable set search_path='' as $$
+declare
+  item jsonb;
+  item_id text;
+  seen text[] := array[]::text[];
+  field record;
+begin
+  if jsonb_typeof(p_layout) is distinct from 'array' then return false; end if;
+  if jsonb_array_length(p_layout)>32 then return false; end if;
+  for item in select value from jsonb_array_elements(p_layout) loop
+    if jsonb_typeof(item)='string' then
+      item_id:=item#>>'{}';
+      if item_id not in ('cuePrepare','cueVideo','cueWelcome','cueAnnouncements','cuePraise','cuePrayer',
+          'cueReading','cueSermon','cueResponse','cueBlessing','cueSending','cueEnd','cueAfter') then return false; end if;
+    elsif jsonb_typeof(item)='object' then
+      item_id:=item->>'id';
+      if item - array['id','title','seconds','mic','screen','note','assignee'] <> '{}'::jsonb
+        or jsonb_typeof(item->'id') is distinct from 'string'
+        or item_id !~ '^custom-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+        or jsonb_typeof(item->'title') is distinct from 'string'
+        or char_length(btrim(item->>'title'))=0 or char_length(item->>'title')>100 then return false; end if;
+      for field in select key,value from jsonb_each(item-array['id','title']) loop
+        if not (case field.key
+          when 'assignee' then jsonb_typeof(field.value)='string' and (
+            (field.value#>>'{}') in ('role:host','role:music','role:prayer','role:reader','role:speaker','role:blessing','role:service')
+            or (left(field.value#>>'{}',7)='person:' and char_length(field.value#>>'{}') between 8 and 67
+              and substr(field.value#>>'{}',8) ~ '[^[:space:]]' and (field.value#>>'{}') !~ '[[:cntrl:]]'))
+          when 'seconds' then case
+            when jsonb_typeof(field.value)='number' and field.value::text ~ '^[0-9]{1,4}$'
+            then field.value::text::integer<=3600 else false end
+          when 'mic' then jsonb_typeof(field.value)='string' and char_length(field.value#>>'{}') between 1 and 80
+          when 'screen' then jsonb_typeof(field.value)='string' and char_length(field.value#>>'{}') between 1 and 120
+          when 'note' then jsonb_typeof(field.value)='string' and char_length(field.value#>>'{}') between 1 and 500
+          else false end) then return false; end if;
+      end loop;
+    else
+      return false;
+    end if;
+    if item_id=any(seen) then return false; end if;
+    seen:=array_append(seen,item_id);
+  end loop;
+  return true;
+end $$;
+revoke all on function app_private.valid_worship_cue_layout(jsonb) from public,anon,authenticated,service_role;
+
+-- 148_assistant_attendance_delete.sql
+-- A group assistant can remove only their own session within their own group.
+create or replace function public.staff_can_delete_attendance_session(p_event_id uuid)
+returns boolean language plpgsql stable security definer set search_path='' as $$
+declare
+  actor public.members%rowtype;
+  pair uuid[];
+  lab boolean := to_regclass('role_lab_sync.applied') is not null;
+begin
+  select * into actor from public.members where auth_user_id=auth.uid()
+    and role in ('staff','assistant') and status in ('active','care');
+  if actor.id is null or exists(select from public.deleted_auth_users where auth_user_id=auth.uid())
+    or (lab and actor.custom_fields->>'role_lab' is distinct from 'true')
+  then return false; end if;
+
+  select array_agg(e.id) into pair
+  from public.attendance_events chosen
+  join public.attendance_events e on e.event_date=chosen.event_date
+  where chosen.id=p_event_id and chosen.title in ('주일 예배','순모임')
+    and e.title in ('주일 예배','순모임')
+  having bool_and(e.created_by_member_id is not distinct from actor.id);
+
+  return pair is not null
+    and not exists(select from app_private.gatherings where event_id=any(pair))
+    and not exists(
+      select from public.attendance_records r join public.members m on m.id=r.member_id
+      where r.event_id=any(pair) and (
+        (lab and m.custom_fields->>'role_lab' is distinct from 'true') or
+        not (coalesce(m.group_id=actor.group_id,false)
+          or (actor.role='staff' and exists(select from public.groups where id=m.group_id and leader_member_id=actor.id)))
+      )
+    );
+end $$;
+
+create or replace function public.delete_attendance_session(p_event_id uuid)
+returns void language plpgsql security definer set search_path='' as $$
+declare
+  actor public.members%rowtype;
+  chosen public.attendance_events%rowtype;
+  pair uuid[];
+  titles text[];
+  lab boolean := to_regclass('role_lab_sync.applied') is not null;
+begin
+  select * into actor from public.members where auth_user_id=auth.uid() for share;
+  if actor.id is null or actor.status not in ('active','care')
+    or actor.role not in ('owner','admin','leader','staff','assistant')
+    or exists(select from public.deleted_auth_users where auth_user_id=auth.uid())
+    or (lab and actor.custom_fields->>'role_lab' is distinct from 'true')
+  then raise exception 'attendance_denied' using errcode='42501'; end if;
+
+  perform pg_advisory_xact_lock(hashtextextended('newavely:attendance-event-provisioning',0));
+  select * into chosen from public.attendance_events
+    where id=p_event_id and title in ('주일 예배','순모임') for update;
+  if not found then raise exception 'invalid_attendance'; end if;
+  select array_agg(id order by id),array_agg(title order by id) into pair,titles from (
+    select id,title from public.attendance_events
+    where event_date=chosen.event_date and title in ('주일 예배','순모임') order by id for update
+  ) locked;
+
+  -- Do not cascade into private check-ins or shared prayer content.
+  if exists(select from app_private.gatherings where event_id=any(pair))
+  then raise exception 'attendance_linked_gathering'; end if;
+  -- Recheck the same eligibility as the UI after locking both events.
+  if actor.role in ('staff','assistant') then
+    if public.staff_can_delete_attendance_session(p_event_id) is not true
+    then raise exception 'attendance_denied' using errcode='42501'; end if;
+  elsif lab and (
+    exists(select from public.attendance_events e left join public.members m on m.id=e.created_by_member_id
+      where e.id=any(pair) and m.custom_fields->>'role_lab' is distinct from 'true')
+    or exists(select from public.attendance_records r join public.members m on m.id=r.member_id
+      where r.event_id=any(pair) and m.custom_fields->>'role_lab' is distinct from 'true')
+  ) then raise exception 'attendance_denied' using errcode='42501'; end if;
+  delete from public.attendance_events where id=any(pair);
+  perform public.record_audit_log('attendance_event.delete','attendance_events',p_event_id,to_jsonb(chosen),null,
+    jsonb_build_object('eventDate',chosen.event_date,'deletedEventIds',pair,'deletedEventTitles',titles));
+end $$;
+
+revoke all on function public.staff_can_delete_attendance_session(uuid),
+  public.delete_attendance_session(uuid) from public,anon,authenticated,service_role;
+grant execute on function public.staff_can_delete_attendance_session(uuid),
+  public.delete_attendance_session(uuid) to authenticated;
+
+-- 149_staff_group_year_drafts.sql
+-- Only registered staff may read and save the shared future-year draft.
+-- Final activation, live revision and restore retain the existing manager/owner checks.
+-- No roster data is modified by this migration; historical and attendance access is unchanged.
+create function app_private.year_editor() returns public.member_role
+language plpgsql stable set search_path='' as $$
+declare manager public.member_role;
+begin
+  select role into manager from public.members m where m.auth_user_id=auth.uid()
+    and app_private.duty_account(m) and role in ('owner','admin','staff')
+    and m.custom_fields->>'role_lab' is distinct from 'true';
+  if manager is null then raise exception 'forbidden' using errcode='42501'; end if;
+  return manager;
+end $$;
+revoke all on function app_private.year_editor() from public,anon,authenticated,service_role;
+
+create or replace function public.read_group_year(p_archive uuid default null) returns jsonb
+language plpgsql stable security definer set search_path='' as $$
+declare manager public.member_role:=app_private.year_editor();
+  plan app_private.group_year_plan; live jsonb; fingerprint text; info jsonb; prior jsonb;
+begin
+  if p_archive is not null then
+    perform app_private.year_manager();
+    return (select roster from app_private.group_year_history where id=p_archive);
+  end if;
+  select * into strict plan from app_private.group_year_plan;
+  live:=app_private.year_roster();
+  fingerprint:=md5(live::text);
+  if manager='staff' then
+    -- Only the current planning projection and shared draft; no archive or recovery metadata.
+    return live || jsonb_build_object('year',plan.active_year,'revision',plan.revision,'basis',fingerprint,
+      'draft',plan.draft,'names',plan.names,'savedAt',plan.saved_at,'stale',coalesce(plan.basis<>fingerprint,false),
+      'restore',null,'owner',false,'draftOnly',true,'archives','[]'::jsonb);
+  end if;
+  if manager='owner' and plan.recovery is not null then
+    prior:=plan.recovery->'people';
+    info:=jsonb_build_object('archive',plan.recovery->'archive','excluded',plan.recovery->'excluded',
+      'blocked',case when plan.draft is not null then 'draft'
+        when plan.recovery->>'after' is distinct from app_private.group_restore_basis(prior,live) then 'changed' end,
+      'unassigned',(select count(*) from jsonb_array_elements(prior) a where a->>'group_id' is null),
+      'changes',coalesce((select jsonb_agg(jsonb_build_object('name',m.name,'from',m.role,'to',a.role) order by m.name,m.id)
+        from jsonb_to_recordset(prior) a(id uuid,role public.member_role)
+        join public.members m on a.id=m.id where m.role<>a.role and m.role in ('staff','assistant','member')
+          and a.role in ('staff','assistant','member')),'[]'));
+  end if;
+  return live || jsonb_build_object('year',plan.active_year,'revision',plan.revision,'basis',fingerprint,
+    'draft',plan.draft,'names',plan.names,'savedAt',plan.saved_at,'stale',coalesce(plan.basis<>fingerprint,false),
+    'restore',info,'owner',manager='owner','archives',coalesce((select jsonb_agg(jsonb_build_object(
+      'id',id,'year',season,'date',captured_at,'final',final,'beforeRestore',before_restore,'reversed',reversed_at is not null)
+      order by captured_at desc,id) from app_private.group_year_history),'[]'));
+end $$;
+revoke all on function public.read_group_year(uuid) from public,anon,authenticated,service_role;
+grant execute on function public.read_group_year(uuid) to authenticated;
+
+create or replace function app_private.manage_group_year(p_year int,p_revision uuid,p_basis text,p_operation text,
+  p_rows jsonb default null,p_confirm text default null,p_names text[] default null) returns jsonb
+language plpgsql security definer set search_path='' set lock_timeout='5s' as $$
+declare manager public.member_role:=case when p_operation='save' then app_private.year_editor() else app_private.year_manager() end;
+  plan app_private.group_year_plan; live jsonb; new_groups jsonb;
+begin
+  select * into strict plan from app_private.group_year_plan for update;
+  if p_year is distinct from plan.active_year+1 or p_revision is distinct from plan.revision then
+    raise exception 'stale' using errcode='40001';
+  end if;
+  if p_operation='activate' then
+    -- Block concurrent inserts, movements, renames and role changes until commit.
+    lock table public.groups,public.members in share row exclusive mode;
+    manager:=case when p_operation='save' then app_private.year_editor() else app_private.year_manager() end;
+  end if;
+  live:=app_private.year_roster();
+  if p_basis is distinct from md5(live::text) then raise exception 'stale' using errcode='40001'; end if;
+  if p_operation='save' then
+    manager:=app_private.year_editor();
+    if p_names is null or cardinality(p_names)>100 or coalesce(array_ndims(p_names),1)<>1
+      or exists(select from unnest(p_names) n where n is null or length(n) not between 1 and 60 or n<>btrim(n)
+        or n ~ '[[:cntrl:]]' or lower(regexp_replace(n,'[[:space:]]','','g')) in ('','미배정','보류','#hold')
+        or regexp_replace(n,'[[:space:]]','','g') like '%공동체리더%')
+      or (select count(distinct lower(regexp_replace(n,'[[:space:]]','','g'))) from unnest(p_names) n)<>cardinality(p_names)
+      or jsonb_typeof(p_rows) is distinct from 'array' or jsonb_array_length(p_rows)>1500
+      or octet_length(p_rows::text)>400000 or exists (
+        select from jsonb_array_elements(p_rows) item
+        where jsonb_typeof(item->'id') is distinct from 'string' or jsonb_typeof(item->'group') is distinct from 'string'
+          or item->>'duty' is null or item->>'duty' not in ('member','staff','assistant','hold')
+          or item - 'id' - 'group' - 'duty' <> '{}'::jsonb
+          or (item->>'group'<>'' and not (item->>'group'=any(p_names)))
+          or not exists(select from jsonb_array_elements(live->'members') m where m->>'id'=item->>'id'))
+      or (select count(distinct item->>'id') from jsonb_array_elements(p_rows) item)<>jsonb_array_length(p_rows)
+    then raise exception 'invalid' using errcode='22023'; end if;
+    update app_private.group_year_plan set draft=p_rows,names=p_names,basis=p_basis,revision=gen_random_uuid(),saved_at=now()
+      where singleton = true and revision = p_revision;
+  elsif p_operation='activate' and p_rows is null and p_confirm=p_year::text then
+    if plan.basis is distinct from p_basis or plan.draft is null then raise exception 'stale' using errcode='40001'; end if;
+    if manager<>'owner' and exists(select from public.members m join public.groups g on m.group_id=g.id
+      where g.archived_year is null and g.name not like '%공동체 리더%' and m.role='owner') then
+      raise exception 'owner required' using errcode='42501';
+    end if;
+    if exists(select from public.members where custom_fields->>'role_lab'='true') then
+      raise exception 'lab protected' using errcode='42501';
+    end if;
+    if jsonb_array_length(plan.draft)<>jsonb_array_length(live->'members')
+      or cardinality(plan.names)=0 or exists(select from unnest(plan.names) n where
+         (select count(*) from jsonb_array_elements(plan.draft) item where item->>'group'=n and item->>'duty'='staff')<>1)
+      or exists (
+        select from jsonb_to_recordset(plan.draft) a(id uuid,"group" text,duty text)
+        join public.members m on m.id=a.id
+        where (a."group"='')<>(a.duty='hold') or (a."group"<>'' and btrim(a."group")='')
+          or (a.duty in ('staff','assistant') and m.status='new')
+          or (a.duty='assistant' and m.role in ('owner','admin','leader','welcome'))
+          or (manager<>'owner' and m.role='owner' and a.duty<>'hold'))
+    then raise exception 'invalid' using errcode='22023'; end if;
+
+    perform app_private.capture_group_year(plan.active_year,live,true);
+    update public.groups set archived_year=plan.active_year,leader_member_id=null,updated_at=now()
+      where archived_year is null and name not like '%공동체 리더%';
+    with added as (
+      insert into public.groups(name,leader_member_id,target_size)
+        select a."group",a.id,coalesce((select (g->>'capacity')::int from jsonb_array_elements(live->'groups') g
+          where g->>'name'=a."group" limit 1),12)
+        from jsonb_to_recordset(plan.draft) a(id uuid,"group" text,duty text) where a.duty='staff'
+        returning id,name
+    ) select jsonb_object_agg(name,id) into new_groups from added;
+
+    -- Detach excluded records without changing their role/status. Run existing privacy triggers.
+    update public.members m set group_id=null,updated_at=now()
+      from public.groups g where m.group_id=g.id and g.archived_year=plan.active_year
+      and not exists(select from jsonb_array_elements(plan.draft) a where a->>'id'=m.id::text);
+    update public.members m set group_id=(new_groups->>a."group")::uuid,
+      role=case when m.role in ('owner','admin','leader','welcome') then m.role
+        when a.duty='hold' then 'member'::public.member_role else a.duty::public.member_role end,
+      updated_at=now()
+      from jsonb_to_recordset(plan.draft) a(id uuid,"group" text,duty text)
+      where m.id=a.id and (a.duty<>'hold' or m.group_id is not null or m.role in ('staff','assistant'));
+    -- A whole-year reassignment is not a new arrival.
+    delete from app_private.inbox_arrivals where group_id in
+      (select value::uuid from jsonb_each_text(new_groups));
+    update app_private.group_year_plan set active_year=p_year,draft=null,names=null,basis=null,revision=gen_random_uuid(),saved_at=null;
+  else raise exception 'invalid' using errcode='22023';
+  end if;
+  perform public.record_audit_log('groups.year.'||p_operation,'groups',null,null,null,
+    jsonb_build_object('year',p_year,'revision',plan.revision,'count',jsonb_array_length(coalesce(p_rows,plan.draft))));
+  return public.read_group_year();
+end $$;
+revoke all on function app_private.manage_group_year(int,uuid,text,text,jsonb,text,text[]) from public,anon,authenticated,service_role;
+
+create or replace function public.manage_group_year(p_year int,p_revision uuid,p_basis text,p_operation text,
+  p_rows jsonb default null,p_confirm text default null,p_names text[] default null) returns jsonb
+language plpgsql security definer set search_path='' set lock_timeout='5s' as $$
+declare plan app_private.group_year_plan; prior jsonb; closing uuid; live jsonb;
+begin
+  if p_operation='save' then
+    perform app_private.year_editor();
+  else
+    perform app_private.year_manager();
+  end if;
+  if p_operation is distinct from 'activate' then
+    return app_private.manage_group_year(p_year,p_revision,p_basis,p_operation,p_rows,p_confirm,p_names);
+  end if;
+  select * into strict plan from app_private.group_year_plan for update;
+  lock table public.groups,public.members in share row exclusive mode;
+  live:=app_private.year_roster();
+  select coalesce(jsonb_agg(jsonb_build_object('id',m.id,'group_id',m.group_id,'role',m.role) order by m.id),'[]')
+    into prior from public.members m
+    where m.group_id in (select (g->>'id')::uuid from jsonb_array_elements(live->'groups') g)
+       or m.id in (select (r->>'id')::uuid from jsonb_array_elements(plan.draft) r);
+  perform app_private.manage_group_year(p_year,p_revision,p_basis,p_operation,p_rows,p_confirm,p_names);
+  select id into closing from app_private.group_year_history
+    where season=plan.active_year and final and reversed_at is null and not before_restore;
+  update app_private.group_year_plan set recovery=case when closing is not null then jsonb_build_object(
+    'archive',closing,'people',prior,'draft',plan.draft,'names',plan.names,'before',plan.basis,
+    'excluded',live->'excluded','after',app_private.group_restore_basis(prior,app_private.year_roster())) end;
+  return public.read_group_year();
+end $$;
+revoke all on function public.manage_group_year(int,uuid,text,text,jsonb,text,text[]) from public,anon,authenticated,service_role;
+grant execute on function public.manage_group_year(int,uuid,text,text,jsonb,text,text[]) to authenticated;
+
+-- 150_group_year_transition_guard.sql
+-- Guard each year-plan write without changing the permissions introduced in 149.
+do $require_editor$
+begin
+  if pg_catalog.to_regprocedure('app_private.year_editor()') is null then
+    raise exception 'Apply 149_staff_group_year_drafts before 150';
+  end if;
+end $require_editor$;
+
+create or replace function app_private.manage_group_year(p_year int,p_revision uuid,p_basis text,p_operation text,
+  p_rows jsonb default null,p_confirm text default null,p_names text[] default null) returns jsonb
+language plpgsql security definer set search_path='' set lock_timeout='5s' as $$
+declare manager public.member_role:=case when p_operation='save' then app_private.year_editor() else app_private.year_manager() end;
+  plan app_private.group_year_plan; live jsonb; new_groups jsonb;
+begin
+  select * into strict plan from app_private.group_year_plan for update;
+  if p_year is distinct from plan.active_year+1 or p_revision is distinct from plan.revision then
+    raise exception 'stale' using errcode='40001';
+  end if;
+  if p_operation='activate' then
+    -- Block concurrent inserts, movements, renames and role changes until commit.
+    lock table public.groups,public.members in share row exclusive mode;
+    manager:=case when p_operation='save' then app_private.year_editor() else app_private.year_manager() end;
+  end if;
+  live:=app_private.year_roster();
+  if p_basis is distinct from md5(live::text) then raise exception 'stale' using errcode='40001'; end if;
+  if p_operation='save' then
+    manager:=app_private.year_editor();
+    if p_names is null or cardinality(p_names)>100 or coalesce(array_ndims(p_names),1)<>1
+      or exists(select from unnest(p_names) n where n is null or length(n) not between 1 and 60 or n<>btrim(n)
+        or n ~ '[[:cntrl:]]' or lower(regexp_replace(n,'[[:space:]]','','g')) in ('','미배정','보류','#hold')
+        or regexp_replace(n,'[[:space:]]','','g') like '%공동체리더%')
+      or (select count(distinct lower(regexp_replace(n,'[[:space:]]','','g'))) from unnest(p_names) n)<>cardinality(p_names)
+      or jsonb_typeof(p_rows) is distinct from 'array' or jsonb_array_length(p_rows)>1500
+      or octet_length(p_rows::text)>400000 or exists (
+        select from jsonb_array_elements(p_rows) item
+        where jsonb_typeof(item->'id') is distinct from 'string' or jsonb_typeof(item->'group') is distinct from 'string'
+          or item->>'duty' is null or item->>'duty' not in ('member','staff','assistant','hold')
+          or item - 'id' - 'group' - 'duty' <> '{}'::jsonb
+          or (item->>'group'<>'' and not (item->>'group'=any(p_names)))
+          or not exists(select from jsonb_array_elements(live->'members') m where m->>'id'=item->>'id'))
+      or (select count(distinct item->>'id') from jsonb_array_elements(p_rows) item)<>jsonb_array_length(p_rows)
+    then raise exception 'invalid' using errcode='22023'; end if;
+    update app_private.group_year_plan set draft=p_rows,names=p_names,basis=p_basis,revision=gen_random_uuid(),saved_at=now()
+      where singleton = true and revision = p_revision;
+  elsif p_operation='activate' and p_rows is null and p_confirm=p_year::text then
+    if plan.basis is distinct from p_basis or plan.draft is null then raise exception 'stale' using errcode='40001'; end if;
+    if manager<>'owner' and exists(select from public.members m join public.groups g on m.group_id=g.id
+      where g.archived_year is null and g.name not like '%공동체 리더%' and m.role='owner') then
+      raise exception 'owner required' using errcode='42501';
+    end if;
+    if exists(select from public.members where custom_fields->>'role_lab'='true') then
+      raise exception 'lab protected' using errcode='42501';
+    end if;
+    if jsonb_array_length(plan.draft)<>jsonb_array_length(live->'members')
+      or cardinality(plan.names)=0 or exists(select from unnest(plan.names) n where
+         (select count(*) from jsonb_array_elements(plan.draft) item where item->>'group'=n and item->>'duty'='staff')<>1)
+      or exists (
+        select from jsonb_to_recordset(plan.draft) a(id uuid,"group" text,duty text)
+        join public.members m on m.id=a.id
+        where (a."group"='')<>(a.duty='hold') or (a."group"<>'' and btrim(a."group")='')
+          or (a.duty in ('staff','assistant') and m.status='new')
+          or (a.duty='assistant' and m.role in ('owner','admin','leader','welcome'))
+          or (manager<>'owner' and m.role='owner' and a.duty<>'hold'))
+    then raise exception 'invalid' using errcode='22023'; end if;
+
+    perform app_private.capture_group_year(plan.active_year,live,true);
+    update public.groups set archived_year=plan.active_year,leader_member_id=null,updated_at=now()
+      where archived_year is null and name not like '%공동체 리더%';
+    with added as (
+      insert into public.groups(name,leader_member_id,target_size)
+        select a."group",a.id,coalesce((select (g->>'capacity')::int from jsonb_array_elements(live->'groups') g
+          where g->>'name'=a."group" limit 1),12)
+        from jsonb_to_recordset(plan.draft) a(id uuid,"group" text,duty text) where a.duty='staff'
+        returning id,name
+    ) select jsonb_object_agg(name,id) into new_groups from added;
+
+    -- Detach excluded records without changing their role/status. Run existing privacy triggers.
+    update public.members m set group_id=null,updated_at=now()
+      from public.groups g where m.group_id=g.id and g.archived_year=plan.active_year
+      and not exists(select from jsonb_array_elements(plan.draft) a where a->>'id'=m.id::text);
+    update public.members m set group_id=(new_groups->>a."group")::uuid,
+      role=case when m.role in ('owner','admin','leader','welcome') then m.role
+        when a.duty='hold' then 'member'::public.member_role else a.duty::public.member_role end,
+      updated_at=now()
+      from jsonb_to_recordset(plan.draft) a(id uuid,"group" text,duty text)
+      where m.id=a.id and (a.duty<>'hold' or m.group_id is not null or m.role in ('staff','assistant'));
+    -- A whole-year reassignment is not a new arrival.
+    delete from app_private.inbox_arrivals where group_id in
+      (select value::uuid from jsonb_each_text(new_groups));
+    update app_private.group_year_plan set active_year=p_year,draft=null,names=null,basis=null,revision=gen_random_uuid(),saved_at=null
+      where singleton = true and active_year=plan.active_year and revision=p_revision;
+    if not found then raise exception 'stale' using errcode='40001'; end if;
+  else raise exception 'invalid' using errcode='22023';
+  end if;
+  perform public.record_audit_log('groups.year.'||p_operation,'groups',null,null,null,
+    jsonb_build_object('year',p_year,'revision',plan.revision,'count',jsonb_array_length(coalesce(p_rows,plan.draft))));
+  return public.read_group_year();
+end $$;
+revoke all on function app_private.manage_group_year(int,uuid,text,text,jsonb,text,text[]) from public,anon,authenticated,service_role;
+
+create or replace function public.manage_group_year(p_year int,p_revision uuid,p_basis text,p_operation text,
+  p_rows jsonb default null,p_confirm text default null,p_names text[] default null) returns jsonb
+language plpgsql security definer set search_path='' set lock_timeout='5s' as $$
+declare plan app_private.group_year_plan; prior jsonb; closing uuid; live jsonb; activated_revision uuid;
+begin
+  if p_operation='save' then
+    perform app_private.year_editor();
+  else
+    perform app_private.year_manager();
+  end if;
+  if p_operation is distinct from 'activate' then
+    return app_private.manage_group_year(p_year,p_revision,p_basis,p_operation,p_rows,p_confirm,p_names);
+  end if;
+  select * into strict plan from app_private.group_year_plan for update;
+  lock table public.groups,public.members in share row exclusive mode;
+  live:=app_private.year_roster();
+  select coalesce(jsonb_agg(jsonb_build_object('id',m.id,'group_id',m.group_id,'role',m.role) order by m.id),'[]')
+    into prior from public.members m
+    where m.group_id in (select (g->>'id')::uuid from jsonb_array_elements(live->'groups') g)
+       or m.id in (select (r->>'id')::uuid from jsonb_array_elements(plan.draft) r);
+  -- Activation rotates the revision; only attach recovery to that exact result.
+  activated_revision:=(app_private.manage_group_year(p_year,p_revision,p_basis,p_operation,p_rows,p_confirm,p_names)->>'revision')::uuid;
+  select id into closing from app_private.group_year_history
+    where season=plan.active_year and final and reversed_at is null and not before_restore;
+  update app_private.group_year_plan set recovery=case when closing is not null then jsonb_build_object(
+    'archive',closing,'people',prior,'draft',plan.draft,'names',plan.names,'before',plan.basis,
+    'excluded',live->'excluded','after',app_private.group_restore_basis(prior,app_private.year_roster())) end
+    where singleton = true and active_year=p_year and revision=activated_revision;
+  if not found then raise exception 'stale' using errcode='40001'; end if;
+  return public.read_group_year();
+end $$;
+revoke all on function public.manage_group_year(int,uuid,text,text,jsonb,text,text[]) from public,anon,authenticated,service_role;
+grant execute on function public.manage_group_year(int,uuid,text,text,jsonb,text,text[]) to authenticated;
+
+create or replace function public.restore_group_year(p_archive uuid,p_revision uuid,p_confirm text) returns jsonb
+language plpgsql security definer set search_path='' set lock_timeout='5s' as $$
+declare plan app_private.group_year_plan; snapshot app_private.group_year_history;
+  live jsonb; prior jsonb; target int; restored int;
+begin
+  if app_private.year_manager()<>'owner' then raise exception 'owner required' using errcode='42501'; end if;
+  select * into strict plan from app_private.group_year_plan for update;
+  target:=plan.active_year-1;
+  if plan.recovery is null or plan.draft is not null or p_revision is distinct from plan.revision
+    or p_archive is distinct from (plan.recovery->>'archive')::uuid then
+    raise exception 'stale' using errcode='40001';
+  end if;
+  if p_confirm is distinct from target::text then raise exception 'invalid' using errcode='22023'; end if;
+  lock table public.groups,public.members in share row exclusive mode;
+  if app_private.year_manager()<>'owner' or exists(select from public.members where custom_fields->>'role_lab'='true')
+    then raise exception 'forbidden' using errcode='42501'; end if;
+  live:=app_private.year_roster();
+  prior:=plan.recovery->'people';
+  select * into snapshot from app_private.group_year_history
+    where id=p_archive and season=target and final and not before_restore and reversed_at is null for update;
+  if not found or plan.recovery->>'after' is distinct from app_private.group_restore_basis(prior,live)
+    then raise exception 'stale' using errcode='40001'; end if;
+
+  perform app_private.capture_group_year(plan.active_year,live,true);
+  update app_private.group_year_history set before_restore=true
+    where season=plan.active_year and final and reversed_at is null and not before_restore;
+  update public.groups set archived_year=plan.active_year,leader_member_id=null,updated_at=now()
+    where id in (select (g->>'id')::uuid from jsonb_array_elements(live->'groups') g);
+  update public.groups g set archived_year=null,leader_member_id=s."leaderId",updated_at=now()
+    from jsonb_to_recordset(snapshot.roster->'groups') s(id uuid,"leaderId" uuid)
+    where g.id=s.id and g.archived_year=target;
+  get diagnostics restored=row_count;
+  if restored<>jsonb_array_length(snapshot.roster->'groups') then raise exception 'stale' using errcode='40001'; end if;
+
+  -- Run normal privacy and session triggers. Never re-open old consent or check-ins.
+  update public.members m set group_id=a.group_id,updated_at=now(),
+    role=case when m.role in ('staff','assistant','member') and a.role in ('staff','assistant','member')
+      then a.role else m.role end
+    from jsonb_to_recordset(prior) a(id uuid,group_id uuid,role public.member_role)
+    where m.id=a.id and (m.group_id,m.role) is distinct from (a.group_id,a.role);
+  delete from app_private.inbox_arrivals where group_id in
+    (select (g->>'id')::uuid from jsonb_array_elements(snapshot.roster->'groups') g);
+  if md5(app_private.year_roster()::text) is distinct from plan.recovery->>'before'
+    then raise exception 'stale' using errcode='40001'; end if;
+
+  update app_private.group_year_history set reversed_at=now() where id=p_archive;
+  update app_private.group_year_plan set active_year=target,revision=gen_random_uuid(),saved_at=now(),
+    draft=plan.recovery->'draft',names=array(select jsonb_array_elements_text(plan.recovery->'names')),
+    basis=plan.recovery->>'before',recovery=null
+    where singleton = true and active_year=plan.active_year and revision=p_revision;
+  if not found then raise exception 'stale' using errcode='40001'; end if;
+  perform public.record_audit_log('groups.year.restore','groups',null,null,null,
+    jsonb_build_object('from',plan.active_year,'to',target,'archive',p_archive,'groups',restored));
+  return public.read_group_year();
+end $$;
+revoke all on function public.restore_group_year(uuid,uuid,text) from public,anon,authenticated,service_role;
+grant execute on function public.restore_group_year(uuid,uuid,text) to authenticated;
+
+-- Participation is independent of membership status/group and never rewrites attendance.
+create table public.member_participation_history (
+  revision bigint generated always as identity primary key,
+  member_id uuid not null references public.members(id) on delete cascade,
+  effective_from date not null,
+  kind text not null check (kind in ('regular','occasional','seasonal','away')),
+  season_start date,
+  season_end date,
+  check (isfinite(effective_from)),
+  check ((kind='seasonal' and season_start is not null and season_end is not null
+    and isfinite(season_start) and isfinite(season_end) and season_start>=effective_from and season_end>=season_start)
+    or (kind<>'seasonal' and season_start is null and season_end is null))
+);
+create index member_participation_history_member_idx on public.member_participation_history(member_id, effective_from desc, revision desc);
+alter table public.member_participation_history enable row level security;
+revoke all on public.member_participation_history from public,anon,authenticated,service_role;
+grant select on public.member_participation_history to authenticated,service_role;
+
+-- Explicit actor scope (including role-lab isolation); a directory entry is not permission.
+create function app_private.can_read_member_participation(p_member_id uuid)
+returns boolean language sql stable security definer set search_path='' as $$
+  select exists (
+    select from public.members a join public.members t on t.id=p_member_id
+    where a.auth_user_id=auth.uid() and a.status in ('active','care')
+      and not exists(select from public.deleted_auth_users d where d.auth_user_id=auth.uid())
+      and (a.id=t.id or a.role in ('owner','admin','leader')
+        or (a.role in ('staff','assistant') and (
+          coalesce(a.group_id=t.group_id,false)
+          or (a.role='staff' and exists(select from public.groups g where g.id=t.group_id and g.leader_member_id=a.id)))))
+      and (to_regclass('role_lab_sync.applied') is null or
+        (a.custom_fields->>'role_lab'='true' and t.custom_fields->>'role_lab'='true'
+          and (a.role not in ('staff','assistant') or a.group_id is not distinct from t.group_id)))
+  );
+$$;
+revoke all on function app_private.can_read_member_participation(uuid) from public,anon,authenticated,service_role;
+grant execute on function app_private.can_read_member_participation(uuid) to authenticated;
+create policy "scoped participation history" on public.member_participation_history
+for select to authenticated using (app_private.can_read_member_participation(member_id));
+
+create function public.save_member_participation(p_member_id uuid, p_kind text, p_start date, p_end date, p_expected_revision bigint)
+returns void language plpgsql security definer set search_path='' as $$
+declare
+  actor public.members%rowtype;
+  target public.members%rowtype;
+  prior public.member_participation_history%rowtype;
+  saved public.member_participation_history%rowtype;
+  today date := (statement_timestamp() at time zone 'America/Los_Angeles')::date;
+begin
+  select * into actor from public.members where auth_user_id=auth.uid() for share;
+  if actor.id is null or actor.role not in ('owner','admin','leader','staff')
+    or not app_private.can_read_member_participation(p_member_id)
+  then raise exception 'participation_denied' using errcode='42501'; end if;
+  select * into target from public.members where id=p_member_id for update;
+  if target.id is null or target.status='inactive' or (target.role='owner' and actor.role<>'owner')
+    or not app_private.can_read_member_participation(p_member_id)
+  then raise exception 'participation_denied' using errcode='42501'; end if;
+  if p_kind is null or p_kind not in ('regular','occasional','seasonal','away')
+    or (p_kind='seasonal' and (p_start is null or p_end is null or not isfinite(p_start) or not isfinite(p_end) or p_start<today or p_end<p_start))
+    or (p_kind<>'seasonal' and (p_start is not null or p_end is not null))
+  then raise exception 'invalid_participation'; end if;
+  select * into prior from public.member_participation_history where member_id=target.id order by revision desc limit 1;
+  if prior.revision is distinct from p_expected_revision then raise exception 'participation_conflict' using errcode='40001'; end if;
+  insert into public.member_participation_history(member_id,effective_from,kind,season_start,season_end)
+    values(target.id,today,p_kind,p_start,p_end) returning * into saved;
+  insert into public.audit_logs(actor_member_id,actor_auth_user_id,action,target_table,target_id,before_data,after_data)
+    values(actor.id,auth.uid(),'member.participation.update','members',target.id,
+      case when prior.revision is null then null else to_jsonb(prior) end,to_jsonb(saved));
+end $$;
+revoke all on function public.save_member_participation(uuid,text,date,date,bigint) from public,anon,authenticated,service_role;
+grant execute on function public.save_member_participation(uuid,text,date,date,bigint) to authenticated;
+
+-- 152_announcement_audio.sql
+-- Weekly flags are opt-in. Removing both restores the original row shape.
+-- Keep the shared template validator, approval workflow and version checks intact.
+create or replace function public.manage_weekly_announcements(p_day date,p_operation text,p_expected integer,
+  p_source text default null,p_rows jsonb default null)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  actor public.members := app_private.worship_assignment_actor();
+  access text[] := app_private.announcement_permissions(actor);
+  edition app_private.announcement_weeks;
+  current_sunday date := (now() at time zone 'America/Los_Angeles')::date;
+  fingerprint text;
+begin
+  if not ('edit'=any(access)) then raise exception 'forbidden' using errcode='42501'; end if;
+  current_sunday:=current_sunday+(7-extract(isodow from current_sunday)::integer);
+  if p_day is null or (p_day<>current_sunday and not (p_day=current_sunday+7 and exists(
+    select from app_private.worship_early_openings where app_private.worship_early_openings.sunday=p_day)))
+    then raise exception 'closed' using errcode='22023'; end if;
+  perform pg_advisory_xact_lock(84001,p_day-date '2000-01-01');
+  if p_day<>current_sunday and not exists(select from app_private.worship_early_openings where app_private.worship_early_openings.sunday=p_day)
+    then raise exception 'closed' using errcode='22023'; end if;
+  select * into edition from app_private.announcement_weeks where app_private.announcement_weeks.sunday=p_day;
+  if p_expected is distinct from coalesce(edition.revision,0) then raise exception 'changed' using errcode='40001'; end if;
+
+  if p_operation='save' then
+    if p_source is null or p_source not in ('sheet','app') or jsonb_typeof(p_rows) is distinct from 'array'
+      or octet_length(p_rows::text)>131072 then raise exception 'invalid' using errcode='22023'; end if;
+    if jsonb_array_length(p_rows)>50 or exists(select from jsonb_array_elements(p_rows) row
+      where case when jsonb_typeof(row)='object' then
+        app_private.valid_announcement_row(row - array['piano','playback']) is not true
+        or (row ? 'piano' and row->'piano' <> 'true'::jsonb)
+        or (row ? 'playback' and row->'playback' <> 'true'::jsonb)
+      else true end) then raise exception 'invalid' using errcode='22023'; end if;
+    if edition.source=p_source and edition.rows=p_rows then return public.read_weekly_announcements(p_day); end if;
+    insert into app_private.announcement_weeks(sunday,revision,source,rows)
+      values(p_day,1,p_source,p_rows) on conflict(sunday) do update set
+      revision=edition.revision+1,source=excluded.source,rows=excluded.rows,digest=null,updated_at=now()
+      returning * into edition;
+  elsif p_operation='approve' then
+    if not ('approve'=any(access)) or p_day<>current_sunday then raise exception 'forbidden' using errcode='42501'; end if;
+    if p_source is not null or p_rows is not null or edition.sunday is null or not exists(
+      select from jsonb_array_elements(edition.rows) r where r->>'phase'='start')
+      then raise exception 'invalid' using errcode='22023'; end if;
+    if edition.digest is not null then return public.read_weekly_announcements(p_day); end if;
+    fingerprint:=encode(sha256(convert_to(jsonb_build_array(p_day,edition.revision+1,edition.source,edition.rows)::text,'UTF8')),'hex');
+    update app_private.announcement_weeks set revision=edition.revision+1,digest=fingerprint,updated_at=now()
+      where app_private.announcement_weeks.sunday=p_day returning * into edition;
+    insert into app_private.announcement_approvals(sunday,revision,source,rows,digest,approved_by)
+      values(p_day,edition.revision,edition.source,edition.rows,fingerprint,actor.id);
+    insert into app_private.worship_tasks as t(sunday,step,state,assignee,note,basis,updated_by)
+      values(p_day,'ads','done','','',fingerprint,actor.id) on conflict(sunday,step) do update set
+      state='done',basis=excluded.basis,revision=t.revision+1,updated_by=excluded.updated_by,updated_at=now();
+  else
+    raise exception 'invalid' using errcode='22023';
+  end if;
+  insert into app_private.worship_materials as m(sunday,revision,snapshot) values(p_day,1,'{}')
+    on conflict(sunday) do update set snapshot=m.snapshot,revision=m.revision+1;
+  perform public.record_audit_log('worship.announcements.'||p_operation,'worship_tasks',null,null,null,
+    jsonb_build_object('sunday',p_day,'source',edition.source,'revision',edition.revision));
+  return public.read_weekly_announcements(p_day);
+end $$;
+revoke all on function public.manage_weekly_announcements(date,text,integer,text,jsonb) from public,anon,authenticated,service_role;
+grant execute on function public.manage_weekly_announcements(date,text,integer,text,jsonb) to authenticated;
+
+-- 141 moved the authorized data projection behind the public cue settings wrapper.
+create or replace function app_private.read_worship_cue_materials(p_day date)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  actor public.members := app_private.worship_assignment_actor();
+  grants text[] := coalesce(public.my_individual_permissions(),'{}');
+  teams text[];
+  scope text;
+  w jsonb;
+  issue jsonb;
+  draft boolean;
+  lineup jsonb;
+  announcements jsonb;
+  piano_slots jsonb;
+  can_ads boolean;
+  can_music boolean;
+  digest text;
+  song_titles jsonb;
+  pastor jsonb;
+  host_name text;
+  prayer text;
+begin
+  if auth.uid() is null or actor.id is null then raise exception 'forbidden' using errcode='42501'; end if;
+  select array(select a.team from app_private.worship_team_assignments a where a.member_id=actor.id) into teams;
+  if actor.role not in ('owner','admin','leader') and not (grants && array['sermons','bulletin','publish','sheetSync','ministryLead']) then
+    if 'service'=any(teams) then scope:='service';
+    elsif 'music'=any(teams) then scope:='music';
+    else raise exception 'forbidden' using errcode='42501'; end if;
+  end if;
+  -- Reuse the board's account, assignment and Seattle week gates. Do not return the board payload.
+  w:=app_private.worship_week_for_viewer(p_day,p_team=>scope);
+  can_ads:='read'=any(app_private.announcement_permissions(actor));
+  can_music:=actor.role in ('owner','admin') or 'ministryLead'=any(grants) or teams && array['service','music'];
+  select case when (w->>'canBulletin')::boolean then coalesce(b.draft_content,b.content)
+      when b.published then b.content end,
+    (w->>'canBulletin')::boolean and b.draft_content is not null and b.draft_content is distinct from b.content
+    into issue,draft from public.bulletin b where b.event_date=p_day;
+  if issue#>>'{sections,0,visible}'='true' then
+    select jsonb_agg(jsonb_build_object('title',r->>'title','person',r->>'person','body',r->>'body') order by i)
+      into lineup from jsonb_array_elements(issue#>'{sections,0,rows}') with ordinality a(r,i)
+      where regexp_replace(r->>'title','[[:space:]]','','g') in
+        ('환영및광고','예배시작광고','인도','사회','경배와찬양','찬양과경배','찬양','기도','대표기도',
+         '성경봉독','말씀','설교','결단찬양','축도','파송찬양','예배후광고');
+  end if;
+  if actor.role in ('owner','admin') or 'bulletin'=any(grants) then
+    select r.names[1+((p_day-r.start_date)/7)%cardinality(r.names)] into prayer
+      from public.bulletin_prayer_roster r where r.start_date<=p_day and cardinality(r.names)>0;
+  end if;
+  if actor.role in ('owner','admin') then
+    select m.name into host_name from app_private.worship_duties d join public.members m on m.id=d.member_id
+      where d.step='script' and d.sunday=p_day and d.account=m.auth_user_id and app_private.duty_account(m);
+  end if;
+  if (w->>'canSermon')::boolean or (w->>'canBulletin')::boolean then
+    select jsonb_build_object('title',s.data->>'title','passage',s.data->>'passage','preacher',s.data->>'preacher')
+      into pastor from public.sermon_materials s where s.state='ready' and s.data->>'date'=to_char(p_day,'YYYY-MM-DD')
+      order by s.updated_at desc,s.id limit 1;
+  end if;
+  if can_music then
+    select case when p.ready then (select jsonb_agg(song->>'title' order by pos)
+      from jsonb_array_elements(p.songs) with ordinality a(song,pos)) else '[]'::jsonb end
+      into song_titles from app_private.worship_music_plans p where p.sunday=p_day;
+  end if;
+  if can_ads and (w#>>'{tasks,ads,state}')='done'
+    and w#>>'{tasks,ads,basis}'=w#>>'{materials,digest}'
+    and not ((w->'materials') ?| array['sheetError','sheetPending']) then
+    digest:=w#>>'{materials,digest}';
+    select jsonb_agg(jsonb_build_object('phase',r->>'phase','title',r->>'title','body',r->>'body','url',r->>'url',
+        'piano',r->'piano','playback',r->'playback') order by i)
+      into announcements from app_private.announcement_weeks a,
+        lateral jsonb_array_elements(a.rows) with ordinality e(r,i)
+      where a.sunday=p_day and a.digest=w#>>'{materials,digest}';
+  elsif not can_ads and 'music'=any(teams) then
+    -- Music-only readers never receive ad content, links, counts or playback cues.
+    -- Number the entire confirmed phase before selecting just the piano slots.
+    select jsonb_agg(jsonb_build_object('phase',phase,'number',position_in_phase) order by i)
+    into piano_slots from (
+      select r->>'phase' as phase, row_number() over(partition by r->>'phase' order by i) as position_in_phase,
+        i, r->'piano' as piano
+      from app_private.announcement_weeks a
+      join app_private.worship_tasks t on t.sunday=a.sunday and t.step='ads' and t.state='done' and t.basis=a.digest
+      join app_private.worship_materials m on m.sunday=a.sunday and m.snapshot->>'digest'=a.digest
+      cross join lateral jsonb_array_elements(a.rows) with ordinality e(r,i)
+      where a.sunday=p_day and a.digest is not null and not (m.snapshot ?| array['sheetError','sheetPending'])
+    ) slots where piano='true'::jsonb;
+  end if;
+  return jsonb_strip_nulls(jsonb_build_object('day',p_day,'current',app_private.duty_sunday(),
+    'early',w->'nextOpen','team',scope,'time',issue->>'time','draft',draft,'order',lineup,
+    'publishedOnly',not ((w->>'canSermon')::boolean or (w->>'canBulletin')::boolean),
+    'prayer',prayer,'host',coalesce(host_name,nullif(w#>>'{tasks,script,assignee}','')),
+    'sermon',pastor,'songs',song_titles,'canAds',can_ads,'ads',announcements,'pianoSlots',piano_slots,
+    'legacyDigest',case when (w->>'canImport')::boolean and not coalesce((w#>>'{materials,managedAds}')::boolean,false)
+      and not exists(select from app_private.announcement_weeks a where a.sunday=p_day) then digest end,
+    'script',case when scope is null then (w#>>'{tasks,script,published}') is not null end,
+    'slides',case when scope is distinct from 'music' then
+      (select jsonb_object_agg(k,coalesce(w#>>array['tasks',k,'state']='done'
+        and (w#>>array['tasks',k,'basis'])=(w#>>array['basis',k])
+        and not coalesce((w#>>'{materials,driveError}')::boolean,false),false))
+       from unnest(array['sermonSlides','adSlides']) k) end));
+end $$;
+revoke all on function app_private.read_worship_cue_materials(date) from public,anon,authenticated,service_role;
+
+-- 153_monthly_new_family_graduates.sql
+-- The announcement list is independent of the applicant's course/conversion status.
+create table app_private.new_family_graduation_months (
+  month date primary key check (month between date '2000-01-01' and date '2099-12-01' and extract(day from month)=1),
+  revision integer not null check (revision>0)
+);
+create table app_private.new_family_graduates (
+  applicant_id uuid primary key references public.new_family_applicants(id) on delete cascade,
+  month date not null references app_private.new_family_graduation_months(month) on delete cascade
+);
+create index new_family_graduates_month_idx on app_private.new_family_graduates(month);
+alter table app_private.new_family_graduation_months enable row level security;
+alter table app_private.new_family_graduates enable row level security;
+revoke all on app_private.new_family_graduation_months,app_private.new_family_graduates from public,anon,authenticated,service_role;
+
+create function app_private.can_manage_new_family_graduates()
+returns boolean language plpgsql stable security definer set search_path='' as $$
+declare actor public.members := app_private.worship_assignment_actor();
+begin
+  return coalesce(actor.id is not null and
+    (actor.role in ('owner','admin','welcome') or 'newFamily'=any(public.my_individual_permissions())), false);
+end $$;
+revoke all on function app_private.can_manage_new_family_graduates() from public,anon,authenticated,service_role;
+
+create function public.read_new_family_graduation_month(p_month date)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+begin
+  if not app_private.can_manage_new_family_graduates() then raise exception 'forbidden' using errcode='42501'; end if;
+  if p_month is null or p_month not between date '2000-01-01' and date '2099-12-01' or extract(day from p_month)<>1
+    then raise exception 'invalid' using errcode='22023'; end if;
+  return jsonb_build_object('month',to_char(p_month,'YYYY-MM'),
+    'revision',coalesce((select revision from app_private.new_family_graduation_months where month=p_month),0),
+    'ids',coalesce((select jsonb_agg(applicant_id order by applicant_id) from app_private.new_family_graduates where month=p_month),'[]'::jsonb),
+    'elsewhere',coalesce((select jsonb_object_agg(applicant_id,to_char(month,'YYYY-MM')) from app_private.new_family_graduates where month<>p_month),'{}'::jsonb));
+end $$;
+revoke all on function public.read_new_family_graduation_month(date) from public,anon,authenticated,service_role;
+grant execute on function public.read_new_family_graduation_month(date) to authenticated;
+
+create function public.save_new_family_graduation_month(p_month date,p_expected integer,p_ids uuid[])
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  current_revision integer;
+  previous_ids uuid[];
+  selected_ids uuid[];
+begin
+  if not app_private.can_manage_new_family_graduates() then raise exception 'forbidden' using errcode='42501'; end if;
+  if p_month is null or p_month not between date '2000-01-01' and date '2099-12-01' or extract(day from p_month)<>1
+    or p_expected is null or p_expected<0 or p_ids is null or cardinality(p_ids)>100
+    or exists(select from unnest(p_ids) id where id is null)
+    or cardinality(p_ids)<>(select count(distinct id) from unnest(p_ids) id)
+    then raise exception 'invalid' using errcode='22023'; end if;
+  -- Serialize saves across months as each applicant can graduate only once.
+  perform pg_advisory_xact_lock(84002,153);
+  select revision into current_revision from app_private.new_family_graduation_months where month=p_month;
+  if p_expected is distinct from coalesce(current_revision,0) then raise exception 'changed' using errcode='40001'; end if;
+  if exists(select from unnest(p_ids) input(applicant_id) where not exists(select from public.new_family_applicants a where a.id=input.applicant_id))
+    then raise exception 'invalid' using errcode='22023'; end if;
+  if exists(select from app_private.new_family_graduates where applicant_id=any(p_ids) and month<>p_month)
+    then raise exception 'already assigned' using errcode='23505'; end if;
+  select coalesce(array_agg(applicant_id order by applicant_id),'{}') into previous_ids
+    from app_private.new_family_graduates where month=p_month;
+  select coalesce(array_agg(id order by id),'{}') into selected_ids from unnest(p_ids) id;
+  if previous_ids=selected_ids then return public.read_new_family_graduation_month(p_month); end if;
+  insert into app_private.new_family_graduation_months(month,revision) values(p_month,1)
+    on conflict(month) do update set revision=coalesce(current_revision,0)+1;
+  delete from app_private.new_family_graduates where month=p_month and not (applicant_id=any(selected_ids));
+  insert into app_private.new_family_graduates(applicant_id,month)
+    select id,p_month from unnest(selected_ids) id on conflict(applicant_id) do nothing;
+  perform public.record_audit_log('new_family.graduation_month.save','new_family_graduates',null,
+    jsonb_build_object('count',cardinality(previous_ids)),jsonb_build_object('count',cardinality(selected_ids)),
+    jsonb_build_object('month',p_month,'revision',coalesce(current_revision,0)+1));
+  return public.read_new_family_graduation_month(p_month);
+end $$;
+revoke all on function public.save_new_family_graduation_month(date,integer,uuid[]) from public,anon,authenticated,service_role;
+grant execute on function public.save_new_family_graduation_month(date,integer,uuid[]) to authenticated;
+
+-- Only an editor of the selected, open announcement week may import. The result
+-- contains names only, never applicant IDs, contact details, or unselected applicants.
+create function public.read_announcement_graduates(p_day date)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare
+  week jsonb := public.read_weekly_announcements(p_day);
+  month_start date := date_trunc('month',p_day)::date;
+begin
+  if coalesce((week->>'editor')::boolean,false) is not true then raise exception 'forbidden' using errcode='42501'; end if;
+  return jsonb_build_object('month',to_char(month_start,'YYYY-MM'),'names',
+    coalesce((select jsonb_agg(btrim(regexp_replace(a.name,'[[:space:]]+',' ','g')) order by a.name,a.id)
+      from app_private.new_family_graduates g join public.new_family_applicants a on a.id=g.applicant_id
+      where g.month=month_start),'[]'::jsonb));
+end $$;
+revoke all on function public.read_announcement_graduates(date) from public,anon,authenticated,service_role;
+grant execute on function public.read_announcement_graduates(date) to authenticated;
+
+-- 154_worship_cue_views.sql
+create or replace function public.save_worship_cue_edits(p_day date,p_version integer,p_edits jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  actor uuid:=app_private.worship_cue_editor();
+  saved app_private.worship_cue_edits;
+  cue record;
+  field record;
+  guide record;
+  next_version integer;
+  target record;
+  mark record;
+  slot_pattern constant text := '^(cue(Prepare|Video|Welcome|Announcements|Praise|Prayer|Reading|Sermon|Response|Blessing|Sending|End|After)|custom-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$';
+  positions integer[]:=array[]::integer[];
+  position_count integer;
+begin
+  if actor is null then raise exception 'forbidden' using errcode='42501'; end if;
+  if p_day is null or p_day not between date '2000-01-01' and date '2099-12-31'
+    or extract(isodow from p_day)<>7 or p_version is null or p_version<0
+    or jsonb_typeof(p_edits) is distinct from 'object' or octet_length(p_edits::text)>48000
+    then raise exception 'invalid_cue' using errcode='22023'; end if;
+  if p_edits - array['time','rows','guides','layout','removed','views'] <> '{}'::jsonb
+    or (p_edits ? 'time' and (jsonb_typeof(p_edits->'time')<>'string' or p_edits->>'time' !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'))
+    or coalesce(jsonb_typeof(p_edits->'rows'),'object')<>'object'
+    or coalesce(jsonb_typeof(p_edits->'guides'),'object')<>'object'
+    or (p_edits ? 'layout' and p_edits->'layout' <> 'null'::jsonb
+        and not app_private.valid_worship_cue_layout(p_edits->'layout'))
+    then raise exception 'invalid_cue' using errcode='22023'; end if;
+  -- Only role codes and duty slot IDs. Never persist a directory identifier or
+  -- a person's label as the key to an assignment view. Role guides stay in guides.
+  if p_edits ? 'views' then
+    if jsonb_typeof(p_edits->'views') is distinct from 'object'
+      then raise exception 'invalid_cue' using errcode='22023'; end if;
+    for target in select key,value from jsonb_each(p_edits->'views') loop
+      if not (target.key in ('role:host','role:music','role:prayer','role:reader','role:speaker','role:blessing','role:service')
+        or (left(target.key,5)='lead:' and substr(target.key,6) ~ slot_pattern))
+        or jsonb_typeof(target.value) is distinct from 'object'
+        then raise exception 'invalid_cue' using errcode='22023'; end if;
+      if target.value - array['marks','guide'] <> '{}'::jsonb
+        or (target.value ? 'guide' and (left(target.key,5)<>'lead:'
+          or jsonb_typeof(target.value->'guide') is distinct from 'string'
+          or char_length(btrim(target.value->>'guide'))=0 or char_length(target.value->>'guide')>500))
+        or (target.value ? 'marks' and jsonb_typeof(target.value->'marks') is distinct from 'object')
+        then raise exception 'invalid_cue' using errcode='22023'; end if;
+      for mark in select key,value from jsonb_each(target.value->'marks') loop
+        if mark.key !~ slot_pattern or mark.value not in ('"primary"'::jsonb,'"preparation"'::jsonb,'"none"'::jsonb)
+          then raise exception 'invalid_cue' using errcode='22023'; end if;
+      end loop;
+    end loop;
+  end if;
+  -- Zero-based positions in the full list, including hidden standard cues.
+  if p_edits ? 'removed' then
+    if jsonb_typeof(p_edits->'removed') is distinct from 'object'
+      or jsonb_typeof(p_edits->'layout') is distinct from 'array'
+      then raise exception 'invalid_cue' using errcode='22023'; end if;
+    position_count:=jsonb_array_length(p_edits->'layout')+(select count(*) from jsonb_object_keys(p_edits->'removed'));
+    for field in select key,value from jsonb_each(p_edits->'removed') loop
+      if field.key not in ('cuePrepare','cueVideo','cueWelcome','cueAnnouncements','cuePraise','cuePrayer',
+          'cueReading','cueSermon','cueResponse','cueBlessing','cueSending','cueEnd','cueAfter')
+        or (p_edits->'layout') ? field.key or jsonb_typeof(field.value)<>'number'
+        or field.value::text !~ '^[0-9]{1,2}$'
+        then raise exception 'invalid_cue' using errcode='22023'; end if;
+      if field.value::integer>=position_count or field.value::integer=any(positions)
+        then raise exception 'invalid_cue' using errcode='22023'; end if;
+      positions:=array_append(positions,field.value::integer);
+    end loop;
+  end if;
+  for cue in select key,value from jsonb_each(coalesce(p_edits->'rows','{}'::jsonb)) loop
+    if cue.key not in ('cuePrepare','cueVideo','cueWelcome','cueAnnouncements','cuePraise','cuePrayer','cueReading',
+         'cueSermon','cueResponse','cueBlessing','cueSending','cueEnd','cueCommunity','cueClosing')
+      or jsonb_typeof(cue.value)<>'object'
+      then raise exception 'invalid_cue' using errcode='22023'; end if;
+    for field in select key,value from jsonb_each(cue.value) loop
+      if not (case field.key
+        when 'seconds' then case
+          when jsonb_typeof(field.value)='number' and field.value::text ~ '^[0-9]{1,4}$'
+          then field.value::text::integer<=3600 and cue.key not in ('cueEnd','cueCommunity','cueClosing')
+          else false end
+        when 'mic' then jsonb_typeof(field.value)='string' and char_length(field.value#>>'{}') between 1 and 80
+        when 'screen' then jsonb_typeof(field.value)='string' and char_length(field.value#>>'{}') between 1 and 120
+        when 'note' then jsonb_typeof(field.value)='string' and char_length(field.value#>>'{}') between 1 and 500
+        else false end) then raise exception 'invalid_cue' using errcode='22023'; end if;
+    end loop;
+  end loop;
+  for guide in select key,value from jsonb_each(coalesce(p_edits->'guides','{}'::jsonb)) loop
+    if guide.key not in ('cueGuideHost','cueGuideMusic','cueGuidePrayer','cueGuideReader','cueGuideSpeaker','cueGuideBlessing','cueGuideService')
+      or jsonb_typeof(guide.value)<>'string' or char_length(guide.value#>>'{}') not between 1 and 500
+      then raise exception 'invalid_cue' using errcode='22023'; end if;
+  end loop;
+
+  perform pg_advisory_xact_lock(84001,p_day-date '2000-01-01');
+  perform 1 from public.members where id=actor for share;
+  if app_private.worship_cue_editor() is distinct from actor then raise exception 'forbidden' using errcode='42501'; end if;
+  if not app_private.bulletin_worship_sync_open(p_day) then raise exception 'week_read_only'; end if;
+  select * into saved from app_private.worship_cue_edits where sunday=p_day;
+  if p_version<>coalesce(saved.revision,0) then raise exception 'changed' using errcode='40001'; end if;
+  -- Older clients never send views. An explicit empty object resets all views.
+  if not (p_edits ? 'views') and saved.edits ? 'views' then
+    p_edits:=p_edits || jsonb_build_object('views',saved.edits->'views');
+  elsif p_edits->'views'='{}'::jsonb then
+    p_edits:=p_edits-'views';
+  end if;
+  -- Clients with the original editor keep the saved order when they omit layout.
+  if p_edits->'layout' = 'null'::jsonb then
+    p_edits:=p_edits-'layout';
+  elsif not (p_edits ? 'layout') and saved.edits ? 'layout' then
+    p_edits:=p_edits || jsonb_build_object('layout',saved.edits->'layout');
+  end if;
+  -- Retain positions for older editors when the running order is unchanged.
+  if not (p_edits ? 'removed') and saved.edits ? 'removed' and p_edits->'layout'=saved.edits->'layout' then
+    p_edits:=p_edits || jsonb_build_object('removed',saved.edits->'removed');
+  end if;
+  if octet_length(p_edits::text)>48000 then raise exception 'invalid_cue' using errcode='22023'; end if;
+  if p_edits=coalesce(saved.edits,'{}'::jsonb) then
+    return jsonb_build_object('version',p_version,'edits',p_edits,'editable',true);
+  end if;
+
+  next_version:=p_version+1;
+  insert into app_private.worship_cue_edits(sunday,revision,edits) values(p_day,next_version,p_edits)
+  on conflict(sunday) do update set revision=excluded.revision,edits=excluded.edits;
+  perform public.record_audit_log('worship.cue.save','worship_cue_edits',null,null,null,
+    jsonb_build_object('sunday',p_day,'revision',next_version));
+  return jsonb_build_object('version',next_version,'edits',p_edits,'editable',true);
+end $$;
+revoke all on function public.save_worship_cue_edits(date,integer,jsonb) from public,anon,authenticated,service_role;
+grant execute on function public.save_worship_cue_edits(date,integer,jsonb) to authenticated;
+
+-- 155_leader_attendance.sql
+-- Write one leader's worship attendance without granting roster or record access.
+create function public.set_leader_attendance(p_member_id uuid, p_event_id uuid, p_present boolean)
+returns void language plpgsql security definer set search_path='' as $$
+declare
+  actor record;
+  prior public.attendance_records%rowtype;
+  saved public.attendance_records%rowtype;
+  lab boolean := to_regclass('role_lab_sync.applied') is not null;
+begin
+  select id, custom_fields->>'role_lab_run' as lab_run into actor
+    from public.members m where m.auth_user_id=auth.uid() and m.status in ('active','care')
+      and m.role in ('welcome','owner','admin')
+      and not exists (select from public.deleted_auth_users d where d.auth_user_id=auth.uid())
+      and (not lab or m.custom_fields->>'role_lab'='true')
+    for share;
+  if not found or p_present is null then raise exception 'attendance_denied' using errcode='42501'; end if;
+
+  perform 1 from public.members m where m.id=p_member_id and m.status in ('active','care')
+    and m.custom_fields->>'community_leader_role' in ('clergy','team_leader','elder','deaconess')
+    and (not lab or (m.custom_fields->>'role_lab'='true' and m.custom_fields->>'role_lab_run'=actor.lab_run))
+    for share;
+  if not found then raise exception 'attendance_denied' using errcode='42501'; end if;
+  perform 1 from public.attendance_events where id=p_event_id and title='주일 예배' for share;
+  if not found then raise exception 'attendance_denied' using errcode='42501'; end if;
+
+  -- Serialize with the normal checklist and preserve private reasons without returning them.
+  perform pg_advisory_xact_lock(hashtextextended(p_member_id::text || ':' || p_event_id::text,0));
+  select * into prior from public.attendance_records where event_id=p_event_id and member_id=p_member_id for update;
+  insert into public.attendance_records(event_id,member_id,status,checked_by_member_id,checked_at)
+    values(p_event_id,p_member_id,case when p_present then 'present' else 'absent' end::public.attendance_status,
+      actor.id,clock_timestamp())
+    on conflict(event_id,member_id) do update set status=excluded.status,
+      checked_by_member_id=actor.id,checked_at=excluded.checked_at returning * into saved;
+  perform public.record_audit_log('attendance.extra_leader.toggle','attendance_records',saved.id,
+    case when prior.id is not null then jsonb_build_object('status',prior.status) end,
+    jsonb_build_object('status',saved.status),
+    jsonb_build_object('memberId',p_member_id,'eventId',p_event_id,'nextPresent',p_present));
+end $$;
+revoke all on function public.set_leader_attendance(uuid,uuid,boolean) from public,anon,authenticated,service_role;
+grant execute on function public.set_leader_attendance(uuid,uuid,boolean) to authenticated;
+
+-- Each selected record must still match the values reviewed by the administrator.
+create function public.bulk_edit_members(p_members jsonb, p_patch jsonb)
+returns integer language plpgsql security invoker set search_path = '' as $$
+declare
+  actor record;
+  item record;
+  dest uuid;
+  next_status public.member_status;
+  saved_status public.member_status;
+  next_group uuid;
+  next_baptism text;
+  before_fields jsonb;
+  after_fields jsonb;
+  batch uuid := gen_random_uuid();
+  matched integer := 0;
+  changed integer := 0;
+  lab boolean := to_regnamespace('role_lab_sync') is not null;
+begin
+  -- Lock the production actor before reading privileges. Lab admins are read-only fixtures:
+  -- a row lock would require UPDATE visibility, even though only targets are editable.
+  if not lab then
+    perform 1 from public.members where auth_user_id=auth.uid() and role in ('owner','admin') for share;
+    if not found then raise exception 'bulk_denied' using errcode='42501'; end if;
+  end if;
+  select m.id, m.custom_fields->>'role_lab_run' as run into actor
+    from public.members m where m.auth_user_id = auth.uid()
+      and m.role in ('owner','admin') and m.status in ('active','care')
+      and not exists (select from public.deleted_auth_users where auth_user_id = auth.uid())
+      and (not lab or m.custom_fields->>'role_lab' = 'true');
+  if not found then raise exception 'bulk_denied' using errcode='42501'; end if;
+
+  if jsonb_typeof(p_members) is distinct from 'array' or jsonb_array_length(p_members) not between 1 and 200
+     or jsonb_typeof(p_patch) is distinct from 'object' or p_patch = '{}'
+     or p_patch - array['status','groupId','baptismStatus'] <> '{}'
+     or (p_patch ? 'status' and not coalesce(p_patch->>'status' in ('active','care','new','inactive'),false))
+     or (p_patch ? 'baptismStatus' and not coalesce(p_patch->>'baptismStatus' in ('세례/입교','유아세례','교회 처음'),false))
+     or jsonb_array_length(p_members) <> (select count(distinct (v->>'id')::uuid) from jsonb_array_elements(p_members) v)
+  then raise exception 'bulk_invalid'; end if;
+
+  dest := (p_patch->>'groupId')::uuid;
+  if dest is not null then
+    -- check_group_year locks the destination at write time; callers only need SELECT here.
+    perform 1 from public.groups where id=dest;
+    if not found then raise exception 'bulk_changed'; end if;
+  end if;
+
+  for item in
+    select m.id, m.name, m.auth_user_id, m.role, m.status, m.group_id, m.baptism_status, v as expected
+    from jsonb_array_elements(p_members) v join public.members m on m.id=(v->>'id')::uuid
+    where m.id <> actor.id and m.role not in ('owner','admin')
+      and not (m.status='new' and m.auth_user_id is not null)
+      and lower(btrim(coalesce(m.email,''))) not like '%@merged.local'
+      and (not lab or (m.custom_fields->>'role_lab'='true' and m.custom_fields->>'role_lab_run'=actor.run))
+    order by m.id for update of m
+  loop
+    if item.expected <> jsonb_build_object('id',item.id,'name',item.name,'role',item.role,
+      'authUserId',item.auth_user_id,'status',item.status,'groupId',item.group_id,
+      'baptismStatus',coalesce(item.baptism_status,'미입력'))
+    then raise exception 'bulk_changed'; end if;
+    matched := matched + 1;
+    next_status := coalesce((p_patch->>'status')::public.member_status,item.status);
+    next_group := case when p_patch ? 'groupId' then dest else item.group_id end;
+    next_baptism := coalesce(p_patch->>'baptismStatus',item.baptism_status);
+    if (next_group is distinct from item.group_id or (next_status <> item.status and next_status in ('new','inactive')))
+      and exists(select from public.groups where leader_member_id=item.id)
+    then raise exception 'bulk_leader'; end if;
+
+    before_fields := jsonb_build_object('status',item.status,'group_id',item.group_id,'baptism_status',item.baptism_status);
+    after_fields := jsonb_build_object('status',next_status,'group_id',next_group,'baptism_status',next_baptism);
+    if before_fields = after_fields then continue; end if;
+    -- UPDATE OF status can revoke individual grants. Do not fire it for profile-only edits.
+    if next_status <> item.status then
+      update public.members set status=next_status, group_id=next_group, baptism_status=next_baptism,
+        updated_at=clock_timestamp() where id=item.id returning status into saved_status;
+    elsif next_group is distinct from item.group_id then
+      update public.members set group_id=next_group, baptism_status=next_baptism,
+        updated_at=clock_timestamp() where id=item.id returning status into saved_status;
+    else
+      update public.members set baptism_status=next_baptism, updated_at=clock_timestamp()
+        where id=item.id returning status into saved_status;
+    end if;
+    if not found then raise exception 'bulk_changed'; end if;
+    -- A completed newcomer may be activated by the existing group assignment trigger.
+    if saved_status is distinct from next_status then raise exception 'bulk_activation'; end if;
+    perform public.record_audit_log('member.update','members',item.id,before_fields,after_fields,
+      jsonb_build_object('batchId',batch,'bulk',true));
+    changed := changed + 1;
+  end loop;
+  if matched <> jsonb_array_length(p_members) then raise exception 'bulk_changed'; end if;
+  return changed;
+end $$;
+revoke all on function public.bulk_edit_members(jsonb,jsonb) from public,anon,authenticated,service_role;
+grant execute on function public.bulk_edit_members(jsonb,jsonb) to authenticated;
+
+-- 157_member_rotations.sql
+-- Member rotations. A list is independent of public bulletin names and preparation roles.
+create table app_private.rotations (
+  kind text primary key check (kind in ('prayer','qt')),
+  starts date not null,
+  revision integer not null,
+  size integer not null check (size between 2 and 100)
+);
+create table app_private.rotation_seats (
+  kind text references app_private.rotations, pos integer not null,
+  member uuid not null, account uuid not null,
+  primary key(kind,pos), unique(kind,member), unique(kind,account)
+);
+create table app_private.rotation_exceptions (
+  kind text, day date, pos integer not null,
+  primary key(kind,day), foreign key(kind,pos) references app_private.rotation_seats on delete cascade
+);
+-- Only pending requests are actionable. A decision consumes the request under the roster lock.
+create table app_private.rotation_requests (
+  id uuid primary key default gen_random_uuid(),
+  kind text not null, requester integer not null, partner integer not null,
+  original date not null, proposed date not null, created_at timestamptz not null default now(),
+  foreign key(kind,requester) references app_private.rotation_seats on delete cascade,
+  foreign key(kind,partner) references app_private.rotation_seats on delete cascade,
+  check (requester<>partner and original<>proposed)
+);
+create index rotation_pending on app_private.rotation_requests(kind,requester);
+alter table app_private.rotation_requests enable row level security;
+revoke all on app_private.rotation_requests from public,anon,authenticated,service_role;
+
+create table app_private.rotation_updates (
+  declined boolean not null default false,
+  event_id uuid primary key default gen_random_uuid(), kind text not null,
+  member uuid not null, account uuid not null, day date, occurred_at timestamptz not null default now(),
+  foreign key(kind,member) references app_private.rotation_seats(kind,member) on delete cascade
+);
+create index rotation_update_recipient on app_private.rotation_updates(member,account,occurred_at);
+alter table app_private.rotations enable row level security;
+alter table app_private.rotation_seats enable row level security;
+alter table app_private.rotation_exceptions enable row level security;
+alter table app_private.rotation_updates enable row level security;
+revoke all on app_private.rotations,app_private.rotation_seats,app_private.rotation_exceptions,
+  app_private.rotation_updates from public,anon,authenticated,service_role;
+
+-- A relink or a withdrawn account cannot inherit a seat.
+create function app_private.rotation_people()
+returns table(member uuid,account uuid,label text,manager boolean,scope text)
+language sql stable set search_path='' as $$
+  select m.id,m.auth_user_id,m.name::text,m.role in ('owner','admin'),
+    case when to_regclass('role_lab_sync.applied') is null then 'app'
+      else m.custom_fields->>'role_lab_run' end
+  from public.members m where m.status in ('active','care') and m.auth_user_id is not null
+    and exists(select from app_private.space_policy where enabled)
+    and not exists(select from public.deleted_auth_users d where d.auth_user_id=m.auth_user_id)
+    and (to_regclass('role_lab_sync.applied') is null or
+      (m.custom_fields->>'role_lab'='true' and nullif(m.custom_fields->>'role_lab_run','') is not null))
+$$;
+revoke all on function app_private.rotation_people() from public,anon,authenticated,service_role;
+
+-- After setup, even admins must have an active seat to manage or review this list.
+create function app_private.rotation_editor(p_kind text)
+returns boolean language sql stable set search_path='' as $$
+  select exists(select from app_private.rotation_people() p where p.account=auth.uid() and p.manager and (
+    not exists(select from app_private.rotations where kind=p_kind) or
+    exists(select from app_private.rotation_seats s where s.kind=p_kind and s.member=p.member and s.account=p.account)))
+$$;
+revoke all on function app_private.rotation_editor(text) from public,anon,authenticated,service_role;
+
+create function public.rotation_candidates(p_kind text,p_query text) returns jsonb
+language plpgsql security definer set search_path='' as $$
+begin
+  if p_kind is null or p_kind not in ('prayer','qt') or app_private.rotation_editor(p_kind) is not true
+    or coalesce(length(btrim(p_query)),0) not between 2 and 60 then
+    raise exception 'forbidden' using errcode='42501';
+  end if;
+  return (select coalesce(jsonb_agg(row_to_json(t)),'[]') from (
+    select p.member as id,p.label as name,p.manager,g.name as "group"
+    from app_private.rotation_people() p join public.members m on m.id=p.member
+    left join public.groups g on g.id=m.group_id
+    where p.scope=(select scope from app_private.rotation_people() where account=auth.uid())
+      and strpos(lower(p.label),lower(btrim(p_query)))>0
+    order by p.label,p.member limit 15
+  ) t);
+end $$;
+revoke all on function public.rotation_candidates(text,text) from public,anon,authenticated,service_role;
+grant execute on function public.rotation_candidates(text,text) to authenticated;
+
+create function app_private.rotation_position(r app_private.rotations,d date)
+returns integer language sql stable set search_path='' as $$
+  select case when d>=r.starts and (d-r.starts)%7=0 then
+    coalesce((select e.pos from app_private.rotation_exceptions e where e.kind=r.kind and e.day=d),
+      1+((d-r.starts)/7)%r.size) end
+$$;
+revoke all on function app_private.rotation_position(app_private.rotations,date) from public,anon,authenticated,service_role;
+
+create function public.member_rotations(p_summary boolean default false) returns jsonb
+language plpgsql stable security definer set search_path='' as $$
+declare
+  today date := (now() at time zone 'America/Los_Angeles')::date;
+  actor uuid;
+  viewer_manager boolean;
+  r app_private.rotations;
+  start_day date;
+  focus_day date;
+  summary jsonb;
+  mine integer;
+  turns jsonb;
+  next_day date;
+  result jsonb := '[]';
+  setup jsonb := '[]';
+begin
+  select p.member,p.manager into actor,viewer_manager from app_private.rotation_people() p where p.account=auth.uid();
+  if actor is null then raise exception 'forbidden' using errcode='42501'; end if;
+  if viewer_manager and not p_summary then
+    select coalesce(jsonb_agg(k),'[]') into setup from unnest(array['prayer','qt']) k
+      where not exists(select from app_private.rotations a where a.kind=k);
+  end if;
+  for r in select a.* from app_private.rotations a join app_private.rotation_seats s using(kind)
+    where s.member=actor and s.account=auth.uid() order by a.kind
+  loop
+    select pos into mine from app_private.rotation_seats where kind=r.kind and member=actor;
+    start_day := r.starts+7*greatest(0,(today-r.starts+6)/7);
+    -- Exchanges are bounded to a year. One additional cycle guarantees a next turn.
+    select min(d) into next_day from (
+      select start_day+7*i d from generate_series(0,52+r.size) i
+      where app_private.rotation_position(r,start_day+7*i)=mine order by i limit 1
+    ) days;
+    -- Prayer changes after Sunday. A QT turn runs through the day before the next handoff.
+    focus_day := case when r.kind='qt' and start_day>today and start_day>r.starts
+      then start_day-7 else start_day end;
+    select jsonb_build_object('kind',r.kind,'next',next_day,
+      'upcoming',focus_day>today+(case when r.kind='prayer' then 6 else 0 end),
+      'pair',jsonb_agg(jsonb_build_object('day',focus_day+7*i,'name',p.label) order by i))
+      into summary
+    from generate_series(0,1) i
+    join app_private.rotation_seats s on s.kind=r.kind and s.pos=app_private.rotation_position(r,focus_day+7*i)
+    left join app_private.rotation_people() p using(member,account);
+    if p_summary then
+      result := result || summary;
+    else
+      select jsonb_agg(jsonb_build_object('day',start_day+7*i,'pos',
+        app_private.rotation_position(r,start_day+7*i)) order by i) into turns
+      from generate_series(case when r.kind='qt' then -least(52,(start_day-r.starts)/7) else 0 end,
+        greatest(52,r.size,(next_day-start_day)/7)) i;
+      result := result || (summary || jsonb_build_object('mine',mine,
+        'revision',r.revision,'turns',turns,'editor',app_private.rotation_editor(r.kind),
+        'canRequest',exists(select from app_private.rotation_seats s join app_private.rotation_people() p using(member,account)
+          where s.kind=r.kind and s.pos<>mine and p.manager),
+        'requests',(select coalesce(jsonb_agg(jsonb_build_object('id',q.id,'requester',q.requester,
+          'partner',q.partner,'original',q.original,'proposed',q.proposed) order by q.created_at),'[]')
+          from app_private.rotation_requests q where q.kind=r.kind and least(q.original,q.proposed)>=today
+          and (viewer_manager or q.requester=mine)),
+        'people',(select jsonb_agg(jsonb_build_object('id',s.member,'name',p.label,
+          'manager',viewer_manager and p.manager) order by s.pos)
+          from app_private.rotation_seats s left join app_private.rotation_people() p using(member,account)
+          where s.kind=r.kind)));
+    end if;
+  end loop;
+  return jsonb_build_object('today',today,'lists',result,'setup',setup);
+end $$;
+revoke all on function public.member_rotations(boolean) from public,anon,authenticated,service_role;
+grant execute on function public.member_rotations(boolean) to authenticated;
+
+create function public.save_rotation(p_kind text,p_revision integer,p_start date,p_members uuid[],p_consent boolean)
+returns void language plpgsql security definer set search_path='' as $$
+declare
+  today date := (now() at time zone 'America/Los_Angeles')::date;
+  r app_private.rotations;
+  n integer := cardinality(p_members);
+  actor_scope text;
+begin
+  if p_kind is null or p_kind not in ('prayer','qt') or n is null or n not between 2 and 100
+    or n<>(select count(distinct id) from unnest(p_members) id)
+    or p_start is null or p_start not between today and today+365
+    or (p_kind='prayer' and extract(isodow from p_start)<>7) then raise exception 'invalid list'; end if;
+  if app_private.rotation_editor(p_kind) is not true then raise exception 'forbidden' using errcode='42501'; end if;
+  select * into r from app_private.rotations where kind=p_kind for update;
+  if app_private.rotation_editor(p_kind) is not true then raise exception 'forbidden' using errcode='42501'; end if;
+  if coalesce(r.revision,0) is distinct from p_revision then raise exception 'stale'; end if;
+  select scope into actor_scope from app_private.rotation_people() where account=auth.uid();
+  if p_revision=0 then
+    insert into app_private.rotations values(p_kind,p_start,1,n);
+  else
+    if p_consent is not true then raise exception 'consent required'; end if;
+    if exists(select from app_private.rotation_requests where kind=p_kind and least(original,proposed)>=today)
+      then raise exception 'pending'; end if;
+    update app_private.rotations set starts=p_start,size=n,revision=revision+1 where kind=p_kind;
+    delete from app_private.rotation_seats where kind=p_kind;
+  end if;
+  insert into app_private.rotation_seats(kind,pos,member,account)
+    select p_kind,x.i,p.member,p.account from unnest(p_members) with ordinality x(id,i)
+    join app_private.rotation_people() p on p.member=x.id and p.scope=actor_scope;
+  if (select count(*) from app_private.rotation_seats where kind=p_kind)<>n then raise exception 'invalid participant'; end if;
+  if not exists(select from app_private.rotation_seats s join app_private.rotation_people() p using(member,account)
+    where s.kind=p_kind and p.manager) then raise exception 'manager required'; end if;
+  insert into app_private.rotation_updates(kind,member,account,day)
+    select kind,member,account,p_start+7*(pos-1) from app_private.rotation_seats where kind=p_kind;
+  perform public.record_audit_log('rotation.save','rotations',null,null,null,'{}');
+end $$;
+revoke all on function public.save_rotation(text,integer,date,uuid[],boolean) from public,anon,authenticated,service_role;
+grant execute on function public.save_rotation(text,integer,date,uuid[],boolean) to authenticated;
+
+create function public.request_rotation_exchange(p_kind text,p_revision integer,p_mine date,p_other date,p_consent boolean)
+returns void language plpgsql security definer set search_path='' as $$
+declare
+  today date := (now() at time zone 'America/Los_Angeles')::date;
+  r app_private.rotations;
+  mine integer;
+  other_pos integer;
+begin
+  if not exists(select from app_private.rotation_seats where kind=p_kind and account=auth.uid())
+    then raise exception 'forbidden' using errcode='42501'; end if;
+  select * into r from app_private.rotations where kind=p_kind for update;
+  select s.pos into mine from app_private.rotation_seats s join app_private.rotation_people() p using(member,account)
+    where s.kind=p_kind and s.account=auth.uid();
+  if mine is null then raise exception 'forbidden' using errcode='42501'; end if;
+  if r.revision is distinct from p_revision then raise exception 'stale'; end if;
+  if p_consent is not true then raise exception 'consent required'; end if;
+  other_pos := app_private.rotation_position(r,p_other);
+  if app_private.rotation_position(r,p_mine) is distinct from mine or other_pos is null or mine=other_pos
+    or p_mine not between today and today+364 or p_other not between today and today+364
+    or not exists(select from app_private.rotation_seats s join app_private.rotation_people() p using(member,account)
+      where s.kind=p_kind and s.pos=other_pos) then raise exception 'invalid turn'; end if;
+  if not exists(select from app_private.rotation_seats s join app_private.rotation_people() p using(member,account)
+    where s.kind=p_kind and s.pos<>mine and p.manager) then raise exception 'reviewer required'; end if;
+  delete from app_private.rotation_requests where kind=p_kind and least(original,proposed)<today;
+  if exists(select from app_private.rotation_requests where kind=p_kind and
+      (requester=mine or original in (p_mine,p_other) or proposed in (p_mine,p_other))) then raise exception 'pending'; end if;
+  insert into app_private.rotation_requests(kind,requester,partner,original,proposed)
+    values(p_kind,mine,other_pos,p_mine,p_other);
+  perform public.record_audit_log('rotation.request','rotation_requests',null,null,null,'{}');
+end $$;
+revoke all on function public.request_rotation_exchange(text,integer,date,date,boolean) from public,anon,authenticated,service_role;
+grant execute on function public.request_rotation_exchange(text,integer,date,date,boolean) to authenticated;
+
+create function public.review_rotation_exchange(p_kind text,p_revision integer,p_request uuid,p_decision text)
+returns void language plpgsql security definer set search_path='' as $$
+declare
+  today date := (now() at time zone 'America/Los_Angeles')::date;
+  r app_private.rotations;
+  q app_private.rotation_requests;
+  mine integer;
+begin
+  if p_decision is null or p_decision not in ('approve','decline','cancel') then raise exception 'invalid decision'; end if;
+  if not exists(select from app_private.rotation_seats where kind=p_kind and account=auth.uid())
+    then raise exception 'forbidden' using errcode='42501'; end if;
+  select * into r from app_private.rotations where kind=p_kind for update;
+  select s.pos into mine from app_private.rotation_seats s join app_private.rotation_people() p using(member,account)
+    where s.kind=p_kind and s.account=auth.uid();
+  select * into q from app_private.rotation_requests where kind=p_kind and id=p_request;
+  if mine is null or (p_decision='cancel' and q.requester is distinct from mine)
+    or (p_decision<>'cancel' and (q.requester=mine or not app_private.rotation_editor(p_kind)))
+    then raise exception 'forbidden' using errcode='42501'; end if;
+  if q.id is null or r.revision is distinct from p_revision or least(q.original,q.proposed)<today
+    then raise exception 'stale'; end if;
+  if p_decision='approve' then
+    if app_private.rotation_position(r,q.original) is distinct from q.requester
+      or app_private.rotation_position(r,q.proposed) is distinct from q.partner
+      or (select count(*) from app_private.rotation_seats s join app_private.rotation_people() p using(member,account)
+          where s.kind=p_kind and s.pos in (q.requester,q.partner))<>2 then raise exception 'stale'; end if;
+    -- Keep the previous 52 QT handoffs accurate even after another approval.
+    delete from app_private.rotation_exceptions where kind=p_kind and day<today-(case when p_kind='qt' then 364 else 0 end);
+    insert into app_private.rotation_exceptions(kind,day,pos)
+      values(p_kind,q.original,q.partner),(p_kind,q.proposed,q.requester)
+      on conflict(kind,day) do update set pos=excluded.pos;
+    update app_private.rotations set revision=revision+1 where kind=p_kind;
+    insert into app_private.rotation_updates(kind,member,account,day)
+      select kind,member,account,case when pos=q.requester then q.proposed else q.original end
+      from app_private.rotation_seats where kind=p_kind and pos in (q.requester,q.partner);
+  elsif p_decision='decline' then
+    insert into app_private.rotation_updates(kind,member,account,day,declined)
+      select kind,member,account,q.original,true from app_private.rotation_seats where kind=p_kind and pos=q.requester;
+  end if;
+  delete from app_private.rotation_requests where id=q.id;
+  delete from app_private.rotation_updates where occurred_at<now()-interval '30 days';
+  perform public.record_audit_log('rotation.'||p_decision,'rotation_requests',null,null,null,'{}');
+end $$;
+revoke all on function public.review_rotation_exchange(text,integer,uuid,text) from public,anon,authenticated,service_role;
+grant execute on function public.review_rotation_exchange(text,integer,uuid,text) to authenticated;
+
+create function app_private.rotation_notices(p_member uuid,p_account uuid,p_now timestamptz)
+returns table(event_key text,kind text,at_time timestamptz,event_date date)
+language sql stable set search_path='' as $$
+  with local as (select (p_now at time zone 'America/Los_Angeles')::date as today),
+  mine as materialized (
+    select s.kind,s.pos,p.manager from app_private.rotation_seats s join app_private.rotation_people() p using(member,account)
+      where s.member=p_member and s.account=p_account
+  )
+  select 'turnRequest:'||q.id,case when q.kind='prayer' then 'prayerTurnRequest' else 'qtTurnRequest' end,
+    q.created_at,q.original from app_private.rotation_requests q join mine s using(kind) cross join local
+    where s.manager and s.pos<>q.requester and least(q.original,q.proposed)>=today
+  union all
+  select 'turn:'||u.event_id,case
+    when u.declined then case when u.kind='prayer' then 'prayerTurnDeclined' else 'qtTurnDeclined' end
+    when u.kind='prayer' then 'prayerTurnChanged' else 'qtTurnChanged' end,
+    u.occurred_at,u.day from app_private.rotation_updates u join mine using(kind)
+    where u.member=p_member and u.account=p_account and u.occurred_at between p_now-interval '30 days' and p_now
+  union all
+  select 'tomorrow:'||r.kind||':'||(today+1),case when r.kind='prayer' then 'prayerTurn' else 'qtTurn' end,
+    (today+time '09:00') at time zone 'America/Los_Angeles',today+1
+  from local cross join app_private.rotations r join mine s using(kind)
+  where p_now >= ((today+time '09:00') at time zone 'America/Los_Angeles')
+    and app_private.rotation_position(r,today+1)=s.pos
+$$;
+revoke all on function app_private.rotation_notices(uuid,uuid,timestamptz) from public,anon,authenticated,service_role;
+
+create or replace function public.member_inbox_v2(p_read text[] default '{}', p_muted text[] default null)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  account uuid := auth.uid();
+  actor uuid;
+  actor_role public.member_role;
+  actor_group uuid;
+  full_name text;
+  teams jsonb;
+  capabilities text[];
+  manager boolean;
+  can_edit boolean;
+  can_prepare boolean;
+  can_import boolean;
+  operations boolean;
+  group_lead boolean;
+  welcome boolean;
+  seattle date := (now() at time zone 'America/Los_Angeles')::date;
+  week_day date := seattle + (7-extract(isodow from seattle)::int);
+  extra_topics text[] := array['group','family','worship','system'];
+  available text[];
+  muted_extra text[];
+  base jsonb;
+  items jsonb;
+begin
+  if p_muted is not null and (cardinality(p_muted)>9 or
+     not (p_muted <@ (array['bulletin','prayer','duty','access','admin'] || extra_topics))) then
+    raise exception 'invalid topics';
+  end if;
+  -- 106 validates registration, including deleted accounts, before any reads or writes.
+  base := public.member_inbox(p_read,case when p_muted is not null then
+    array(select k from unnest(p_muted) k where not k=any(extra_topics)) end);
+  select m.id,m.role,m.group_id,btrim(m.name),
+    coalesce(m.custom_fields->'ministries','[]'::jsonb) ||
+    jsonb_build_array(m.custom_fields->>'ministry_1',m.custom_fields->>'ministry_2')
+    into strict actor,actor_role,actor_group,full_name,teams
+    from public.members m where m.auth_user_id=account and m.status in ('active','care');
+
+  capabilities := public.my_individual_permissions();
+  manager := actor_role in ('owner','admin');
+  can_edit := manager or 'ministryLead'=any(capabilities);
+  can_prepare := can_edit or actor_role='leader' or capabilities && array['sermons','bulletin','publish','sheetSync'];
+  can_import := can_edit and (manager or 'sheetSync'=any(capabilities));
+  operations := manager or capabilities && array['bulletin','publish','sheetSync']
+    or teams ?| array['예배운영팀','예배 진행팀'];
+  welcome := manager or actor_role='welcome' or 'newFamily'=any(capabilities);
+  group_lead := (actor_role='assistant' and actor_group is not null) or
+    (actor_role in ('owner','admin','leader','staff') and exists(select from public.groups where leader_member_id=actor));
+  available := array_remove(array[case when group_lead then 'group' end, case when welcome then 'family' end,
+    case when can_prepare then 'worship' end,case when actor_role='owner' then 'system' end],null);
+  if p_muted is not null then
+    update app_private.inbox_preferences set ministry_muted=array(select k from unnest(p_muted) k where k=any(extra_topics))
+      where account_id=account and member_id=actor;
+  end if;
+  select ministry_muted into muted_extra from app_private.inbox_preferences where account_id=account and member_id=actor;
+  muted_extra := coalesce(muted_extra,'{}');
+
+  with assignments as materialized (
+    select step,state,updated_at,basis,
+      case when btrim(assignee)='' then null else
+        regexp_replace(btrim(assignee),'[[:space:]]+(형제|자매|목사|장로|집사|간사|순장|팀장)님?$','')=full_name
+        and full_name not in ('','미정','다 함께','다같이','사회자')
+        and not exists(select from public.members where status in ('active','care') and id<>actor and btrim(name)=full_name)
+      end as mine
+    from app_private.worship_tasks where can_prepare and sunday=week_day
+  ), materials as materialized (
+    select snapshot,checked_at from app_private.worship_materials
+    where can_prepare and sunday=week_day
+  ), confirmed as (
+    select a.updated_at from assignments a cross join materials m where a.step='ads'
+      and a.state='done' and a.basis=m.snapshot->>'digest' and not (m.snapshot ?| array['sheetError','sheetPending'])
+  ), events(topic,kind,event_key,at_time,event_date) as (
+    select 'duty',n.kind,n.event_key,n.at_time,n.event_date
+    from app_private.rotation_notices(actor,account,now()) n
+    where not ((base->'muted') ? 'duty')
+    union all
+    select 'group','groupArrival','group:'||a.id,a.occurred_at,null::date
+    from app_private.inbox_arrivals a join public.groups g on g.id=a.group_id
+    join public.members m on m.id=a.member_id and m.group_id=a.group_id
+    where group_lead and m.id<>actor and m.status in ('active','care','new')
+      and m.custom_fields->>'test_account' is distinct from 'true' and m.name<>'알 수 없음'
+      and coalesce(btrim(m.email),'') not ilike '%@merged.local' and g.name not like '%공동체 리더%'
+      and ((actor_role='assistant' and actor_group=a.group_id) or (actor_role<>'assistant' and g.leader_member_id=actor))
+    union all
+    select 'family','familyArrival','family:'||a.id,a.occurred_at,null
+    from app_private.inbox_arrivals a join public.new_family_applicants f on f.id=a.applicant_id
+    where welcome and f.status='new' and f.converted_member_id is null
+    union all
+    select 'worship','sermonReady','sermon:'||week_day,max(s.updated_at),week_day
+    from public.sermon_materials s where can_prepare and s.state='ready' and s.data->>'date'=week_day::text
+      and (operations or exists(select from assignments where mine and step in ('sermonSlides','bulletin')))
+    having count(*)>0
+    union all
+    select 'worship','musicNeeded','music:'||week_day,m.checked_at,week_day from materials m
+    left join assignments t on t.step='music'
+    where not (m.snapshot ?| array['docsError','tab']) and t.state is distinct from 'done'
+      and coalesce(t.mine,teams ? '찬양팀')
+    union all
+    select 'worship','adsReady','ads:'||week_day,c.updated_at,week_day from confirmed c
+    where (operations or exists(select from assignments where mine and step in ('adSlides','bulletin','script')))
+      and not exists(select from assignments where step='script' and mine and state<>'done' and can_import)
+    union all
+    select 'worship','scriptReady','script:'||week_day,greatest(c.updated_at,t.updated_at),week_day
+    from confirmed c join assignments t on t.step='script' and t.mine
+    where can_import and t.state<>'done'
+    union all
+    select 'system','sourceError','source:'||week_day,m.checked_at,week_day from materials m
+    where actor_role='owner' and m.snapshot ?| array['docsError','driveError','sheetError']
+    union all
+    select 'system','prayerFailed','prayerFail:'||seattle,max(updated_at),null
+    from public.prayer_generation_requests where actor_role='owner' and status='failed'
+      and updated_at >= (seattle::timestamp at time zone 'America/Los_Angeles') having count(*)>0
+    union all
+    select 'system','bulletinFailed','bulletinFail:'||seattle,max(updated_at),null
+    from public.bulletin_generation_runs where actor_role='owner' and state='failed'
+      and updated_at >= (seattle::timestamp at time zone 'America/Los_Angeles') having count(*)>0
+    union all
+    select 'system','prayerUsage','usage:'||to_char(seattle,'YYYY-MM'),max(u.created_at),null
+    from public.prayer_api_usage u join public.prayer_generation_requests r on r.id=u.request_id
+    where actor_role='owner' and r.created_at>=now()-interval '30 days' having sum(u.estimated_usd)>=5
+  ), visible as materialized (
+    select * from events where at_time>now()-interval '30 days' and (topic='duty' or topic=any(available)) and not topic=any(muted_extra)
+  ), marked as (
+    insert into app_private.inbox_reads(account_id,member_id,event_key,occurred_at)
+      select account,actor,event_key,at_time from visible where event_key=any(p_read)
+      on conflict do nothing returning event_key
+  ), combined as (
+    select item from jsonb_array_elements(base->'items') item
+    union all
+    select jsonb_build_object('id',v.event_key,'kind',v.kind,'at',v.at_time,'date',v.event_date,
+      'important',false,'prayerId',null,'read',r.event_key is not null or k.event_key is not null)
+    from visible v left join app_private.inbox_reads r
+      on r.account_id=account and r.member_id=actor and r.event_key=v.event_key
+    left join marked k on k.event_key=v.event_key
+  )
+  select coalesce(jsonb_agg(item order by (item->>'at')::timestamptz desc,item->>'id'),'[]'::jsonb)
+    into items from combined;
+  return base || jsonb_build_object('items',items,'available',available,'muted',(base->'muted')||to_jsonb(muted_extra));
+end $$;
+revoke all on function public.member_inbox_v2(text[],text[]) from public,anon,authenticated,service_role;
+grant execute on function public.member_inbox_v2(text[],text[]) to authenticated;
+
+create or replace function public.web_push_claim() returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare
+  batch jsonb;
+begin
+  if not exists(select from app_private.push_devices) then return '[]'; end if;
+  delete from app_private.push_devices d where not exists (
+    select from auth.sessions s join public.members m on m.auth_user_id=s.user_id
+    where s.id=d.session_id and s.user_id=d.account_id and (s.not_after is null or s.not_after>now())
+      and m.id=d.member_id and m.status in ('active','care')
+      and not exists(select from public.deleted_auth_users where auth_user_id=d.account_id)
+  );
+  delete from app_private.push_deliveries where created_at<now()-interval '1 day';
+  with devices as materialized (
+    select d.*,m.role,m.group_id,m.custom_fields,coalesce(p.muted,'{}') muted
+    from app_private.push_devices d
+    join public.members m on m.id=d.member_id and m.auth_user_id=d.account_id and m.status in ('active','care')
+    left join app_private.inbox_preferences p using(account_id,member_id)
+  ), candidates as materialized (
+    select d.id device_id,e.* from devices d cross join lateral (
+      select i.id::text event_key,i.kind,i.occurred_at at_time,
+        case when i.member_id is null then i.kind else 'duty' end topic
+      from app_private.inbox_events i
+      where (i.account_id is null or (i.member_id=d.member_id and i.account_id=d.account_id))
+        and ((i.kind in ('bulletin','worshipDuty') and exists (
+          select from public.bulletin b where b.edition_id=i.source_id and b.published
+            and b.event_date=(select max(event_date) from public.bulletin where published)))
+          or (i.kind in ('prayer','prayerDuty') and exists (select from public.prayer_meetings p where p.id=i.source_id)))
+      union all
+      select n.event_key,n.kind,n.at_time,'duty' from app_private.rotation_notices(d.member_id,d.account_id,now()) n
+      union all
+      select 'group:'||g.id,'group',g.opened_at,'group'
+      from app_private.gatherings g join public.groups t on t.id=g.group_id
+      join public.attendance_events a on a.id=g.event_id and a.title='순모임'
+      where d.groups and g.group_id=d.group_id and t.name not like '%공동체 리더%'
+        and not (d.custom_fields @> '{"test_account":true}')
+        and not g.cancelled and least(g.closes_at,g.expires_at)>now()
+        and not exists(select from app_private.self_checkins c where c.session_id=g.id
+          and c.account=d.account_id and c.member=d.member_id and (c.confirmed_at is not null or c.revoked_at is not null))
+      union all
+      select 'music:'||w.sunday||':'||extract(epoch from w.push_confirmed_at),'music',w.push_confirmed_at,'music'
+      from app_private.worship_music_plans w where d.music and w.ready and exists (
+        select from app_private.worship_team_assignments where member_id=d.member_id and team='music')
+      union all
+      select 'request:'||r.id,'request',r.created_at,'admin' from public.permission_requests r
+        where d.role in ('admin','owner') and r.member_id<>d.member_id and r.status='pending'
+          and (d.role='owner' or (r.previous_role<>'owner' and r.requested_role<>'owner'))
+      union all
+      select 'grant:'||i.id,'request',i.created_at,'admin' from public.individual_permissions i
+        join public.members m on m.id=i.member_id and m.auth_user_id=i.account_id
+        where d.role in ('admin','owner') and i.member_id<>d.member_id and i.status='pending'
+          and (d.role='owner' or m.role<>'owner')
+      union all
+      select 'link:'||l.id,'link',l.created_at,'admin' from public.member_link_requests l
+        join public.members m on m.id=l.requester_member_id
+        where d.role in ('admin','owner') and l.status='pending' and m.status='new' and m.name<>'알 수 없음'
+    ) e
+    left join app_private.push_deliveries prev on prev.device_id=d.id and prev.event_key=e.event_key
+    where e.at_time>d.created_at and e.at_time between now()-interval '2 hours' and now()
+      and not (e.topic=any(d.muted))
+      and not exists(select from app_private.inbox_reads r where r.member_id=d.member_id
+        and r.account_id=d.account_id and r.event_key=e.event_key)
+      and (prev.claim is null or (not prev.finished and prev.leased_until<=now() and prev.attempts<3))
+    order by e.at_time,d.id,e.event_key limit 100
+  ), claimed as (
+    insert into app_private.push_deliveries as q(device_id,event_key)
+    select device_id,event_key from candidates
+    on conflict(device_id,event_key) do update set claim=excluded.claim,
+      leased_until=excluded.leased_until,attempts=q.attempts+1
+    where not q.finished and q.leased_until<=now() and q.attempts<3
+    returning device_id,event_key,claim
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('claim',c.claim,'locale',d.locale,'kind',e.kind,
+    'tag',md5(c.device_id::text||c.event_key),'endpoint',d.endpoint,'keys',d.keys)),'[]')
+    into batch from claimed c join candidates e using(device_id,event_key) join devices d on d.id=c.device_id;
+  return batch;
+end $$;
+revoke all on function public.web_push_claim() from public,anon,authenticated,service_role;
+grant execute on function public.web_push_claim() to service_role;
+
+-- 158_rotation_roster_only.sql
+-- A name-only turn belongs to a member, never to a login. Access, swaps and
+-- notifications continue to use rotation_people and the saved account match.
+alter table app_private.rotation_seats alter column account drop not null;
+
+create function app_private.rotation_roster_people()
+returns table(member uuid,account uuid,label text,manager boolean,scope text)
+language sql stable set search_path='' as $$
+  select * from app_private.rotation_people()
+  union all
+  select m.id,null::uuid,m.name::text,false,
+    case when to_regclass('role_lab_sync.applied') is null then 'app'
+      else m.custom_fields->>'role_lab_run' end
+  from public.members m
+  where m.auth_user_id is null and m.status in ('active','care')
+    and exists(select from app_private.space_policy where enabled)
+    and (to_regclass('role_lab_sync.applied') is null or
+      (m.custom_fields->>'role_lab'='true' and nullif(m.custom_fields->>'role_lab_run','') is not null))
+$$;
+revoke all on function app_private.rotation_roster_people() from public,anon,authenticated,service_role;
+
+create or replace function public.rotation_candidates(p_kind text,p_query text) returns jsonb
+language plpgsql security definer set search_path='' as $$
+begin
+  if p_kind is null or p_kind not in ('prayer','qt') or app_private.rotation_editor(p_kind) is not true
+    or coalesce(length(btrim(p_query)),0) not between 2 and 60 then
+    raise exception 'forbidden' using errcode='42501';
+  end if;
+  return (select coalesce(jsonb_agg(row_to_json(t)),'[]') from (
+    select p.member as id,p.label as name,p.manager,p.account is null as "rosterOnly",g.name as "group"
+    from app_private.rotation_roster_people() p join public.members m on m.id=p.member
+    left join public.groups g on g.id=m.group_id
+    where p.scope=(select scope from app_private.rotation_people() where account=auth.uid())
+      and strpos(lower(p.label),lower(btrim(p_query)))>0
+    order by p.label,p.member limit 15
+  ) t);
+end $$;
+revoke all on function public.rotation_candidates(text,text) from public,anon,authenticated,service_role;
+grant execute on function public.rotation_candidates(text,text) to authenticated;
+
+create or replace function public.member_rotations(p_summary boolean default false) returns jsonb
+language plpgsql stable security definer set search_path='' as $$
+declare
+  today date := (now() at time zone 'America/Los_Angeles')::date;
+  actor uuid;
+  viewer_manager boolean;
+  r app_private.rotations;
+  start_day date;
+  focus_day date;
+  summary jsonb;
+  mine integer;
+  turns jsonb;
+  next_day date;
+  result jsonb := '[]';
+  setup jsonb := '[]';
+begin
+  select p.member,p.manager into actor,viewer_manager from app_private.rotation_people() p where p.account=auth.uid();
+  if actor is null then raise exception 'forbidden' using errcode='42501'; end if;
+  if viewer_manager and not p_summary then
+    select coalesce(jsonb_agg(k),'[]') into setup from unnest(array['prayer','qt']) k
+      where not exists(select from app_private.rotations a where a.kind=k);
+  end if;
+  for r in select a.* from app_private.rotations a join app_private.rotation_seats s using(kind)
+    where s.member=actor and s.account=auth.uid() order by a.kind
+  loop
+    select pos into mine from app_private.rotation_seats where kind=r.kind and member=actor;
+    start_day := r.starts+7*greatest(0,(today-r.starts+6)/7);
+    -- Exchanges are bounded to a year. One additional cycle guarantees a next turn.
+    select min(d) into next_day from (
+      select start_day+7*i d from generate_series(0,52+r.size) i
+      where app_private.rotation_position(r,start_day+7*i)=mine order by i limit 1
+    ) days;
+    -- Prayer changes after Sunday. A QT turn runs through the day before the next handoff.
+    focus_day := case when r.kind='qt' and start_day>today and start_day>r.starts
+      then start_day-7 else start_day end;
+    select jsonb_build_object('kind',r.kind,'next',next_day,
+      'upcoming',focus_day>today+(case when r.kind='prayer' then 6 else 0 end),
+      'pair',jsonb_agg(jsonb_build_object('day',focus_day+7*i,'name',p.label) order by i))
+      into summary
+    from generate_series(0,1) i
+    join app_private.rotation_seats s on s.kind=r.kind and s.pos=app_private.rotation_position(r,focus_day+7*i)
+    left join app_private.rotation_roster_people() p on p.member=s.member and (s.account is null or p.account=s.account);
+    if p_summary then
+      result := result || summary;
+    else
+      select jsonb_agg(jsonb_build_object('day',start_day+7*i,'pos',
+        app_private.rotation_position(r,start_day+7*i)) order by i) into turns
+      from generate_series(case when r.kind='qt' then -least(52,(start_day-r.starts)/7) else 0 end,
+        greatest(52,r.size,(next_day-start_day)/7)) i;
+      result := result || (summary || jsonb_build_object('mine',mine,
+        'revision',r.revision,'turns',turns,'editor',app_private.rotation_editor(r.kind),
+        'canRequest',exists(select from app_private.rotation_seats s join app_private.rotation_people() p using(member,account)
+          where s.kind=r.kind and s.pos<>mine and p.manager),
+        'requests',(select coalesce(jsonb_agg(jsonb_build_object('id',q.id,'requester',q.requester,
+          'partner',q.partner,'original',q.original,'proposed',q.proposed) order by q.created_at),'[]')
+          from app_private.rotation_requests q where q.kind=r.kind and least(q.original,q.proposed)>=today
+          and (viewer_manager or q.requester=mine)),
+        'people',(select jsonb_agg(jsonb_build_object('id',s.member,'name',p.label,
+          'rosterOnly',s.account is null,'manager',s.account is not null and viewer_manager and p.manager) order by s.pos)
+          from app_private.rotation_seats s left join app_private.rotation_roster_people() p on p.member=s.member and (s.account is null or p.account=s.account)
+          where s.kind=r.kind)));
+    end if;
+  end loop;
+  return jsonb_build_object('today',today,'lists',result,'setup',setup);
+end $$;
+revoke all on function public.member_rotations(boolean) from public,anon,authenticated,service_role;
+grant execute on function public.member_rotations(boolean) to authenticated;
+
+create or replace function public.save_rotation(p_kind text,p_revision integer,p_start date,p_members uuid[],p_consent boolean)
+returns void language plpgsql security definer set search_path='' as $$
+declare
+  today date := (now() at time zone 'America/Los_Angeles')::date;
+  r app_private.rotations;
+  n integer := cardinality(p_members);
+  actor_scope text;
+begin
+  if p_kind is null or p_kind not in ('prayer','qt') or n is null or n not between 2 and 100
+    or n<>(select count(distinct id) from unnest(p_members) id)
+    or p_start is null or p_start not between today-(case when p_kind='qt' and p_revision=0 then 6 else 0 end) and today+365
+    or (p_kind='prayer' and extract(isodow from p_start)<>7) then raise exception 'invalid list'; end if;
+  if app_private.rotation_editor(p_kind) is not true then raise exception 'forbidden' using errcode='42501'; end if;
+  select * into r from app_private.rotations where kind=p_kind for update;
+  if app_private.rotation_editor(p_kind) is not true then raise exception 'forbidden' using errcode='42501'; end if;
+  if coalesce(r.revision,0) is distinct from p_revision then raise exception 'stale'; end if;
+  select scope into actor_scope from app_private.rotation_people() where account=auth.uid();
+  if p_revision=0 then
+    insert into app_private.rotations values(p_kind,p_start,1,n);
+  else
+    if p_consent is not true then raise exception 'consent required'; end if;
+    if exists(select from app_private.rotation_requests where kind=p_kind and least(original,proposed)>=today)
+      then raise exception 'pending'; end if;
+    update app_private.rotations set starts=p_start,size=n,revision=revision+1 where kind=p_kind;
+    delete from app_private.rotation_seats where kind=p_kind;
+  end if;
+  insert into app_private.rotation_seats(kind,pos,member,account)
+    select p_kind,x.i,p.member,p.account from unnest(p_members) with ordinality x(id,i)
+    join app_private.rotation_roster_people() p on p.member=x.id and p.scope=actor_scope;
+  if (select count(*) from app_private.rotation_seats where kind=p_kind)<>n then raise exception 'invalid participant'; end if;
+  if not exists(select from app_private.rotation_seats s join app_private.rotation_people() p using(member,account)
+    where s.kind=p_kind and p.manager) then raise exception 'manager required'; end if;
+  insert into app_private.rotation_updates(kind,member,account,day)
+    select kind,member,account,p_start+7*(pos-1) from app_private.rotation_seats where kind=p_kind and account is not null;
+  perform public.record_audit_log('rotation.save','rotations',null,null,null,'{}');
+end $$;
+revoke all on function public.save_rotation(text,integer,date,uuid[],boolean) from public,anon,authenticated,service_role;
+grant execute on function public.save_rotation(text,integer,date,uuid[],boolean) to authenticated;
+
+-- 159_worship_draft_ai.sql
+-- Allow only an explicit, quota-limited AI request for the current saved draft.
+-- Existing confirmed-only claim and all publication/roster permissions stay unchanged.
+create function public.claim_worship_draft_edit(p_day date,p_source text,p_revision integer)
+returns void language plpgsql security definer set search_path='' as $$
+declare
+  board jsonb;
+  today date := (now() at time zone 'America/Los_Angeles')::date;
+  edition app_private.announcement_weeks;
+begin
+  if auth.uid() is null or p_day is null or p_day not between today and today+6
+    or extract(isodow from p_day)<>7 or p_source is null
+    or p_revision is null or p_revision<0 then
+    raise exception 'forbidden' using errcode='42501';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('worship-edit:'||auth.uid()::text,0));
+  perform pg_advisory_xact_lock(84001,p_day-date '2000-01-01');
+  board:=public.worship_week(p_day);
+  if board->>'editor' is distinct from 'true' or board->>'canImport' is distinct from 'true'
+    or board#>>'{basis,script}' is null or board#>>'{materials,sheetPending}'='true'
+    or p_source is distinct from ('draft:'||coalesce(board->>'sourceRevision','0')||':'||(board#>>'{basis,script}'))
+    or coalesce(board#>>'{tasks,script,revision}','0') is distinct from p_revision::text
+    or board->>'advertisementsConfirmed'='true' then
+    raise exception 'forbidden' using errcode='42501';
+  end if;
+  if board#>>'{materials,managedAds}'='true' then
+    -- A pending managed edition has no approved digest; a revision must exist.
+    select * into edition from app_private.announcement_weeks where sunday=p_day;
+    if not found or edition.digest is not null or edition.revision<1
+      or coalesce(board->>'sourceRevision','0')='0'
+      or ('read'=any(app_private.announcement_permissions(app_private.worship_assignment_actor()))) is not true then
+      raise exception 'forbidden' using errcode='42501';
+    end if;
+  elsif board#>>'{materials,digest}' is null or board#>>'{materials,sheetError}'='true'
+      or (board#>>'{tasks,ads,state}'='done' and board#>>'{tasks,ads,basis}'=board#>>'{materials,digest}') then
+    raise exception 'forbidden' using errcode='42501';
+  end if;
+  if (select count(*) from public.audit_logs where action='worship.ai.request'
+    and actor_auth_user_id=auth.uid() and created_at>now()-interval '1 hour')>=12 then
+    raise exception 'rate_limit';
+  end if;
+  perform public.record_audit_log('worship.ai.request','worship_tasks',null,null,null,
+    jsonb_build_object('sunday',p_day,'stage','draft'));
+end $$;
+revoke all on function public.claim_worship_draft_edit(date,text,integer) from public,anon,authenticated,service_role;
+grant execute on function public.claim_worship_draft_edit(date,text,integer) to authenticated;
+
+-- 160_bible_story_avatars.sql
+create or replace function app_private.is_member_avatar_preset(p_preset text)
+returns boolean language sql immutable set search_path = '' as $$
+  select base_preset in (
+    'default', 'cross', 'church', 'bible', 'fish', 'wheat', 'grapes',
+    'heart', 'prayer', 'flame', 'sunrise', 'rainbow', 'anchor', 'crown',
+    'star', 'gift', 'praise', 'shield', 'footsteps', 'lamp', 'sprout',
+    'bible-noah', 'bible-moses', 'bible-david', 'bible-daniel', 'bible-esther',
+    'bible-ruth', 'bible-jonah', 'bible-peter', 'bible-mary', 'bible-joseph',
+    'bible-lamb', 'bible-dove', 'bible-lion', 'bible-fish', 'bible-ark',
+    'bible-bible', 'bible-lamp', 'bible-crown', 'bible-cross', 'bible-anchor',
+    'bible-shepherd', 'bible-abraham', 'bible-miriam', 'bible-samuel', 'bible-joshua',
+    'bible-deborah', 'bible-hannah', 'bible-elijah', 'bible-lydia', 'bible-paul',
+    'bible-nativity', 'bible-redsea', 'bible-burningbush', 'bible-ladder', 'bible-loaves',
+    'bible-zacchaeus', 'bible-water', 'bible-homecoming', 'bible-tomb', 'bible-covenant',
+    'newave-vocal', 'newave-guitar', 'newave-keys', 'newave-drums', 'newave-violin',
+    'newave-prayer', 'newave-scripture', 'newave-message', 'newave-worship', 'newave-sound',
+    'newave-welcome', 'newave-camera', 'newave-journal', 'newave-coffee', 'newave-bread',
+    'newave-seedling', 'newave-heart', 'newave-cross', 'newave-flowers', 'newave-lantern',
+    'creation-corgi', 'creation-cat', 'creation-rabbit', 'creation-fox', 'creation-bear',
+    'creation-penguin', 'creation-otter', 'creation-owl', 'creation-deer', 'creation-turtle',
+    'creation-sunflower', 'creation-maple', 'creation-cactus', 'creation-mushroom', 'creation-mountain',
+    'creation-wave', 'creation-moon', 'creation-cloud', 'creation-snowflake', 'creation-blossom',
+    'everyday-paint', 'everyday-headphones', 'everyday-soccer', 'everyday-basketball', 'everyday-bicycle',
+    'everyday-backpack', 'everyday-telescope', 'everyday-film', 'everyday-chess', 'everyday-origami',
+    'everyday-teapot', 'everyday-strawberry', 'everyday-bento', 'everyday-donut', 'everyday-icecream',
+    'everyday-clock', 'everyday-umbrella', 'everyday-puzzle', 'everyday-letter', 'everyday-popcorn'
+  ) and p_preset in (base_preset, base_preset || ':thin', base_preset || ':bold', base_preset || ':double')
+  from (select split_part(p_preset, ':', 1) as base_preset) as avatar;
+$$;
+revoke all on function app_private.is_member_avatar_preset(text) from public, anon, authenticated, service_role;
+
+-- 161_member_profile_card.sql
+-- Return one small public-to-members projection, never a list or arbitrary custom fields.
+create function public.member_profile_card(p_id uuid default null, p_name text default null)
+returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare
+  result jsonb;
+begin
+  if auth.uid() is null or public.is_registered_member() is not true
+    or exists (select 1 from public.deleted_auth_users where auth_user_id = auth.uid()) then
+    raise exception 'profile_card_forbidden' using errcode = '42501';
+  end if;
+  if (p_id is null) = (p_name is null) or length(btrim(p_name)) not between 1 and 100 then
+    return null;
+  end if;
+
+  -- Some existing screens have names only. Never use the first of two namesakes.
+  with candidates as (
+    select m.id, m.name, m.group_id, m.custom_fields as fields, m.auth_user_id
+    from public.members m
+    where m.status in ('active', 'care') and coalesce(m.email, '') not ilike '%@merged.local'
+      and (m.id = p_id or (p_id is null and m.name = btrim(p_name)))
+    limit 2
+  )
+  select jsonb_build_object(
+    'name', c.name, 'group', g.name,
+    'avatar', jsonb_build_object('kind', 'preset', 'preset',
+      case when c.fields->'profile_avatar'->>'kind' = 'preset'
+        and app_private.is_member_avatar_preset(c.fields->'profile_avatar'->>'preset')
+      then c.fields->'profile_avatar'->>'preset' else 'default' end),
+    'ministries', coalesce((
+      select jsonb_agg(value order by ordinal)
+      from jsonb_array_elements(
+        (case when jsonb_typeof(c.fields->'ministries') = 'array' then c.fields->'ministries'
+          else jsonb_build_array(c.fields->'ministries') end)
+        || jsonb_build_array(c.fields->'ministry_1', c.fields->'ministry_2')
+      ) with ordinality as ministry(value, ordinal)
+      where jsonb_typeof(value) = 'string' and length(value #>> '{}') between 1 and 80
+    ), '[]'::jsonb),
+    'message', n.message
+  ) into result
+  from candidates c
+    left join public.groups g on g.id = c.group_id
+    left join public.member_status_messages n on n.member_id = c.id
+  where (select count(*) from candidates) = 1
+    and not (coalesce(c.fields, '{}'::jsonb) @> '{"test_account":true}')
+    and not exists (select 1 from public.deleted_auth_users d where d.auth_user_id = c.auth_user_id);
+  return result;
+end;
+$$;
+revoke all on function public.member_profile_card(uuid,text) from public,anon,authenticated,service_role;
+grant execute on function public.member_profile_card(uuid,text) to authenticated;
+
+-- 162_worship_music_editors.sql
+-- A short lease, never a lock. Only the signed-in editor can announce themselves.
+create table app_private.worship_music_editors (
+  sunday date not null,
+  member_id uuid not null references public.members(id) on delete cascade,
+  session_id uuid not null,
+  expires_at timestamptz not null,
+  primary key (sunday,member_id)
+);
+alter table app_private.worship_music_editors enable row level security;
+revoke all on app_private.worship_music_editors from public,anon,authenticated,service_role;
+
+create function public.worship_music_editors(p_day date,p_session uuid,p_active boolean)
+returns text[] language plpgsql security definer set search_path='' as $$
+declare actor uuid := (app_private.worship_music_actor()).id;
+begin
+  if actor is null then raise exception 'forbidden' using errcode='42501'; end if;
+  if p_session is null or p_active is null or app_private.bulletin_worship_sync_open(p_day) is not true
+    then raise exception 'week_read_only'; end if;
+
+  delete from app_private.worship_music_editors where expires_at<=now();
+  if not p_active then
+    delete from app_private.worship_music_editors
+      where sunday=p_day and member_id=actor and session_id=p_session;
+    return '{}'::text[];
+  end if;
+  insert into app_private.worship_music_editors(sunday,member_id,session_id,expires_at)
+    values(p_day,actor,p_session,now()+interval '60 seconds')
+    on conflict(sunday,member_id) do update
+      set session_id=excluded.session_id,expires_at=excluded.expires_at;
+  return array(
+    select m.name from app_private.worship_music_editors e
+    join public.members m on m.id=e.member_id
+    where e.sunday=p_day and e.member_id<>actor and e.expires_at>now()
+      and m.status in ('active','care') and m.auth_user_id is not null
+      and not exists(select from public.deleted_auth_users d where d.auth_user_id=m.auth_user_id)
+      and (m.role in ('owner','admin')
+        or exists(select from app_private.worship_team_assignments a where a.member_id=m.id and a.team='music')
+        or exists(select from public.individual_permissions p
+          where p.member_id=m.id and p.account_id=m.auth_user_id and p.capability='ministryLead'
+            and p.status='granted' and (p.expires_on is null or p.expires_on>=(now() at time zone 'America/Los_Angeles')::date)))
+    order by m.name,m.id
+  );
+end $$;
+revoke all on function public.worship_music_editors(date,uuid,boolean) from public,anon,authenticated,service_role;
+grant execute on function public.worship_music_editors(date,uuid,boolean) to authenticated;
+
+-- 163_worship_song_segue.sql
+-- A segue belongs to the boundary after a song, never to the last song.
+create or replace function public.save_worship_music_plan(p_day date,p_version integer,p_ready boolean,p_songs jsonb,p_memo text)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  actor uuid;
+  current_plan jsonb;
+  song jsonb;
+  field text;
+  song_link text;
+  lyric jsonb;
+  lyric_label text;
+  lyric_labels text[];
+  next_version integer;
+begin
+  actor:=(app_private.worship_music_actor()).id;
+  if actor is null then raise exception 'forbidden' using errcode='42501'; end if;
+  if p_day is null or p_day not between date '2000-01-01' and date '2099-12-31'
+    or extract(isodow from p_day)<>7 or p_version is null or p_version<0 or p_ready is null or p_memo is null
+    or length(p_memo)>1000 or jsonb_typeof(p_songs) is distinct from 'array'
+    or octet_length(p_songs::text)>512000 then raise exception 'invalid_input'; end if;
+  if jsonb_array_length(p_songs)>20 or (p_ready and jsonb_array_length(p_songs)=0)
+    then raise exception 'invalid_input'; end if;
+  if (p_songs -> -1) ? 'segue' then raise exception 'invalid_input'; end if;
+  for song in select value from jsonb_array_elements(p_songs) loop
+    if jsonb_typeof(song) is distinct from 'object' then raise exception 'invalid_input'; end if;
+    if exists(select from jsonb_object_keys(song) k where k not in ('title','key','flow','scoreUrl','referenceUrl','partLyrics','segue'))
+      then raise exception 'invalid_input'; end if;
+    foreach field in array array['title','key','flow','scoreUrl','referenceUrl'] loop
+      if jsonb_typeof(song->field) is distinct from 'string' then raise exception 'invalid_input'; end if;
+    end loop;
+    if length(btrim(song->>'title')) not between 1 and 120 or length(song->>'key')>12
+      or length(song->>'flow')>300 then raise exception 'invalid_input'; end if;
+    foreach song_link in array array[song->>'scoreUrl',song->>'referenceUrl'] loop
+      if song_link<>'' and (length(song_link)>2000 or song_link ~ '[[:space:][:cntrl:]]' or strpos(song_link,chr(92))>0
+        or song_link !~ '^https://[A-Za-z0-9][A-Za-z0-9.-]*([/?#].*)?$')
+        then raise exception 'invalid_input'; end if;
+    end loop;
+    if song ? 'segue' and song->'segue' <> 'true'::jsonb then raise exception 'invalid_input'; end if;
+    if song ? 'partLyrics' then
+      if jsonb_typeof(song->'partLyrics') is distinct from 'array' then raise exception 'invalid_input'; end if;
+      if jsonb_array_length(song->'partLyrics')>48 then raise exception 'invalid_input'; end if;
+      lyric_labels:='{}'::text[];
+      for lyric in select value from jsonb_array_elements(song->'partLyrics') loop
+        if jsonb_typeof(lyric->'label') is distinct from 'string' or jsonb_typeof(lyric->'text') is distinct from 'string'
+          or lyric is distinct from jsonb_build_object('label',lyric->'label','text',lyric->'text')
+          then raise exception 'invalid_input'; end if;
+        lyric_label:=lyric->>'label';
+        if length(lyric_label) not between 1 and 300 or lyric_label<>btrim(lyric_label)
+          or strpos(lyric_label,'→')>0 or strpos(lyric_label,'->')>0
+          or strpos(lyric_label,chr(10))>0 or strpos(lyric_label,chr(13))>0
+          or lyric_label=any(lyric_labels) or length(lyric->>'text')>2000
+          then raise exception 'invalid_input'; end if;
+        lyric_labels:=array_append(lyric_labels,lyric_label);
+      end loop;
+    end if;
+  end loop;
+
+  perform pg_advisory_xact_lock(84001,p_day-date '2000-01-01');
+  -- Assignment changes lock the same member row. Recheck after acquiring it.
+  perform 1 from public.members where id=actor for share;
+  if (app_private.worship_music_actor()).id is distinct from actor then raise exception 'forbidden' using errcode='42501'; end if;
+  current_plan:=app_private.worship_music_view(p_day);
+  if current_plan->>'editable' <> 'true' then raise exception 'week_read_only'; end if;
+  if p_version<>(current_plan->>'version')::integer then raise exception 'changed' using errcode='40001'; end if;
+  if p_version>0 and (current_plan->>'ready')::boolean=p_ready and current_plan->'songs'=p_songs
+    and current_plan->>'memo'=btrim(p_memo) then return current_plan; end if;
+  next_version:=p_version+1;
+
+  insert into app_private.worship_music_plans(sunday,revision,ready,songs,memo)
+  values(p_day,next_version,p_ready,p_songs,btrim(p_memo))
+  on conflict(sunday) do update set revision=excluded.revision,ready=excluded.ready,songs=excluded.songs,memo=excluded.memo;
+
+  insert into app_private.worship_tasks(sunday,step,state,assignee,note,basis,updated_by)
+  values(p_day,'music',case when p_ready then 'done' else 'working' end,'','','native-music:'||next_version,actor)
+  on conflict(sunday,step) do update set state=excluded.state,basis=excluded.basis,updated_by=excluded.updated_by,
+    revision=app_private.worship_tasks.revision+1,updated_at=now();
+
+  perform public.record_audit_log('worship.music.save','worship_music_plans',null,null,null,
+    jsonb_build_object('sunday',p_day,'revision',next_version,'ready',p_ready,'songCount',jsonb_array_length(p_songs)));
+  return app_private.worship_music_view(p_day);
+end $$;
+revoke all on function public.save_worship_music_plan(date,integer,boolean,jsonb,text) from public,anon,authenticated,service_role;
+grant execute on function public.save_worship_music_plan(date,integer,boolean,jsonb,text) to authenticated;
+
+-- 164_worship_task_access.sql
+create or replace function app_private.worship_week_for_viewer(p_day date, p_step text default null,
+  p_revision integer default null, p_state text default null,
+  p_assignee text default '', p_note text default '', p_script text default null,
+  p_materials jsonb default null, p_basis text default null, p_host jsonb default null,
+  p_review uuid default null, p_history boolean default false, p_before integer default null,p_team text default null)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  actor public.members;
+  permissions text[] := coalesce(public.my_individual_permissions(),'{}');
+  editor boolean;
+  limited boolean := false;
+  teams text[] := '{}';
+  duties text[] := '{}';
+  writable text[] := '{}';
+  detail_steps text[] := '{}';
+  saved app_private.worship_tasks;
+  src app_private.worship_materials;
+  snapshot jsonb;
+  local_day date := (now() at time zone 'America/Los_Angeles')::date;
+  current_sunday date := local_day + (7-extract(isodow from local_day)::integer);
+  next_open boolean;
+  sermon text;
+  sermon_ref text;
+  sermon_info jsonb;
+  import_allowed boolean;
+  issue text;
+  issue_ref text;
+  refs jsonb;
+  k text;
+  team_steps text[];
+  material_keys text[];
+begin
+  select * into actor from public.members where auth_user_id=auth.uid() and status in ('active','care')
+    and not exists(select from public.deleted_auth_users where auth_user_id=auth.uid());
+  if not found then raise exception 'forbidden' using errcode='42501'; end if;
+  editor := actor.role in ('owner','admin') or 'ministryLead'=any(permissions);
+  import_allowed := editor and (actor.role in ('owner','admin') or 'sheetSync'=any(permissions));
+  -- Serialize a scoped save with duty replacement and team removal. Re-read
+  -- eligibility after the locks, not from the client or a free-text assignee.
+  if not editor and p_step is not null then
+    perform pg_advisory_xact_lock_shared(84002,1);
+    perform 1 from public.members where id=actor.id for share;
+    actor:=app_private.worship_assignment_actor();
+    if actor.id is null then raise exception 'forbidden' using errcode='42501'; end if;
+    permissions:=coalesce(public.my_individual_permissions(),'{}');
+  end if;
+  if p_team is null and not editor then
+    teams:=array(select a.team from app_private.worship_team_assignments a where a.member_id=actor.id);
+    duties:=array(select d.task from app_private.active_worship_duties(actor) d where d.day=p_day);
+    limited:=actor.role<>'leader' and not (permissions && array['sermons','bulletin','publish','sheetSync']);
+    if limited and not (teams && array['service','music'] or cardinality(duties)>0 or 'pastoral'=any(permissions))
+      then raise exception 'forbidden' using errcode='42501'; end if;
+    detail_steps:=duties;
+    if 'service'=any(teams) then detail_steps:=detail_steps || array['sermonSlides','adSlides','ads','bulletin']; end if;
+    if 'music'=any(teams) then detail_steps:=array_append(detail_steps,'music'); end if;
+    if 'sermons'=any(permissions) then detail_steps:=array_append(detail_steps,'sermon'); end if;
+    if p_day>=current_sunday then
+      writable:=array(select step from unnest(array['music','sermon','sermonSlides','adSlides','script']) step
+        where step=any(detail_steps) and (step<>'script' or p_day=current_sunday));
+    end if;
+  end if;
+  if p_team is not null then
+    if not exists (select from app_private.worship_team_assignments a where a.member_id=actor.id and a.team=p_team)
+      or p_step is not null or p_materials is not null or p_history then
+      raise exception 'forbidden' using errcode='42501';
+    end if;
+    editor:=false;
+    import_allowed:=false;
+    team_steps:=case p_team when 'music' then array['music'] when 'service' then array['ads','sermonSlides','adSlides','bulletin']
+      else '{}'::text[] end;
+    material_keys:=case p_team when 'music' then array['tab','docsError']
+      when 'service' then array['folder','sermonZip','adsZip','driveError','digest','count','sheetError','sheetIssue','sheetPending']
+      else '{}'::text[] end;
+
+  end if;
+  if p_day is null or p_day not between date '2000-01-01' and date '2099-12-31'
+    or extract(isodow from p_day)<>7 then raise exception 'invalid_day'; end if;
+
+  -- Music has a separate versioned save RPC. Only a manager can attach a
+  -- material snapshot, review history, publish a script or change approval.
+  if not editor and (p_materials is not null or p_history or (p_step is not null and (
+      not (p_step=any(writable)) or p_step='music' or p_review is not null
+      or (p_step='script' and (p_state is distinct from 'review' or p_script is null))
+      or (p_step<>'script' and (p_script is not null or p_host is not null))
+    ))) then
+    raise exception 'forbidden' using errcode='42501';
+  end if;
+  if p_step is not null or p_materials is not null then
+    perform pg_advisory_xact_lock(84001,p_day-date '2000-01-01');
+  end if;
+  -- Serialize the access decision with a simultaneous close or re-open.
+  next_open := exists(select from app_private.worship_early_openings where sunday=current_sunday+7);
+  if p_day>current_sunday and (p_day<>current_sunday+7 or not next_open) then
+    raise exception 'week_locked';
+  end if;
+  if p_day<current_sunday and (p_step is not null or p_materials is not null) then
+    raise exception 'week_read_only';
+  end if;
+  select * into src from app_private.worship_materials where sunday=p_day;
+  if p_materials is not null then
+    if p_step is not null or
+       jsonb_typeof(p_materials)<>'object' or octet_length(p_materials::text)>1024 then raise exception 'invalid'; end if;
+    if p_revision is distinct from coalesce(src.revision,0) then raise exception 'changed'; end if;
+    for k in select jsonb_object_keys(p_materials) loop
+      if not (case
+        when k in ('docsError','driveError','sheetError') then p_materials->k='true'::jsonb
+        when k='sheetId' then jsonb_typeof(p_materials->k)='number' and p_materials->>k ~ '^(0|[1-9][0-9]{0,9})$'
+        when k='sheetIssue' then p_materials ? 'sheetError' and p_materials->>k in ('wrong_week','ambiguous_link','no_opening','layout')
+        when k in ('tab','folder') then jsonb_typeof(p_materials->k)='string' and p_materials->>k ~ '^[a-zA-Z0-9_.-]{1,160}$'
+        when k in ('sermonZip','adsZip','digest') then jsonb_typeof(p_materials->k)='string' and p_materials->>k ~ '^[a-f0-9]{64}$'
+        when k='count' then jsonb_typeof(p_materials->k)='number' and p_materials->>k ~ '^([1-9]|[1-4][0-9]|50)$'
+        else false end) then raise exception 'invalid'; end if;
+    end loop;
+    if p_day>current_sunday then
+      -- The live announcement sheet cannot be attributed to another week.
+      if p_materials ?| array['sheetError','sheetId','sheetIssue','digest','count'] then raise exception 'invalid'; end if;
+      snapshot:=p_materials || '{"sheetPending":true}'::jsonb;
+    else
+      if not (p_materials ? 'sheetError' or p_materials ?& array['digest','count']) then raise exception 'invalid'; end if;
+      snapshot:=p_materials;
+    end if;
+    -- Failed checks retain prior evidence, visibly flagged as unverified.
+    if snapshot ? 'sheetError' then
+      snapshot:=snapshot || jsonb_build_object('digest',src.snapshot->'digest','count',src.snapshot->'count',
+        'sheetId',coalesce(snapshot->'sheetId',src.snapshot->'sheetId'));
+    end if;
+    if snapshot ? 'docsError' then snapshot:=snapshot || jsonb_build_object('tab',src.snapshot->'tab'); end if;
+    if snapshot ? 'driveError' then
+      snapshot:=snapshot || jsonb_build_object('folder',src.snapshot->'folder',
+        'sermonZip',src.snapshot->'sermonZip','adsZip',src.snapshot->'adsZip');
+    end if;
+    insert into app_private.worship_materials(sunday,revision,snapshot)
+      values(p_day,p_revision+1,jsonb_strip_nulls(snapshot))
+      on conflict(sunday) do update set revision=excluded.revision,snapshot=excluded.snapshot,checked_at=now()
+      returning * into src;
+    perform public.record_audit_log('worship.sync','worship_materials',null,null,null,
+      jsonb_build_object('sunday',p_day,'revision',src.revision));
+  end if;
+  snapshot:=src.snapshot;
+  if p_team is null or p_team='service' then
+    select state,id::text||':'||version,
+      case when editor and (actor.role in ('owner','admin') or 'sermons'=any(permissions))
+        then jsonb_build_object('title',data->>'title','passage',data->>'passage') end
+      into sermon,sermon_ref,sermon_info
+      from public.sermon_materials where data->>'date'=to_char(p_day,'YYYY-MM-DD')
+      order by (state='ready') desc,updated_at desc,id limit 1;
+    select case when published and (draft_content is null or
+      (draft_content=content and draft_title is not distinct from title)) then 'published' else 'draft' end,
+      version::text into issue,issue_ref from public.bulletin where event_date=p_day;
+  end if;
+  refs:=jsonb_strip_nulls(jsonb_build_object(
+    'sermon',md5(sermon_ref),'music',snapshot->>'tab','ads',snapshot->>'digest',
+    'script',md5(jsonb_build_array(p_day,sermon_ref,snapshot->>'digest')::text),
+    'sermonSlides',md5(jsonb_build_array(sermon_ref,snapshot->>'sermonZip')::text),
+    'adSlides',md5(jsonb_build_array(snapshot->>'digest',snapshot->>'adsZip')::text),
+    'bulletin',md5(jsonb_build_array(sermon_ref,issue_ref,snapshot->>'tab',snapshot->>'digest')::text)));
+  if p_step is not null then
+    if not editor and p_step in ('sermonSlides','adSlides') and p_state='done'
+      and (snapshot is null or snapshot ? 'driveError' or
+        nullif(snapshot->>(case p_step when 'sermonSlides' then 'sermonZip' else 'adsZip' end),'') is null)
+      then raise exception 'file_required'; end if;
+    if p_state='done' and p_basis is distinct from refs->>p_step then raise exception 'changed'; end if;
+    if p_state='done' and ((p_step='ads' and snapshot->>'digest' is null)
+      or (p_day>current_sunday and p_step in ('ads','adSlides','script','bulletin'))) then
+      raise exception 'check_ads';
+    end if;
+    if p_host is not null and (p_step<>'script' or jsonb_typeof(p_host)<>'object'
+      or octet_length(p_host::text)>20000) then raise exception 'invalid'; end if;
+    if p_state='done' and p_step in ('ads','adSlides','script','bulletin') and snapshot is not null and
+      (snapshot ? 'sheetError' or (p_step<>'ads' and not exists (
+        select from app_private.worship_tasks where sunday=p_day and step='ads' and state='done' and basis=snapshot->>'digest'
+      ))) then raise exception 'check_ads'; end if;
+    if p_step='script' and p_state='done' then
+      if not import_allowed or p_day not between local_day and local_day+6 or snapshot->>'digest' is null
+        or not exists (select from app_private.worship_tasks t where t.sunday=p_day and t.step='script'
+          and t.revision=p_revision and t.state='review' and t.review_id=p_review and t.reviewer=auth.uid()
+          and t.reviewed_at>now()-interval '60 seconds' and t.host=p_host and t.script=p_script
+          and t.host->>'source'=refs->>'script' and t.script like '할렐루야!%')
+        then raise exception 'review_required'; end if;
+    end if;
+    if p_revision=0 then
+      insert into app_private.worship_tasks(sunday,step,state,assignee,note,updated_by,script,basis)
+      values(p_day,p_step,p_state,trim(p_assignee),trim(p_note),actor.id,p_script,refs->>p_step)
+      on conflict do nothing returning * into saved;
+    else
+      update app_private.worship_tasks set state=p_state,assignee=trim(p_assignee),note=trim(p_note),
+        revision=revision+1,updated_at=now(),updated_by=actor.id,script=p_script,basis=refs->>p_step
+      where sunday=p_day and step=p_step and revision=p_revision returning * into saved;
+    end if;
+    if not found then raise exception 'changed'; end if;
+    if p_step='script' then
+      update app_private.worship_tasks set host=p_host,review_id=null,reviewer=null,reviewed_at=null,
+        published=case when p_state='done' then p_script else published end,
+        published_basis=case when p_state='done' then refs->>'script' else published_basis end
+        where sunday=p_day and step='script';
+      insert into app_private.worship_script_versions(sunday,revision,state,script,host,edited_by,edited_at)
+        values(p_day,saved.revision,p_state,p_script,p_host,actor.id,saved.updated_at);
+    end if;
+    perform public.record_audit_log('worship.update','worship_tasks',null,null,null,
+      jsonb_build_object('sunday',p_day,'step',p_step,'state',saved.state,'revision',saved.revision));
+  end if;
+  -- Share readiness, not sheet IDs, Drive folders, unrelated notes or drafts.
+  if limited and snapshot is not null then
+    material_keys:=array['digest','managedAds','sheetError','sheetPending','driveError','sermonZip','adsZip'];
+    if 'music'=any(teams) then material_keys:=array_append(material_keys,'tab'); end if;
+    if 'service'=any(teams) then material_keys:=array_append(material_keys,'folder'); end if;
+    snapshot:=(select coalesce(jsonb_object_agg(key,value),'{}'::jsonb) from jsonb_each(snapshot) where key=any(material_keys));
+    if not ('music'=any(teams)) then refs:=refs-'music'; end if;
+  end if;
+  return jsonb_build_object('day',p_day,'editableSteps',writable,
+    'overviewTeams',case when limited then teams end,'dutySteps',duties,
+    'editor',editor and p_day>=current_sunday,
+    'canManageOpening',p_team is null and actor.role in ('owner','admin'),'nextOpen',next_open,
+    'canSermon',p_team is null and (actor.role in ('owner','admin') or 'sermons'=any(permissions)),
+    'canBulletin',p_team is null and (actor.role in ('owner','admin') or permissions && array['bulletin','publish']),
+    'canImport',import_allowed and p_day=current_sunday,'sermonInfo',sermon_info,
+    'versions',case when p_history and editor then (select coalesce(jsonb_agg(jsonb_build_object(
+      'revision',v.revision,'script',coalesce(v.script,''),'host',v.host,'state',v.state,
+      'who',m.name,'at',v.edited_at) order by v.revision desc),'[]'::jsonb)
+      from (select * from app_private.worship_script_versions where sunday=p_day
+        and (p_before is null or revision<p_before) order by revision desc limit 10) v
+      left join public.members m on m.id=v.edited_by) else '[]'::jsonb end,
+    'sermon',case when p_team is null then sermon end,
+    'bulletin',case when p_team is null or p_team='service' then issue end,
+    'basis',case when p_team is null then refs else
+      (select coalesce(jsonb_object_agg(key,value),'{}'::jsonb) from jsonb_each(refs) where key=any(team_steps)) end,
+    'materials',case when p_team is null or snapshot is null then snapshot else
+      (select jsonb_object_agg(key,value) from jsonb_each(snapshot) where key=any(material_keys)) end,
+    'advertisementsConfirmed',case when p_team='service' then
+      coalesce(not (snapshot ? 'sheetError') and exists(select from app_private.worship_tasks a
+        where a.sunday=p_day and a.step='ads' and a.state='done' and a.basis=snapshot->>'digest'),false) end,
+    'checked',src.checked_at,'sourceRevision',case when p_team is null then coalesce(src.revision,0) end,'tasks',coalesce((
+    select jsonb_object_agg(t.step,jsonb_strip_nulls(jsonb_build_object('state',t.state,'assignee',t.assignee,
+      'note',case when not limited or t.step=any(detail_steps) then t.note else '' end,
+      'revision',t.revision,'at',t.updated_at,'who',case when not limited or t.step=any(detail_steps) then m.name end,
+      'basis',case when not limited or t.step<>'music' or t.basis like 'native-music:%' then t.basis end,
+      'script',case when editor or (t.step='script' and t.step=any(writable)) then t.script end,
+      'host',case when editor or (t.step='script' and t.step=any(writable)) then t.host end,
+      'published',case when (not limited or 'script'=any(duties)) and t.published_basis=refs->>'script' and not (snapshot ? 'sheetError')
+        and exists(select from app_private.worship_tasks a where a.sunday=p_day and a.step='ads'
+          and a.state='done' and a.basis=snapshot->>'digest') then t.published end)))
+    from app_private.worship_tasks t left join public.members m on m.id=t.updated_by where t.sunday=p_day and (p_team is null or t.step=any(team_steps))
+  ),'{}'::jsonb));
+end $$;
+revoke all on function app_private.worship_week_for_viewer(date,text,integer,text,text,text,text,jsonb,text,jsonb,uuid,boolean,integer,text) from public,anon,authenticated,service_role;
+
+create or replace function app_private.worship_cue_editor()
+returns uuid language sql stable set search_path='' as $$
+  select m.id from app_private.worship_assignment_actor() m
+  where m.role in ('owner','admin') or 'ministryLead'=any(public.my_individual_permissions())
+    or exists(select from app_private.worship_team_assignments a where a.member_id=m.id and a.team='service')
+$$;
+revoke all on function app_private.worship_cue_editor() from public,anon,authenticated,service_role;
+
+-- The date-free actor still exclusively controls the song archive.
+create function app_private.worship_music_editor_id(p_day date)
+returns uuid language sql stable set search_path='' as $$
+  select coalesce((app_private.worship_music_actor()).id,(
+    select m.id from app_private.worship_assignment_actor() m
+    where exists(select from app_private.active_worship_duties(m) d where d.task='music' and d.day=p_day)))
+$$;
+revoke all on function app_private.worship_music_editor_id(date) from public,anon,authenticated,service_role;
+
+create or replace function public.read_worship_music_plan(p_day date)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare today date := (now() at time zone 'America/Los_Angeles')::date;
+begin
+  if app_private.worship_music_editor_id(p_day) is null then raise exception 'forbidden' using errcode='42501'; end if;
+  if p_day is null or p_day not between date '2000-01-01' and date '2099-12-31'
+    or extract(isodow from p_day)<>7 then raise exception 'invalid_day'; end if;
+  if p_day>today+(7-extract(isodow from today)::int) and not app_private.bulletin_worship_sync_open(p_day)
+    then raise exception 'week_locked'; end if;
+  return app_private.worship_music_view(p_day);
+end $$;
+revoke all on function public.read_worship_music_plan(date) from public,anon,authenticated,service_role;
+grant execute on function public.read_worship_music_plan(date) to authenticated;
+
+create or replace function public.save_worship_music_plan(p_day date,p_version integer,p_ready boolean,p_songs jsonb,p_memo text)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  actor uuid;
+  current_plan jsonb;
+  song jsonb;
+  field text;
+  song_link text;
+  lyric jsonb;
+  lyric_label text;
+  lyric_labels text[];
+  next_version integer;
+begin
+  actor:=app_private.worship_music_editor_id(p_day);
+  if actor is null then raise exception 'forbidden' using errcode='42501'; end if;
+  if p_day is null or p_day not between date '2000-01-01' and date '2099-12-31'
+    or extract(isodow from p_day)<>7 or p_version is null or p_version<0 or p_ready is null or p_memo is null
+    or length(p_memo)>1000 or jsonb_typeof(p_songs) is distinct from 'array'
+    or octet_length(p_songs::text)>512000 then raise exception 'invalid_input'; end if;
+  if jsonb_array_length(p_songs)>20 or (p_ready and jsonb_array_length(p_songs)=0)
+    then raise exception 'invalid_input'; end if;
+  if (p_songs -> -1) ? 'segue' then raise exception 'invalid_input'; end if;
+  for song in select value from jsonb_array_elements(p_songs) loop
+    if jsonb_typeof(song) is distinct from 'object' then raise exception 'invalid_input'; end if;
+    if exists(select from jsonb_object_keys(song) k where k not in ('title','key','flow','scoreUrl','referenceUrl','partLyrics','segue'))
+      then raise exception 'invalid_input'; end if;
+    foreach field in array array['title','key','flow','scoreUrl','referenceUrl'] loop
+      if jsonb_typeof(song->field) is distinct from 'string' then raise exception 'invalid_input'; end if;
+    end loop;
+    if length(btrim(song->>'title')) not between 1 and 120 or length(song->>'key')>12
+      or length(song->>'flow')>300 then raise exception 'invalid_input'; end if;
+    foreach song_link in array array[song->>'scoreUrl',song->>'referenceUrl'] loop
+      if song_link<>'' and (length(song_link)>2000 or song_link ~ '[[:space:][:cntrl:]]' or strpos(song_link,chr(92))>0
+        or song_link !~ '^https://[A-Za-z0-9][A-Za-z0-9.-]*([/?#].*)?$')
+        then raise exception 'invalid_input'; end if;
+    end loop;
+    if song ? 'segue' and song->'segue' <> 'true'::jsonb then raise exception 'invalid_input'; end if;
+    if song ? 'partLyrics' then
+      if jsonb_typeof(song->'partLyrics') is distinct from 'array' then raise exception 'invalid_input'; end if;
+      if jsonb_array_length(song->'partLyrics')>48 then raise exception 'invalid_input'; end if;
+      lyric_labels:='{}'::text[];
+      for lyric in select value from jsonb_array_elements(song->'partLyrics') loop
+        if jsonb_typeof(lyric->'label') is distinct from 'string' or jsonb_typeof(lyric->'text') is distinct from 'string'
+          or lyric is distinct from jsonb_build_object('label',lyric->'label','text',lyric->'text')
+          then raise exception 'invalid_input'; end if;
+        lyric_label:=lyric->>'label';
+        if length(lyric_label) not between 1 and 300 or lyric_label<>btrim(lyric_label)
+          or strpos(lyric_label,'→')>0 or strpos(lyric_label,'->')>0
+          or strpos(lyric_label,chr(10))>0 or strpos(lyric_label,chr(13))>0
+          or lyric_label=any(lyric_labels) or length(lyric->>'text')>2000
+          then raise exception 'invalid_input'; end if;
+        lyric_labels:=array_append(lyric_labels,lyric_label);
+      end loop;
+    end if;
+  end loop;
+
+  perform pg_advisory_xact_lock_shared(84002,1);
+  perform pg_advisory_xact_lock(84001,p_day-date '2000-01-01');
+  -- Assignment changes lock the same member row. Recheck after acquiring it.
+  perform 1 from public.members where id=actor for share;
+  if app_private.worship_music_editor_id(p_day) is distinct from actor then raise exception 'forbidden' using errcode='42501'; end if;
+  current_plan:=app_private.worship_music_view(p_day);
+  if current_plan->>'editable' <> 'true' then raise exception 'week_read_only'; end if;
+  if p_version<>(current_plan->>'version')::integer then raise exception 'changed' using errcode='40001'; end if;
+  if p_version>0 and (current_plan->>'ready')::boolean=p_ready and current_plan->'songs'=p_songs
+    and current_plan->>'memo'=btrim(p_memo) then return current_plan; end if;
+  next_version:=p_version+1;
+
+  insert into app_private.worship_music_plans(sunday,revision,ready,songs,memo)
+  values(p_day,next_version,p_ready,p_songs,btrim(p_memo))
+  on conflict(sunday) do update set revision=excluded.revision,ready=excluded.ready,songs=excluded.songs,memo=excluded.memo;
+
+  insert into app_private.worship_tasks(sunday,step,state,assignee,note,basis,updated_by)
+  values(p_day,'music',case when p_ready then 'done' else 'working' end,'','','native-music:'||next_version,actor)
+  on conflict(sunday,step) do update set state=excluded.state,basis=excluded.basis,updated_by=excluded.updated_by,
+    revision=app_private.worship_tasks.revision+1,updated_at=now();
+
+  perform public.record_audit_log('worship.music.save','worship_music_plans',null,null,null,
+    jsonb_build_object('sunday',p_day,'revision',next_version,'ready',p_ready,'songCount',jsonb_array_length(p_songs)));
+  return app_private.worship_music_view(p_day);
+end $$;
+revoke all on function public.save_worship_music_plan(date,integer,boolean,jsonb,text) from public,anon,authenticated,service_role;
+grant execute on function public.save_worship_music_plan(date,integer,boolean,jsonb,text) to authenticated;
+
+create or replace function public.worship_music_editors(p_day date,p_session uuid,p_active boolean)
+returns text[] language plpgsql security definer set search_path='' as $$
+declare actor uuid := app_private.worship_music_editor_id(p_day);
+begin
+  if actor is null then raise exception 'forbidden' using errcode='42501'; end if;
+  if p_session is null or p_active is null or app_private.bulletin_worship_sync_open(p_day) is not true
+    then raise exception 'week_read_only'; end if;
+
+  delete from app_private.worship_music_editors where expires_at<=now();
+  if not p_active then
+    delete from app_private.worship_music_editors
+      where sunday=p_day and member_id=actor and session_id=p_session;
+    return '{}'::text[];
+  end if;
+  insert into app_private.worship_music_editors(sunday,member_id,session_id,expires_at)
+    values(p_day,actor,p_session,now()+interval '60 seconds')
+    on conflict(sunday,member_id) do update
+      set session_id=excluded.session_id,expires_at=excluded.expires_at;
+  return array(
+    select m.name from app_private.worship_music_editors e
+    join public.members m on m.id=e.member_id
+    where e.sunday=p_day and e.member_id<>actor and e.expires_at>now()
+      and m.status in ('active','care') and m.auth_user_id is not null
+      and not exists(select from public.deleted_auth_users d where d.auth_user_id=m.auth_user_id)
+      and (m.role in ('owner','admin')
+        or exists(select from app_private.worship_team_assignments a where a.member_id=m.id and a.team='music')
+        or exists(select from app_private.active_worship_duties(m) d where d.day=p_day and d.task='music')
+        or exists(select from public.individual_permissions p
+          where p.member_id=m.id and p.account_id=m.auth_user_id and p.capability='ministryLead'
+            and p.status='granted' and (p.expires_on is null or p.expires_on>=(now() at time zone 'America/Los_Angeles')::date)))
+    order by m.name,m.id
+  );
+end $$;
+revoke all on function public.worship_music_editors(date,uuid,boolean) from public,anon,authenticated,service_role;
+grant execute on function public.worship_music_editors(date,uuid,boolean) to authenticated;
+
+-- 165_announcement_birthdays.sql
+-- Reuse the weekly editor gate (including early openings). Never return dates or IDs.
+create function public.read_announcement_birthdays(p_day date)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare
+  week jsonb := public.read_weekly_announcements(p_day);
+  names jsonb;
+begin
+  if coalesce((week->>'editor')::boolean,false) is not true then
+    raise exception 'forbidden' using errcode='42501';
+  end if;
+
+  select jsonb_agg(btrim(regexp_replace(m.name,'[[:space:]]+',' ','g'))
+    order by split_part(b.birthdate,'-',3)::integer,m.name,m.id) into names
+  from public.members m
+  cross join lateral (values (btrim(m.custom_fields->>'birthdate'))) b(birthdate)
+  where m.status='active' and m.name ~ '[^[:space:]]'
+    and coalesce(m.email,'') not ilike '%@merged.local'
+    and not (coalesce(m.custom_fields,'{}'::jsonb) @> '{"test_account":true}')
+    and not exists (select from public.deleted_auth_users d where d.auth_user_id=m.auth_user_id)
+    and b.birthdate ~ '^[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}$'
+    and pg_input_is_valid(b.birthdate,'date')
+    and lpad(split_part(b.birthdate,'-',2),2,'0')=to_char(p_day,'MM');
+
+  return jsonb_build_object('month',to_char(p_day,'YYYY-MM'),'names',coalesce(names,'[]'::jsonb));
+end $$;
+revoke all on function public.read_announcement_birthdays(date) from public,anon,authenticated,service_role;
+grant execute on function public.read_announcement_birthdays(date) to authenticated;
+
+-- 166_shared_worship_readers.sql
+-- Legacy roster confirmation grants ONLY the two shared read views.
+-- Never convert historical profile labels into team-workspace/edit permissions.
+create table app_private.worship_shared_roster (
+  member_id uuid primary key references public.members(id) on delete cascade
+);
+alter table app_private.worship_shared_roster enable row level security;
+revoke all on app_private.worship_shared_roster from public,anon,authenticated,service_role;
+
+create function app_private.has_supported_ministry(fields jsonb)
+returns boolean language sql immutable set search_path='' as $$
+  select exists(select from unnest(
+    case when jsonb_typeof(fields->'ministries')='array'
+      then array(select jsonb_array_elements_text(fields->'ministries'))
+      else array[fields->>'ministries'] end
+    || array[fields->>'ministry_1',fields->>'ministry_2']) label
+    where btrim(label) in ('찬양팀','예배운영팀','예배 진행팀','웰컴팀','순팀','행정팀'))
+$$;
+revoke all on function app_private.has_supported_ministry(jsonb) from public,anon,authenticated,service_role;
+
+create function app_private.has_shared_worship_access(actor public.members)
+returns boolean language sql stable set search_path='' as $$
+  select actor.id is not null and (
+    exists(select from app_private.worship_team_assignments a where a.member_id=actor.id)
+    or (actor.custom_fields->>'test_account' is distinct from 'true'
+      and coalesce(btrim(actor.email),'') not ilike '%@merged.local'
+      and app_private.has_supported_ministry(actor.custom_fields)
+      and exists(select from app_private.worship_shared_roster r where r.member_id=actor.id)))
+$$;
+revoke all on function app_private.has_shared_worship_access(public.members) from public,anon,authenticated,service_role;
+
+-- Initial roster is explicitly confirmed by the operator reviewing this migration.
+-- Eligibility and existing team/workspace grants are not changed.
+insert into app_private.worship_shared_roster(member_id)
+select m.id from public.members m
+where m.status in ('active','care')
+  and m.custom_fields->>'test_account' is distinct from 'true'
+  and coalesce(btrim(m.email),'') not ilike '%@merged.local'
+  and not exists(select from public.deleted_auth_users d where d.auth_user_id=m.auth_user_id)
+  and app_private.has_supported_ministry(m.custom_fields)
+on conflict do nothing;
+insert into public.audit_logs(action,target_table,after_data,metadata)
+select 'worship.shared_roster.backfill','worship_shared_roster',
+  jsonb_build_object('count',count(*)),jsonb_build_object('migration','166')
+from app_private.worship_shared_roster
+having count(*)>0;
+
+-- The existing guard blocks untrusted profile edits. Grant only on real admin
+-- membership-field changes; remove stale grants even when a server import clears them.
+create function app_private.sync_shared_worship_roster()
+returns trigger language plpgsql security definer set search_path='' as $$
+declare previous jsonb;
+begin
+  previous:=case when tg_op='UPDATE' then old.custom_fields else '{}'::jsonb end;
+  if not app_private.has_supported_ministry(new.custom_fields) then
+    delete from app_private.worship_shared_roster where member_id=new.id;
+    if found and auth.uid() is not null
+      and coalesce((app_private.worship_assignment_actor()).role in ('owner','admin'),false) then
+      perform public.record_audit_log('worship.shared_roster.revoke','members',new.id,
+        '{"shared":true}'::jsonb,'{"shared":false}'::jsonb,'{}'::jsonb);
+    end if;
+  elsif (new.custom_fields->'ministries' is distinct from previous->'ministries'
+    or new.custom_fields->'ministry_1' is distinct from previous->'ministry_1'
+    or new.custom_fields->'ministry_2' is distinct from previous->'ministry_2')
+    and auth.uid() is not null
+    and coalesce((app_private.worship_assignment_actor()).role in ('owner','admin'),false)
+    and new.custom_fields->>'test_account' is distinct from 'true'
+    and coalesce(btrim(new.email),'') not ilike '%@merged.local' then
+    insert into app_private.worship_shared_roster(member_id) values(new.id) on conflict do nothing;
+    if found then
+      perform public.record_audit_log('worship.shared_roster.grant','members',new.id,
+        '{"shared":false}'::jsonb,'{"shared":true}'::jsonb,'{}'::jsonb);
+    end if;
+  end if;
+  return new;
+end $$;
+revoke all on function app_private.sync_shared_worship_roster() from public,anon,authenticated,service_role;
+create trigger sync_shared_worship_roster
+after insert or update of custom_fields on public.members
+for each row execute function app_private.sync_shared_worship_roster();
+
+create or replace function public.my_worship_access() returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare actor public.members:=app_private.worship_assignment_actor();
+begin
+  if actor.id is null then raise exception 'forbidden' using errcode='42501'; end if;
+  return jsonb_build_object('teams',public.worship_team_assignments(),
+    'shared',app_private.has_shared_worship_access(actor),
+    'duties',coalesce((select jsonb_agg(to_jsonb(a) order by day,task) from app_private.active_worship_duties(actor) a),'[]'));
+end $$;
+revoke all on function public.my_worship_access() from public,anon,authenticated,service_role;
+grant execute on function public.my_worship_access() to authenticated;
+
+create or replace function app_private.worship_week_for_viewer(p_day date, p_step text default null,
+  p_revision integer default null, p_state text default null,
+  p_assignee text default '', p_note text default '', p_script text default null,
+  p_materials jsonb default null, p_basis text default null, p_host jsonb default null,
+  p_review uuid default null, p_history boolean default false, p_before integer default null,p_team text default null)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  actor public.members;
+  permissions text[] := coalesce(public.my_individual_permissions(),'{}');
+  editor boolean;
+  limited boolean := false;
+  teams text[] := '{}';
+  duties text[] := '{}';
+  writable text[] := '{}';
+  detail_steps text[] := '{}';
+  saved app_private.worship_tasks;
+  src app_private.worship_materials;
+  snapshot jsonb;
+  local_day date := (now() at time zone 'America/Los_Angeles')::date;
+  current_sunday date := local_day + (7-extract(isodow from local_day)::integer);
+  next_open boolean;
+  sermon text;
+  sermon_ref text;
+  sermon_info jsonb;
+  import_allowed boolean;
+  issue text;
+  issue_ref text;
+  refs jsonb;
+  k text;
+  team_steps text[];
+  material_keys text[];
+begin
+  select * into actor from public.members where auth_user_id=auth.uid() and status in ('active','care')
+    and not exists(select from public.deleted_auth_users where auth_user_id=auth.uid());
+  if not found then raise exception 'forbidden' using errcode='42501'; end if;
+  editor := actor.role in ('owner','admin') or 'ministryLead'=any(permissions);
+  import_allowed := editor and (actor.role in ('owner','admin') or 'sheetSync'=any(permissions));
+  -- Serialize a scoped save with duty replacement and team removal. Re-read
+  -- eligibility after the locks, not from the client or a free-text assignee.
+  if not editor and p_step is not null then
+    perform pg_advisory_xact_lock_shared(84002,1);
+    perform 1 from public.members where id=actor.id for share;
+    actor:=app_private.worship_assignment_actor();
+    if actor.id is null then raise exception 'forbidden' using errcode='42501'; end if;
+    permissions:=coalesce(public.my_individual_permissions(),'{}');
+  end if;
+  -- Only the narrow, private shared-read calls may use this scope.
+  -- Existing public team and editor paths remain unchanged.
+  if p_team='shared' then
+    if not app_private.has_shared_worship_access(actor) or p_step is not null
+      or p_materials is not null or p_history then
+      raise exception 'forbidden' using errcode='42501';
+    end if;
+    if p_day is distinct from current_sunday then raise exception 'week_locked'; end if;
+    p_team:=null;
+    editor:=false;
+    import_allowed:=false;
+  elsif p_team is null and not editor then
+    teams:=array(select a.team from app_private.worship_team_assignments a where a.member_id=actor.id);
+    duties:=array(select d.task from app_private.active_worship_duties(actor) d where d.day=p_day);
+    limited:=actor.role<>'leader' and not (permissions && array['sermons','bulletin','publish','sheetSync']);
+    if limited and not (teams && array['service','music'] or cardinality(duties)>0 or 'pastoral'=any(permissions))
+      then raise exception 'forbidden' using errcode='42501'; end if;
+    detail_steps:=duties;
+    if 'service'=any(teams) then detail_steps:=detail_steps || array['sermonSlides','adSlides','ads','bulletin']; end if;
+    if 'music'=any(teams) then detail_steps:=array_append(detail_steps,'music'); end if;
+    if 'sermons'=any(permissions) then detail_steps:=array_append(detail_steps,'sermon'); end if;
+    if p_day>=current_sunday then
+      writable:=array(select step from unnest(array['music','sermon','sermonSlides','adSlides','script']) step
+        where step=any(detail_steps) and (step<>'script' or p_day=current_sunday));
+    end if;
+  end if;
+  if p_team is not null then
+    if not exists (select from app_private.worship_team_assignments a where a.member_id=actor.id and a.team=p_team)
+      or p_step is not null or p_materials is not null or p_history then
+      raise exception 'forbidden' using errcode='42501';
+    end if;
+    editor:=false;
+    import_allowed:=false;
+    team_steps:=case p_team when 'music' then array['music'] when 'service' then array['ads','sermonSlides','adSlides','bulletin']
+      else '{}'::text[] end;
+    material_keys:=case p_team when 'music' then array['tab','docsError']
+      when 'service' then array['folder','sermonZip','adsZip','driveError','digest','count','sheetError','sheetIssue','sheetPending']
+      else '{}'::text[] end;
+
+  end if;
+  if p_day is null or p_day not between date '2000-01-01' and date '2099-12-31'
+    or extract(isodow from p_day)<>7 then raise exception 'invalid_day'; end if;
+
+  -- Music has a separate versioned save RPC. Only a manager can attach a
+  -- material snapshot, review history, publish a script or change approval.
+  if not editor and (p_materials is not null or p_history or (p_step is not null and (
+      not (p_step=any(writable)) or p_step='music' or p_review is not null
+      or (p_step='script' and (p_state is distinct from 'review' or p_script is null))
+      or (p_step<>'script' and (p_script is not null or p_host is not null))
+    ))) then
+    raise exception 'forbidden' using errcode='42501';
+  end if;
+  if p_step is not null or p_materials is not null then
+    perform pg_advisory_xact_lock(84001,p_day-date '2000-01-01');
+  end if;
+  -- Serialize the access decision with a simultaneous close or re-open.
+  next_open := exists(select from app_private.worship_early_openings where sunday=current_sunday+7);
+  if p_day>current_sunday and (p_day<>current_sunday+7 or not next_open) then
+    raise exception 'week_locked';
+  end if;
+  if p_day<current_sunday and (p_step is not null or p_materials is not null) then
+    raise exception 'week_read_only';
+  end if;
+  select * into src from app_private.worship_materials where sunday=p_day;
+  if p_materials is not null then
+    if p_step is not null or
+       jsonb_typeof(p_materials)<>'object' or octet_length(p_materials::text)>1024 then raise exception 'invalid'; end if;
+    if p_revision is distinct from coalesce(src.revision,0) then raise exception 'changed'; end if;
+    for k in select jsonb_object_keys(p_materials) loop
+      if not (case
+        when k in ('docsError','driveError','sheetError') then p_materials->k='true'::jsonb
+        when k='sheetId' then jsonb_typeof(p_materials->k)='number' and p_materials->>k ~ '^(0|[1-9][0-9]{0,9})$'
+        when k='sheetIssue' then p_materials ? 'sheetError' and p_materials->>k in ('wrong_week','ambiguous_link','no_opening','layout')
+        when k in ('tab','folder') then jsonb_typeof(p_materials->k)='string' and p_materials->>k ~ '^[a-zA-Z0-9_.-]{1,160}$'
+        when k in ('sermonZip','adsZip','digest') then jsonb_typeof(p_materials->k)='string' and p_materials->>k ~ '^[a-f0-9]{64}$'
+        when k='count' then jsonb_typeof(p_materials->k)='number' and p_materials->>k ~ '^([1-9]|[1-4][0-9]|50)$'
+        else false end) then raise exception 'invalid'; end if;
+    end loop;
+    if p_day>current_sunday then
+      -- The live announcement sheet cannot be attributed to another week.
+      if p_materials ?| array['sheetError','sheetId','sheetIssue','digest','count'] then raise exception 'invalid'; end if;
+      snapshot:=p_materials || '{"sheetPending":true}'::jsonb;
+    else
+      if not (p_materials ? 'sheetError' or p_materials ?& array['digest','count']) then raise exception 'invalid'; end if;
+      snapshot:=p_materials;
+    end if;
+    -- Failed checks retain prior evidence, visibly flagged as unverified.
+    if snapshot ? 'sheetError' then
+      snapshot:=snapshot || jsonb_build_object('digest',src.snapshot->'digest','count',src.snapshot->'count',
+        'sheetId',coalesce(snapshot->'sheetId',src.snapshot->'sheetId'));
+    end if;
+    if snapshot ? 'docsError' then snapshot:=snapshot || jsonb_build_object('tab',src.snapshot->'tab'); end if;
+    if snapshot ? 'driveError' then
+      snapshot:=snapshot || jsonb_build_object('folder',src.snapshot->'folder',
+        'sermonZip',src.snapshot->'sermonZip','adsZip',src.snapshot->'adsZip');
+    end if;
+    insert into app_private.worship_materials(sunday,revision,snapshot)
+      values(p_day,p_revision+1,jsonb_strip_nulls(snapshot))
+      on conflict(sunday) do update set revision=excluded.revision,snapshot=excluded.snapshot,checked_at=now()
+      returning * into src;
+    perform public.record_audit_log('worship.sync','worship_materials',null,null,null,
+      jsonb_build_object('sunday',p_day,'revision',src.revision));
+  end if;
+  snapshot:=src.snapshot;
+  if p_team is null or p_team='service' then
+    select state,id::text||':'||version,
+      case when editor and (actor.role in ('owner','admin') or 'sermons'=any(permissions))
+        then jsonb_build_object('title',data->>'title','passage',data->>'passage') end
+      into sermon,sermon_ref,sermon_info
+      from public.sermon_materials where data->>'date'=to_char(p_day,'YYYY-MM-DD')
+      order by (state='ready') desc,updated_at desc,id limit 1;
+    select case when published and (draft_content is null or
+      (draft_content=content and draft_title is not distinct from title)) then 'published' else 'draft' end,
+      version::text into issue,issue_ref from public.bulletin where event_date=p_day;
+  end if;
+  refs:=jsonb_strip_nulls(jsonb_build_object(
+    'sermon',md5(sermon_ref),'music',snapshot->>'tab','ads',snapshot->>'digest',
+    'script',md5(jsonb_build_array(p_day,sermon_ref,snapshot->>'digest')::text),
+    'sermonSlides',md5(jsonb_build_array(sermon_ref,snapshot->>'sermonZip')::text),
+    'adSlides',md5(jsonb_build_array(snapshot->>'digest',snapshot->>'adsZip')::text),
+    'bulletin',md5(jsonb_build_array(sermon_ref,issue_ref,snapshot->>'tab',snapshot->>'digest')::text)));
+  if p_step is not null then
+    if not editor and p_step in ('sermonSlides','adSlides') and p_state='done'
+      and (snapshot is null or snapshot ? 'driveError' or
+        nullif(snapshot->>(case p_step when 'sermonSlides' then 'sermonZip' else 'adsZip' end),'') is null)
+      then raise exception 'file_required'; end if;
+    if p_state='done' and p_basis is distinct from refs->>p_step then raise exception 'changed'; end if;
+    if p_state='done' and ((p_step='ads' and snapshot->>'digest' is null)
+      or (p_day>current_sunday and p_step in ('ads','adSlides','script','bulletin'))) then
+      raise exception 'check_ads';
+    end if;
+    if p_host is not null and (p_step<>'script' or jsonb_typeof(p_host)<>'object'
+      or octet_length(p_host::text)>20000) then raise exception 'invalid'; end if;
+    if p_state='done' and p_step in ('ads','adSlides','script','bulletin') and snapshot is not null and
+      (snapshot ? 'sheetError' or (p_step<>'ads' and not exists (
+        select from app_private.worship_tasks where sunday=p_day and step='ads' and state='done' and basis=snapshot->>'digest'
+      ))) then raise exception 'check_ads'; end if;
+    if p_step='script' and p_state='done' then
+      if not import_allowed or p_day not between local_day and local_day+6 or snapshot->>'digest' is null
+        or not exists (select from app_private.worship_tasks t where t.sunday=p_day and t.step='script'
+          and t.revision=p_revision and t.state='review' and t.review_id=p_review and t.reviewer=auth.uid()
+          and t.reviewed_at>now()-interval '60 seconds' and t.host=p_host and t.script=p_script
+          and t.host->>'source'=refs->>'script' and t.script like '할렐루야!%')
+        then raise exception 'review_required'; end if;
+    end if;
+    if p_revision=0 then
+      insert into app_private.worship_tasks(sunday,step,state,assignee,note,updated_by,script,basis)
+      values(p_day,p_step,p_state,trim(p_assignee),trim(p_note),actor.id,p_script,refs->>p_step)
+      on conflict do nothing returning * into saved;
+    else
+      update app_private.worship_tasks set state=p_state,assignee=trim(p_assignee),note=trim(p_note),
+        revision=revision+1,updated_at=now(),updated_by=actor.id,script=p_script,basis=refs->>p_step
+      where sunday=p_day and step=p_step and revision=p_revision returning * into saved;
+    end if;
+    if not found then raise exception 'changed'; end if;
+    if p_step='script' then
+      update app_private.worship_tasks set host=p_host,review_id=null,reviewer=null,reviewed_at=null,
+        published=case when p_state='done' then p_script else published end,
+        published_basis=case when p_state='done' then refs->>'script' else published_basis end
+        where sunday=p_day and step='script';
+      insert into app_private.worship_script_versions(sunday,revision,state,script,host,edited_by,edited_at)
+        values(p_day,saved.revision,p_state,p_script,p_host,actor.id,saved.updated_at);
+    end if;
+    perform public.record_audit_log('worship.update','worship_tasks',null,null,null,
+      jsonb_build_object('sunday',p_day,'step',p_step,'state',saved.state,'revision',saved.revision));
+  end if;
+  -- Share readiness, not sheet IDs, Drive folders, unrelated notes or drafts.
+  if limited and snapshot is not null then
+    material_keys:=array['digest','managedAds','sheetError','sheetPending','driveError','sermonZip','adsZip'];
+    if 'music'=any(teams) then material_keys:=array_append(material_keys,'tab'); end if;
+    if 'service'=any(teams) then material_keys:=array_append(material_keys,'folder'); end if;
+    snapshot:=(select coalesce(jsonb_object_agg(key,value),'{}'::jsonb) from jsonb_each(snapshot) where key=any(material_keys));
+    if not ('music'=any(teams)) then refs:=refs-'music'; end if;
+  end if;
+  return jsonb_build_object('day',p_day,'editableSteps',writable,
+    'overviewTeams',case when limited then teams end,'dutySteps',duties,
+    'editor',editor and p_day>=current_sunday,
+    'canManageOpening',p_team is null and actor.role in ('owner','admin'),'nextOpen',next_open,
+    'canSermon',p_team is null and (actor.role in ('owner','admin') or 'sermons'=any(permissions)),
+    'canBulletin',p_team is null and (actor.role in ('owner','admin') or permissions && array['bulletin','publish']),
+    'canImport',import_allowed and p_day=current_sunday,'sermonInfo',sermon_info,
+    'versions',case when p_history and editor then (select coalesce(jsonb_agg(jsonb_build_object(
+      'revision',v.revision,'script',coalesce(v.script,''),'host',v.host,'state',v.state,
+      'who',m.name,'at',v.edited_at) order by v.revision desc),'[]'::jsonb)
+      from (select * from app_private.worship_script_versions where sunday=p_day
+        and (p_before is null or revision<p_before) order by revision desc limit 10) v
+      left join public.members m on m.id=v.edited_by) else '[]'::jsonb end,
+    'sermon',case when p_team is null then sermon end,
+    'bulletin',case when p_team is null or p_team='service' then issue end,
+    'basis',case when p_team is null then refs else
+      (select coalesce(jsonb_object_agg(key,value),'{}'::jsonb) from jsonb_each(refs) where key=any(team_steps)) end,
+    'materials',case when p_team is null or snapshot is null then snapshot else
+      (select jsonb_object_agg(key,value) from jsonb_each(snapshot) where key=any(material_keys)) end,
+    'advertisementsConfirmed',case when p_team='service' then
+      coalesce(not (snapshot ? 'sheetError') and exists(select from app_private.worship_tasks a
+        where a.sunday=p_day and a.step='ads' and a.state='done' and a.basis=snapshot->>'digest'),false) end,
+    'checked',src.checked_at,'sourceRevision',case when p_team is null then coalesce(src.revision,0) end,'tasks',coalesce((
+    select jsonb_object_agg(t.step,jsonb_strip_nulls(jsonb_build_object('state',t.state,'assignee',t.assignee,
+      'note',case when not limited or t.step=any(detail_steps) then t.note else '' end,
+      'revision',t.revision,'at',t.updated_at,'who',case when not limited or t.step=any(detail_steps) then m.name end,
+      'basis',case when not limited or t.step<>'music' or t.basis like 'native-music:%' then t.basis end,
+      'script',case when editor or (t.step='script' and t.step=any(writable)) then t.script end,
+      'host',case when editor or (t.step='script' and t.step=any(writable)) then t.host end,
+      'published',case when (not limited or 'script'=any(duties)) and t.published_basis=refs->>'script' and not (snapshot ? 'sheetError')
+        and exists(select from app_private.worship_tasks a where a.sunday=p_day and a.step='ads'
+          and a.state='done' and a.basis=snapshot->>'digest') then t.published end)))
+    from app_private.worship_tasks t left join public.members m on m.id=t.updated_by where t.sunday=p_day and (p_team is null or t.step=any(team_steps))
+  ),'{}'::jsonb));
+end $$;
+revoke all on function app_private.worship_week_for_viewer(date,text,integer,text,text,text,text,jsonb,text,jsonb,uuid,boolean,integer,text) from public,anon,authenticated,service_role;
+
+-- Status-only projection; never return notes, identities, drafts, hashes or URLs.
+create function public.read_shared_worship_dashboard()
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare
+  day date:=app_private.duty_sunday();
+  w jsonb:=app_private.worship_week_for_viewer(day,p_team=>'shared');
+  confirmed boolean:=coalesce((w->>'advertisementsConfirmed')::boolean,
+    w#>>'{materials,digest}' is not null and not coalesce((w#>>'{materials,sheetError}')::boolean,false)
+    and w#>>'{tasks,ads,state}'='done' and w#>>'{tasks,ads,basis}'=w#>>'{materials,digest}',false);
+  progress jsonb;
+begin
+  select jsonb_object_agg(k,case
+    when k='ads' then case when confirmed then 'done' else 'review' end
+    when k='music' then case when w#>>'{tasks,music,basis}' ~ '^native-music:[1-9][0-9]*$'
+      then coalesce(w#>>'{tasks,music,state}','todo') else 'todo' end
+    when k='bulletin' then case w->>'bulletin' when 'published' then 'done' when 'draft' then 'review' else 'todo' end
+    when w#>>array['tasks',k,'state']='done' and (
+      w#>>array['tasks',k,'basis'] is distinct from w#>>array['basis',k]
+      or (k='script' and w#>>'{materials,digest}' is not null and not confirmed)
+      or (k in ('sermonSlides','adSlides') and (
+        coalesce((w#>>'{materials,driveError}')::boolean,false)
+        or w#>>array['materials',case when k='sermonSlides' then 'sermonZip' else 'adsZip' end] is null
+        or (k='adSlides' and not confirmed)))) then 'review'
+    else coalesce(w#>>array['tasks',k,'state'],'todo') end)
+  into progress from unnest(array['sermon','music','ads','sermonSlides','adSlides','bulletin','script']) k;
+  return jsonb_build_object('day',day,'progress',progress);
+end $$;
+revoke all on function public.read_shared_worship_dashboard() from public,anon,authenticated,service_role;
+grant execute on function public.read_shared_worship_dashboard() to authenticated;
+
+create or replace function app_private.read_worship_cue_materials(p_day date)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  actor public.members := app_private.worship_assignment_actor();
+  grants text[] := coalesce(public.my_individual_permissions(),'{}');
+  teams text[];
+  scope text;
+  w jsonb;
+  issue jsonb;
+  draft boolean;
+  lineup jsonb;
+  announcements jsonb;
+  piano_slots jsonb;
+  can_ads boolean;
+  can_music boolean;
+  digest text;
+  song_titles jsonb;
+  pastor jsonb;
+  host_name text;
+  prayer text;
+begin
+  if auth.uid() is null or actor.id is null then raise exception 'forbidden' using errcode='42501'; end if;
+  select array(select a.team from app_private.worship_team_assignments a where a.member_id=actor.id) into teams;
+  if actor.role not in ('owner','admin','leader') and not (grants && array['sermons','bulletin','publish','sheetSync','ministryLead']) then
+    if 'service'=any(teams) then scope:='service';
+    elsif 'music'=any(teams) then scope:='music';
+    elsif app_private.has_shared_worship_access(actor) then scope:='shared';
+    else raise exception 'forbidden' using errcode='42501'; end if;
+  end if;
+  -- Reuse the board's account, assignment and Seattle week gates. Do not return the board payload.
+  w:=app_private.worship_week_for_viewer(p_day,p_team=>scope);
+  can_ads:='read'=any(app_private.announcement_permissions(actor));
+  can_music:=actor.role in ('owner','admin') or 'ministryLead'=any(grants) or teams && array['service','music'] or scope='shared';
+  select case when scope is distinct from 'shared' and (w->>'canBulletin')::boolean then coalesce(b.draft_content,b.content)
+      when b.published then b.content end,
+    (w->>'canBulletin')::boolean and b.draft_content is not null and b.draft_content is distinct from b.content
+    into issue,draft from public.bulletin b where b.event_date=p_day;
+  if issue#>>'{sections,0,visible}'='true' then
+    select jsonb_agg(jsonb_build_object('title',r->>'title','person',r->>'person','body',r->>'body') order by i)
+      into lineup from jsonb_array_elements(issue#>'{sections,0,rows}') with ordinality a(r,i)
+      where regexp_replace(r->>'title','[[:space:]]','','g') in
+        ('환영및광고','예배시작광고','인도','사회','경배와찬양','찬양과경배','찬양','기도','대표기도',
+         '성경봉독','말씀','설교','결단찬양','축도','파송찬양','예배후광고');
+  end if;
+  if actor.role in ('owner','admin') or 'bulletin'=any(grants) then
+    select r.names[1+((p_day-r.start_date)/7)%cardinality(r.names)] into prayer
+      from public.bulletin_prayer_roster r where r.start_date<=p_day and cardinality(r.names)>0;
+  end if;
+  if actor.role in ('owner','admin') then
+    select m.name into host_name from app_private.worship_duties d join public.members m on m.id=d.member_id
+      where d.step='script' and d.sunday=p_day and d.account=m.auth_user_id and app_private.duty_account(m);
+  end if;
+  if scope is distinct from 'shared' and ((w->>'canSermon')::boolean or (w->>'canBulletin')::boolean) then
+    select jsonb_build_object('title',s.data->>'title','passage',s.data->>'passage','preacher',s.data->>'preacher')
+      into pastor from public.sermon_materials s where s.state='ready' and s.data->>'date'=to_char(p_day,'YYYY-MM-DD')
+      order by s.updated_at desc,s.id limit 1;
+  end if;
+  if can_music then
+    select case when p.ready then (select jsonb_agg(song->>'title' order by pos)
+      from jsonb_array_elements(p.songs) with ordinality a(song,pos)) else '[]'::jsonb end
+      into song_titles from app_private.worship_music_plans p where p.sunday=p_day;
+  end if;
+  if can_ads and (w#>>'{tasks,ads,state}')='done'
+    and w#>>'{tasks,ads,basis}'=w#>>'{materials,digest}'
+    and not ((w->'materials') ?| array['sheetError','sheetPending']) then
+    digest:=w#>>'{materials,digest}';
+    select jsonb_agg(jsonb_build_object('phase',r->>'phase','title',r->>'title','body',r->>'body','url',r->>'url',
+        'piano',r->'piano','playback',r->'playback') order by i)
+      into announcements from app_private.announcement_weeks a,
+        lateral jsonb_array_elements(a.rows) with ordinality e(r,i)
+      where a.sunday=p_day and a.digest=w#>>'{materials,digest}';
+  elsif not can_ads and 'music'=any(teams) then
+    -- Music-only readers never receive ad content, links, counts or playback cues.
+    -- Number the entire confirmed phase before selecting just the piano slots.
+    select jsonb_agg(jsonb_build_object('phase',phase,'number',position_in_phase) order by i)
+    into piano_slots from (
+      select r->>'phase' as phase, row_number() over(partition by r->>'phase' order by i) as position_in_phase,
+        i, r->'piano' as piano
+      from app_private.announcement_weeks a
+      join app_private.worship_tasks t on t.sunday=a.sunday and t.step='ads' and t.state='done' and t.basis=a.digest
+      join app_private.worship_materials m on m.sunday=a.sunday and m.snapshot->>'digest'=a.digest
+      cross join lateral jsonb_array_elements(a.rows) with ordinality e(r,i)
+      where a.sunday=p_day and a.digest is not null and not (m.snapshot ?| array['sheetError','sheetPending'])
+    ) slots where piano='true'::jsonb;
+  end if;
+  return jsonb_strip_nulls(jsonb_build_object('day',p_day,'current',app_private.duty_sunday(),
+    'early',case when scope='shared' then false else (w->>'nextOpen')::boolean end,
+    'team',nullif(scope,'shared'),'shared',case when scope='shared' then true end,'time',issue->>'time','draft',draft,'order',lineup,
+    'publishedOnly',coalesce(scope='shared',false) or not ((w->>'canSermon')::boolean or (w->>'canBulletin')::boolean),
+    'prayer',prayer,'host',case when scope is distinct from 'shared' then coalesce(host_name,nullif(w#>>'{tasks,script,assignee}','')) end,
+    'sermon',pastor,'songs',song_titles,'canAds',can_ads,'ads',announcements,'pianoSlots',piano_slots,
+    'legacyDigest',case when (w->>'canImport')::boolean and not coalesce((w#>>'{materials,managedAds}')::boolean,false)
+      and not exists(select from app_private.announcement_weeks a where a.sunday=p_day) then digest end,
+    'hasClosing',case when scope='shared' then exists(
+      select from app_private.announcement_weeks a
+      join app_private.worship_tasks t on t.sunday=a.sunday and t.step='ads' and t.state='done' and t.basis=a.digest
+      join app_private.worship_materials m on m.sunday=a.sunday and m.snapshot->>'digest'=a.digest
+      cross join lateral jsonb_array_elements(a.rows) r
+      where a.sunday=p_day and a.digest is not null and not (m.snapshot ?| array['sheetError','sheetPending'])
+        and r->>'phase'='end') end,
+    'script',case when scope is null then (w#>>'{tasks,script,published}') is not null end,
+    'slides',case when scope is distinct from 'music' and scope is distinct from 'shared' then
+      (select jsonb_object_agg(k,coalesce(w#>>array['tasks',k,'state']='done'
+        and (w#>>array['tasks',k,'basis'])=(w#>>array['basis',k])
+        and not coalesce((w#>>'{materials,driveError}')::boolean,false),false))
+       from unnest(array['sermonSlides','adSlides']) k) end));
+end $$;
+revoke all on function app_private.read_worship_cue_materials(date) from public,anon,authenticated,service_role;
+
+-- 167_member_team_batch.sql
+-- Read selected assignments once, then compare the entire selection on save.
+-- The caller keeps RLS. Only the existing single-member setter writes grants and audit rows.
+create function public.member_team_batch(p_members jsonb, p_changes jsonb default null, p_expected jsonb default null)
+returns jsonb language plpgsql security invoker set search_path='' as $$
+declare
+  lab boolean := to_regnamespace('role_lab_sync') is not null;
+  actor record;
+  item record;
+  snapshot jsonb := '{}';
+  previous text[];
+  requested text[];
+  labels text[];
+  removed_label boolean;
+  keep_labels text[];
+  combined text[];
+  matched integer := 0;
+  changed integer := 0;
+begin
+  if p_changes is not null and not lab then
+    perform 1 from public.members where auth_user_id=auth.uid() and role in ('owner','admin') for share;
+    if not found then raise exception 'forbidden' using errcode='42501'; end if;
+  end if;
+  select m.id, m.custom_fields->>'role_lab_run' as run into actor
+    from public.members m where m.auth_user_id=auth.uid() and m.status in ('active','care')
+      and m.role in ('owner','admin')
+      and not exists (select from public.deleted_auth_users where auth_user_id=auth.uid())
+      and (not lab or m.custom_fields->>'role_lab'='true');
+  if not found then raise exception 'forbidden' using errcode='42501'; end if;
+  if jsonb_typeof(p_members) is distinct from 'array' or jsonb_array_length(p_members) not between 1 and 200
+    or jsonb_array_length(p_members)<>(select count(distinct (v->>'id')::uuid) from jsonb_array_elements(p_members) v)
+    or (p_changes is null)<>(p_expected is null)
+    or (p_changes is not null and (jsonb_typeof(p_expected)<>'object' or jsonb_typeof(p_changes)<>'object'
+      or p_changes='{}' or p_changes-array['music','service','welcome','groups','admin']<>'{}'
+      or exists(select from jsonb_each(p_changes) where value not in ('true'::jsonb,'false'::jsonb))))
+  then raise exception 'bulk_invalid'; end if;
+
+  -- Lock in a stable order before re-reading. A preview takes no write locks.
+  if p_changes is not null then
+    perform m.id from public.members m join jsonb_array_elements(p_members) v on m.id=(v->>'id')::uuid
+      where m.role not in ('admin','owner') order by m.id for update of m;
+    get diagnostics matched = row_count;
+    if matched<>jsonb_array_length(p_members) then raise exception 'bulk_changed'; end if;
+  end if;
+  matched:=0;
+  for item in
+    select m.id,m.name,m.role,m.status,m.auth_user_id,m.group_id,m.custom_fields as fields,v as expected
+    from public.members m join jsonb_array_elements(p_members) v on m.id=(v->>'id')::uuid
+    where m.role not in ('admin','owner') and m.status in ('active','care')
+      and lower(btrim(coalesce(m.email,''))) not like '%@merged.local'
+      and not exists(select from public.deleted_auth_users d where d.auth_user_id=m.auth_user_id)
+      and (not lab or (m.custom_fields->>'role_lab'='true' and m.custom_fields->>'role_lab_run'=actor.run))
+    order by m.id
+  loop
+    if item.expected<>jsonb_build_object('id',item.id,'name',item.name,'role',item.role,
+       'status',item.status,'authUserId',item.auth_user_id,'groupId',item.group_id)
+    then raise exception 'bulk_changed'; end if;
+    matched:=matched+1;
+    previous:=public.worship_team_assignments(item.id);
+    -- Historical labels alone never confer team workspace permissions.
+    labels:=array(select distinct btrim(entry) from unnest(
+      case when jsonb_typeof(item.fields->'ministries')='array'
+        then array(select jsonb_array_elements_text(item.fields->'ministries'))
+        else array[item.fields->>'ministries'] end ||
+        array[item.fields->>'ministry_1',item.fields->>'ministry_2']) l(entry)
+      where btrim(entry) in ('찬양팀','예배운영팀','예배 진행팀','웰컴팀','순팀','행정팀') order by btrim(entry));
+    snapshot:=snapshot||jsonb_build_object(item.id,jsonb_build_object('teams',previous,'labels',labels));
+    if p_changes is null then continue; end if;
+    if p_expected->item.id::text is distinct from snapshot->item.id::text then raise exception 'bulk_changed'; end if;
+    requested:=array(select team from unnest(array['music','service','welcome','groups','admin']) team
+      where coalesce((p_changes->>team)::boolean,team=any(previous)) order by team);
+    -- The single-member setter synchronizes all supported labels. Preserve old
+    -- labels for untouched teams without granting their workspace permissions.
+    select bool_or(p_changes->team='false'::jsonb),
+      array_agg(label order by team) filter(where not (p_changes ? team))
+      into removed_label,keep_labels
+      from (values ('music','찬양팀'),('service','예배운영팀'),('welcome','웰컴팀'),
+        ('groups','순팀'),('admin','행정팀')) l(team,label)
+      where label=any(array_replace(labels,'예배 진행팀','예배운영팀')) and not (team=any(previous));
+    if requested=previous and removed_label is not true then continue; end if;
+    perform public.set_worship_team_assignments(item.id,requested,previous);
+    if cardinality(keep_labels)>0 then
+      select array(select jsonb_array_elements_text(m.custom_fields->'ministries')) || keep_labels
+        into combined from public.members m where m.id=item.id;
+      update public.members set custom_fields=custom_fields || jsonb_build_object(
+        'ministries',combined,'ministry_1',combined[1],'ministry_2',combined[2])
+        where id=item.id;
+      if not found then raise exception 'bulk_changed'; end if;
+    end if;
+    changed:=changed+1;
+  end loop;
+  if matched<>jsonb_array_length(p_members) then raise exception 'bulk_changed'; end if;
+  if p_changes is null then return snapshot; end if;
+  return jsonb_build_object('count',changed);
+end $$;
+revoke all on function public.member_team_batch(jsonb,jsonb,jsonb) from public,anon,authenticated,service_role;
+grant execute on function public.member_team_batch(jsonb,jsonb,jsonb) to authenticated;
+
+-- 168_music_team_workspace.sql
 -- Additive private team records. Existing music plans, membership, and duty rows are never changed.
 create table app_private.music_team_parts (
   member_id uuid not null references public.members(id) on delete cascade,

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import test from "node:test";
-import { createElement } from "react";
+import React, { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { load } from "cheerio";
 import { appModuleLoader } from "./helpers/load-app-module.mjs";
@@ -23,7 +23,7 @@ test("every app page and team has concise bilingual help, separate from onboardi
     .filter(file => /(^|\/)page\.tsx$/.test(file) && !file.startsWith("design-preview/"))
     .map(file => ("/" + file).replace(/\/page\.tsx$/, "").replace("/[[...page]]", "")
       .replace("[id]", "private-id").replace("[date]", "2026-12-27").replace("[team]", "music") || "/");
-  routes.push("/space/notes", "/space/prayers", "/space/attendance", ...worshipTeamIds.flatMap(team =>
+  routes.push("/space/notes", "/space/prayers", "/space/rotations", "/space/attendance", ...worshipTeamIds.flatMap(team =>
     ["/worship/teams/" + team, "/ministry/" + team]));
   for (const path of routes) {
     const topic = help(path, owner);
@@ -78,15 +78,33 @@ test("editor and approval instructions follow the displayed controls, never URL 
   assert.match(tips(ads, "approve"), /광고 확정/);
 });
 
+test("a late heading keeps the server button disabled for hydration even when help registered first", () => {
+  const action = { toggle() {} };
+  const loadApp = appModuleLoader({ mocks: {
+    react: { ...React, useContext: () => action },
+    "./language-provider": { useLanguage: () => ({ locale: "ko" }) },
+  } });
+  const { TitleHelp } = loadApp("src/components/page-help-button.tsx");
+  const $ = load(renderToStaticMarkup(createElement(TitleHelp)));
+  assert.equal($("button[aria-controls=page-help]:disabled").length, 1);
+});
+
 test("one named help dialog links to the first visit guide without linking to itself", () => {
   let path = "/prayer-request";
-  const { PageHelp } = appModuleLoader({ mocks: {
+  const loadApp = appModuleLoader({ mocks: {
     "next/navigation": { usePathname: () => path, useSearchParams: () => new URLSearchParams() },
     "./language-provider": { useLanguage: () => ({ locale: "ko", t: id => id }) },
-  } })("src/components/page-help.tsx");
-  const render = () => load(renderToStaticMarkup(createElement(PageHelp, { items: guest, signedIn: false, closeMenu() {} })));
+  } });
+  const { PageHelp } = loadApp("src/components/page-help.tsx");
+  const { PageHelpProvider, TitleHelp } = loadApp("src/components/page-help-button.tsx");
+  const render = () => load(renderToStaticMarkup(createElement(PageHelpProvider, null,
+    createElement("h1", null, "Title", createElement(TitleHelp)),
+    createElement(PageHelp, { items: guest, signedIn: false, closeMenu() {} }),
+  )));
   const $ = render();
-  assert.equal($("button[aria-controls=page-help]").attr("aria-label"), "사용법");
+  assert.equal($("button[aria-controls=page-help]").length, 1);
+  assert.equal($("h1 button[aria-controls=page-help]").text(), "");
+  assert.equal($("h1 button[aria-controls=page-help]").attr("aria-label"), "사용법");
   assert.equal($("button[aria-controls=page-help] svg[aria-hidden=true]").length, 1);
   assert.equal($("button[aria-controls=page-help]").attr("aria-haspopup"), "dialog");
   assert.equal($("dialog#page-help h2").text(), "중보기도 요청 사용법");

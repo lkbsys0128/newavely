@@ -1,7 +1,9 @@
 "use client";
 
+import { MemberName } from "@/components/member-name";
 import { ChevronDown, MessageSquare, Search } from "lucide-react";
 import { useState } from "react";
+import { expectsAttendance } from "@/lib/member-participation";
 import type { AttendanceEvent, Member } from "@/lib/types";
 import { attendancePeriodStart, memberAttendanceRates } from "@/lib/member-attendance-rates";
 import { AttendanceStatusButton } from "./attendance-member-overview";
@@ -79,7 +81,7 @@ export function AttendanceByMember({ members, groups, initialGroup, events, toda
           onClick={() => { setOpen(expanded ? "" : member.id); setDateLimit(12); }}>
           <span className={css.name}>
             <ChevronDown size={16} aria-hidden />
-            <span>{member.displayName}<small>{member.groupId ? member.groupName : t("atUnassigned")}</small></span>
+            <span><MemberName inline id={member.id} name={member.displayName} /><small>{member.groupId ? member.groupName : t("atUnassigned")}</small></span>
           </span>
           {rates?.map(rate => <span key={rate.title}>
             <span className={css.sr}>{t(rate.title === "주일 예배" ? "atWorship" : "atGroup")} </span>
@@ -103,7 +105,7 @@ export function AttendanceByMember({ members, groups, initialGroup, events, toda
                 if (!event) return <span key={titles[index]} title={t("atNoEvents")}>–</span>;
                 const status = history?.get(event.id)?.status ?? "absent";
                 return <AttendanceStatusButton key={event.id} memberName={member.displayName + " " + date}
-                  event={event} status={status} className={css.status} canChange pending={busy}
+                  event={event} status={status} expected={expectsAttendance(member, event.eventDate)} className={css.status} canChange pending={busy}
                   onOpenReason={() => onDetails(member, event)}
                   onToggle={() => onToggle(member, event, status !== "present")} />;
               })}

@@ -1,14 +1,20 @@
+import { MusicTeamSpace } from "../../ministry/[team]/music-team-space";
+import { PreviewContext } from "@/components/preview-context";
 import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { LocalizedText } from "@/components/language-provider";
+import { adsConfirmed, scriptAdsSource } from "@/lib/worship-materials";
 import { draftFromAnnouncements, hostFields } from "@/lib/worship-mc";
 import { prepareScript, reviewScriptReply, assembleScript } from "@/lib/worship-script-ai";
 import { notFound } from "next/navigation";
-import { isSunday, shiftWeek, type Task, type Week } from "@/lib/weekly-worship";
+import { isSunday, shiftWeek, steps, type Progress, type Step, type Task, type Week } from "@/lib/weekly-worship";
 import { parseWorshipTask, parseWorshipTeam, worshipHref, type WorshipPreviewParams } from "@/lib/worship-workspaces";
 import type { Notice } from "@/lib/worship-materials";
 import { DutyReader } from "../duty-reader";
 import { WorshipBoard } from "../worship-board";
+import { SharedWorshipDashboard } from "../shared-worship-dashboard";
+import { worshipTaskProgress } from "@/lib/worship-progress";
+import { cueItemIds } from "@/lib/worship-cue";
 import { CueSheet } from "../cue/cue-sheet";
 import { emptyWorshipSong, type WorshipMusicPlan } from "@/lib/worship-music";
 import { splitWorshipFlow, worshipPartTone } from "@/lib/worship-song-flow";
@@ -31,8 +37,8 @@ const exampleSongs = [
 }));
 
 export default async function Preview({ searchParams }: { searchParams: Promise<{
-  cue?: string; ready?: string;
-  view?: string; draft?: string; partial?: string; changed?: string; first?: string; wrongWeek?: string; pending?: string; date?: string; team?: string; task?: string;
+  tab?: string; q?: string; cue?: string; ready?: string; assignee?: string; mine?: string;
+  view?: string; draft?: string; partial?: string; changed?: string; first?: string; wrongWeek?: string; pending?: string; noSermon?: string; greeting?: string; date?: string; team?: string; task?: string;
 }> }) {
   if (process.env.NODE_ENV !== "development" && process.env.VERCEL_ENV !== "preview") notFound();
   const params=await searchParams;
@@ -46,6 +52,7 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
   const task = parseWorshipTask(params.task, team);
   if ((params.team !== undefined && !team) || (params.task !== undefined && !task) || day > shiftWeek(current, 1)) notFound();
   const previewParams: WorshipPreviewParams = {
+    ...(params.view === "shared" && { view: "shared" }),
     ...(params.draft==="1" && {draft:"1"}),
     ...(ready && {ready:"1"}),
     ...(params.partial==="1" && {partial:"1"}),
@@ -53,6 +60,8 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
     ...(wrongWeek && { wrongWeek: "1" }),
     ...((params.changed==="1" || params.changed==="0") && {changed:params.changed}),
     ...(params.pending === "1" && { pending: "1" }),
+    ...(params.noSermon === "1" && { noSermon: "1" }),
+    ...(params.greeting === "1" && { greeting: "1" }),
     ...((params.view === "read" || params.view === "editor") && { view: params.view }),
     ...(assignedTeam && { view: "team" }),
   };
@@ -72,7 +81,10 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
     notices.push(
       {phase:"end", title:"생일 축하", body:"명단: 한가온, 이새봄"},
       {phase:"end", title:"새가족 안내", body:"등록 새가족: 김예시, 이가명\n예배 후 웰컴팀을 찾아주세요."},
-      {phase:"end", title:"성경 통독 안내\n12월 완독자: 최가명, 박예시", body:"1월 통독: 창세기"},
+      {phase:"end", title:"12월 뉴웨이브 성경 완독자", body:"최가명, 박예시"},
+      {phase:"end", title:"새가족 수료", body:"오예시, 안가명"},
+      {phase:"end", title:"MT", body:"신년 MT가 진행됩니다! ☃️\n원활한 준비를 위해 RSVP 부탁드립니다!!\n📅 일시: 2027년 1월 8일(금) 6:30PM\n📍 장소: 형제교회 빌딩 2"},
+      {phase:"end", title:"새로운 순배정", body:"새로운 순 편성표에서 본인의 이름을 확인하시고 해당 순장님을 찾아주시면 되겠습니다."},
     );
   }
   notices.push({phase:"end",title:"순모임 안내",body:"예배 후 각 순별로 모여주세요."});
@@ -80,15 +92,15 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
     state, assignee, revision:1, at:saturday+"T"+time+":00-08:00", who:assignee, note,
   });
   const week:Week = {
-    day, editor:!assignedTeam && params.view!=="read" && day >= current,
+    day, sourceRevision:1, editor:!assignedTeam && params.view!=="read" && day >= current,
     canManageOpening:!assignedTeam && params.view!=="read" && params.view!=="editor", nextOpen:false,
-    canBulletin: !assignedTeam && params.view !== "read", canImport:!assignedTeam, canSermon:!assignedTeam, sermon:"ready", sermonInfo:{title:"세상의 빛",passage:"마태복음 5:14-16"},
+    canBulletin: !assignedTeam && params.view !== "read", canImport:!assignedTeam, canSermon:!assignedTeam, ...(params.noSermon==="1" ? {sermonInfo:null} : {sermon:"ready" as const,sermonInfo:{title:"세상의 빛",passage:"마태복음 5:14-16"}}),
     bulletin:ready || day < current ? "published" : "draft", checked:saturday+"T21:00:00-08:00",
     materials:{tab:"sample",sermonZip:"sample",...(ready && {adsZip:"sample"}),count:notices.length,digest:"sample",
       ...(wrongWeek && {sheetError:true,sheetIssue:"wrong_week" as const})},
     basis:{ads:"sample",bulletin:"sample",sermonSlides:"sample",adSlides:"sample",script:"sample"},
     tasks:{
-      sermon:sample("done","김하늘","14:12"),
+      sermon:sample(params.noSermon==="1" ? "todo" : "done","김하늘","14:12"),
       music:{...sample(params.draft==="1" ? "working" : "done","이하람","20:32"),basis:"native-music:1"},
       ads:day >= current && params.pending==="1" ? sample("review","박지안","21:15")
         : {...sample("done","박지안","21:15","이번 주 광고를 확인했습니다."),basis:"sample"},
@@ -98,10 +110,24 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
       script:day < current ? {...sample("done","정유진","14:05"),basis:"sample"} : sample("todo","정유진","14:05"),
     },
   };
+  if (task === "script" && params.pending === "1" && params.view === "editor" && !wrongWeek && day === current) {
+    week.materials={...week.materials,managedAds:true,sheetError:true,digest:undefined};
+    week.advertisementsConfirmed=false;
+  }
   if (team === "service" && params.pending === "1" && !wrongWeek && day === current) {
     week.materials = { managedAds: true, sheetError: true, ...(params.partial === "1" && { driveError: true }) };
     week.tasks = {};
     week.basis = {bulletin:"sample"};
+  }
+  if (params.greeting==="1" && params.view==="editor" && task==="script" && !wrongWeek && day===current) {
+    // Saved default greeting from before the sermon was entered, plus a hand edit.
+    const confirmed=adsConfirmed(week);
+    const source=confirmed?"before-sermon":`draft:${week.sourceRevision}:before-sermon`;
+    const {text,host}=draftFromAnnouncements(notices,{...hostFields(day),source,adsSource:scriptAdsSource(week)},"all","",confirmed,!!week.materials?.managedAds);
+    const script={...sample("review","정유진","14:05"),basis:"before-sermon",host,
+      script:text.replace("예배 후 웰컴 데스크에서 만나요.","예배 후 웰컴 데스크에서 직접 인사 나눌게요.")};
+    week.tasks.script=script;
+    week.versions=[script];
   }
   if (params.view==="editor" && task==="script" && !wrongWeek && day===current &&
       (params.changed==="1" || params.changed==="0")) {
@@ -128,32 +154,52 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
   }
   if (params.view === "sermon") {
     const sermon = week.sermonInfo;
-    return <main className="main-content">
+    return <main className="main-content"><PreviewContext worship />
       <Link href={worshipHref({ task: "sermon" }, day, previewParams)} prefetch={false}>
         <LocalizedText id="wwStatus" />
       </Link>
-      <p><LocalizedText id="wwDemo" /></p>
       <time dateTime={day}>{day}</time>
       <h1>{sermon?.title}<TitleHelp /></h1>
       <p>{sermon?.passage}</p>
     </main>;
   }
+  if (params.view === "shared") {
+    if (day !== current) notFound();
+    if (params.cue === "1") return <main className="main-content"><PreviewContext worship /><CueSheet
+      preview={previewParams} initial={{ day, current, early:false, shared:true, publishedOnly:true, time:"14:00",
+        order:[{title:"기도",person:"이하람"},{title:"축도",person:"김하늘 목사"}], songs:exampleSongs.map(song=>song.title),
+        canAds:false,hasClosing:first,cueSettings:{version:0,editable:false,edits:{}} }} /></main>;
+    const progress = Object.fromEntries(steps.map(key => [key, worshipTaskProgress(week,key)])) as Record<Step,Progress>;
+    return <main className="main-content"><PreviewContext worship /><SharedWorshipDashboard
+      data={{day,progress}} teams={[]} preview={previewParams} /></main>;
+  }
   if (params.cue==="1") {
     const scoped = assignedTeam === "music" || assignedTeam === "service" ? assignedTeam : undefined;
     const missing = params.draft==="1";
-    return <main className="main-content"><CueSheet canEditPrayer={week.canBulletin} key={day} preview={previewParams} initial={{
+    const mine = params.mine === "host" ? ["정유진"] : params.mine === "prayer" ? ["이하람"]
+      : params.mine === "guest" ? ["김은서"] : [];
+    return <main className="main-content"><PreviewContext worship /><CueSheet canEditPrayer={week.canBulletin} key={day} myNames={mine}
+      preview={{...previewParams, ...(mine.length && {mine:params.mine!}), ...(params.assignee==="1" && {assignee:"1"})}} initial={{
       day, current, early:false, team:scoped, time:"14:00", draft:missing,
+      cueSettings: { version:0, editable:week.editor, edits:params.assignee==="1" ? {
+        layout: [...cueItemIds.slice(0,3), {
+          id:"custom-f438fd8e-2e89-434c-a46d-16212d4d16f5", title:"새가족 간증", assignee:"person:김은서",
+          seconds:180, mic:"W-18", note:"사회자 소개 후 무대로 올라와 주세요.",
+        }, ...cueItemIds.slice(3)],
+      } : {} },
       host:missing ? undefined : "정유진", prayer:missing ? undefined : "이하람",
       order:missing ? undefined : [{title:"축도", person:"김하늘 목사"}],
       sermon:missing ? undefined : {title:"세상의 빛", passage:"마태복음 5:14-16", preacher:"김하늘 목사"},
       songs:missing ? [] : exampleSongs.map(s=>s.title),
-      canAds:scoped!=="music", ads:scoped==="music" || params.pending==="1" ? undefined : notices.filter(n=>first || n.phase==="start"),
+      canAds:scoped!=="music", ads:scoped==="music" || params.pending==="1" ? undefined : notices.filter(n=>first || n.phase==="start")
+        .map((n, i) => ({ ...n, ...(i === 1 && { piano:true }), ...(i === 2 && { playback:true }) })),
+      pianoSlots:scoped==="music" && params.pending!=="1" ? [{ phase:"start", number:2 }] : undefined,
       slides:scoped==="music" ? undefined : {sermonSlides:ready,adSlides:ready},script:!scoped && ready,
     }} /></main>;
   }
   if (params.view==="host" && task==="script") {
     const {text}=draftFromAnnouncements(notices,{...hostFields(day,week.sermonInfo),source:"sample"},"all","",true);
-    return <main className="main-content"><DutyReader preview initial={{task, day, assigned:[current],
+    return <main className="main-content"><PreviewContext worship /><DutyReader preview initial={{task, day, assigned:[current],
       history:[shiftWeek(current,-1),shiftWeek(current,-2)], published:params.pending==="1"?null:text}} /></main>;
   }
   // Exercise the same validation and fallback paths with fictitious data only.
@@ -173,12 +219,17 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
       { ...emptyWorshipSong(), title: "기존 예시 곡", key: "D", flow: "Verse → Chorus → Ending" },
     ],
   } : undefined;
+  if (musicPlan && params.view === "space") {
+    const view = typeof params.tab === "string" && ["archive","rotation","practice","retrospective"].includes(params.tab) ? params.tab : "overview";
+    return <MusicTeamSpace day={day} view={view} query={typeof params.q === "string" ? params.q.slice(0,120) : ""} limit={20}
+      manager={false} sample={{ plan: musicPlan, params: previewParams }} />;
+  }
   const songExports = team === "service" && params.view !== "read" ? {
     version: 1, ready: true, songs: exampleSongs.map((song, index) => ({
       title: song.title, downloadable: Boolean(worshipSongTextFile(song, index)),
     })),
   } : undefined;
-  return <main className="main-content">
+  return <main className="main-content"><PreviewContext worship />
     <WorshipBoard key={`${day}:${team ?? ""}:${task ?? ""}`} initial={week} current={current}
       team={team} task={task} musicPlan={musicPlan} songExports={songExports} previewSongs={songExports ? exampleSongs : undefined}
       prayer={week.canBulletin ? { initial: { name: params.draft === "1" ? "" : "이하람", rotation: "" }, canPublish: !!week.canManageOpening } : undefined}

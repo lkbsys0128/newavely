@@ -10,6 +10,9 @@
   "background_color": "#faf9f6",
   "theme_color": "#faf9f6",
   "prefer_related_applications": false,
+  "related_applications": [
+    { "platform": "webapp", "url": "/manifest.webmanifest", "id": "https://newavely.com/" }
+  ],
   "icons": [
     { "src": "/pwa/newavely-v2-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/pwa/newavely-v2-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

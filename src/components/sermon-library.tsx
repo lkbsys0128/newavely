@@ -1,5 +1,6 @@
 "use client";
 
+import { MemberNames } from "@/components/member-name";
 import { BookOpen, ChevronRight, CircleCheck, PencilLine, Search } from "lucide-react";
 import type { SermonSummary } from "@/app/sermons/actions";
 import { useLanguage } from "./language-provider";
@@ -37,7 +38,7 @@ export function SermonLibrary({ list, query, onQuery, onOpen, pending, selectedI
   return <section className={styles.library} aria-label={t("sermonRecent")} aria-busy={pending}>
     {list.length > 0 && <label className={styles.search}>
       <Search size={18} aria-hidden />
-      <input type="search" aria-label={t("sermonSearch")} placeholder={t("sermonSearch")}
+      <input type="search" aria-label={t("sermonSearch")} placeholder={locale === "en" ? "Date, title or preacher" : t("sermonSearch")}
         value={query} onChange={event => onQuery(event.target.value)} />
     </label>}
     {featured && <button type="button" className={styles.featured} {...openProps(featured)}>
@@ -47,7 +48,7 @@ export function SermonLibrary({ list, query, onQuery, onOpen, pending, selectedI
         {status(featured)}
       </span>
       <strong>{featured.title}</strong>
-      <span className={styles.byline}>{featured.preacher}</span>
+      <span className={styles.byline}><MemberNames names={featured.preacher} freeText inline /></span>
       <ChevronRight className={styles.arrow} size={19} aria-hidden />
     </button>}
     {rows.length > 0 && <div>
@@ -60,7 +61,7 @@ export function SermonLibrary({ list, query, onQuery, onOpen, pending, selectedI
             </time>
             <span className={styles.details}>
               <strong>{item.title}</strong>
-              <span className={styles.meta}><span className={styles.byline}>{item.preacher}</span>{status(item)}</span>
+              <span className={styles.meta}><span className={styles.byline}><MemberNames names={item.preacher} freeText inline /></span>{status(item)}</span>
             </span>
             <ChevronRight className={styles.arrow} size={17} aria-hidden />
           </button>

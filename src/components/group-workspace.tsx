@@ -1,9 +1,11 @@
 "use client";
 
+import { MemberName } from "@/components/member-name";
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
-import { CalendarCheck, Check, ChevronRight, Clock3, HeartHandshake, X } from "lucide-react";
+import { CalendarCheck, Check, ChevronRight, Clock3, HeartHandshake, X, Minus } from "lucide-react";
 import type { GroupPageStats } from "@/lib/app-page-data";
+import { participationKindAt, participationLabels } from "@/lib/member-participation";
 import { groupOverview, type Mark } from "@/lib/group-overview";
 import { isAttendanceVisibleGroup } from "@/lib/group-filters";
 import { attendancePeriodStart } from "@/lib/member-attendance-rates";
@@ -28,15 +30,18 @@ type Props = {
   startInGroup: boolean;
   canCheck: boolean;
   picker: ReactNode;
+  weeks: number;
+  setWeeks: (weeks: number) => void;
+  onMemberNavigate: (href: string) => void;
 };
 
-function Leaders({ summary }: { summary: Summary }) {
+function Leaders({ summary, inline }: { summary: Summary; inline?: boolean }) {
   const { t } = useLanguage();
   const { group, rows } = summary;
   const deputies = rows.filter(({ member }) => member.role === "assistant" && member.id !== group.leaderMemberId);
   return <span className={styles.leaders}>
-    <span>{t("groupTabsLeader")} <b>{group.leaderMemberId ? group.leaderName : t("groupNoLeader")}</b></span>
-    {deputies.length > 0 && <span>{t("roleAssistant")} <b>{deputies.map(({member}) => member.displayName).join(", ")}</b></span>}
+    <span>{t("groupTabsLeader")} <b>{group.leaderMemberId ? <MemberName inline={inline} id={group.leaderMemberId} name={group.leaderName} /> : t("groupNoLeader")}</b></span>
+    {deputies.length > 0 && <span>{t("roleAssistant")} <b>{deputies.map(({member}, i) => <span key={member.id}>{i > 0 && ", "}<MemberName inline={inline} id={member.id} name={member.displayName} /></span>)}</b></span>}
   </span>;
 }
 
@@ -49,10 +54,9 @@ function Rate({ label, rate }: { label: string; rate: number | null }) {
   </span>;
 }
 
-export function GroupWorkspace({ groups, members, events, totals, counts, selected, select, unassigned, startInGroup, canCheck, picker }: Props) {
+export function GroupWorkspace({ groups, members, events, totals, counts, selected, select, unassigned, startInGroup, canCheck, picker, weeks, setWeeks, onMemberNavigate }: Props) {
   const { t, locale } = useLanguage();
   const [today] = useState(seattleDate);
-  const [weeks, setWeeks] = useState(4);
   const summaries = useMemo(() => groups.map(group => groupOverview(group, members, events, today, weeks)),
     [groups, members, events, today, weeks]);
   const detail = useMemo(() => groupOverview(selected, members, events, today, 4), [selected, members, events, today]);
@@ -60,7 +64,7 @@ export function GroupWorkspace({ groups, members, events, totals, counts, select
   const remaining = totals?.unassignedMembers ?? members.filter(member => !member.groupId).length;
   if (!unassigned) return <div lang={locale} className={styles.workspace}>
     {picker}
-    <GroupRoster key={selected.id} summary={detail} events={events} canCheck={canCheck} />
+    <GroupRoster key={selected.id} summary={detail} events={events} canCheck={canCheck} onMemberNavigate={onMemberNavigate} />
   </div>;
   return <div lang={locale} className={styles.workspace}>
     <PageViews defaultView={startInGroup ? "group-detail" : "group-overview"} views={[
@@ -91,7 +95,7 @@ export function GroupWorkspace({ groups, members, events, totals, counts, select
               <span className={styles.name}>{group.name}
                 <small>{count}{locale === "ko" ? "명" : " " + t(count === 1 ? "groupTabsMember" : "groupTabsMembers")}</small>
               </span>
-              <Leaders summary={summary} />
+              <Leaders summary={summary} inline />
             </span>
             <ChevronRight className={styles.arrow} size={18} aria-hidden />
             {rates && rows.length >= count && <span className={styles.rates}>
@@ -103,13 +107,13 @@ export function GroupWorkspace({ groups, members, events, totals, counts, select
       </PageView>
       <PageView view="group-detail" activeOnly>
         {picker}
-        <GroupRoster key={selected.id} summary={detail} events={events} canCheck={canCheck} />
+        <GroupRoster key={selected.id} summary={detail} events={events} canCheck={canCheck} onMemberNavigate={onMemberNavigate} />
       </PageView>
     </PageViews>
   </div>;
 }
 
-const marks = {
+const marks = { "not-expected": [Minus, "participationNotExpected"],
   present: [Check, "profilePresent"], absent: [X, "profileAbsent"],
   excused: [Clock3, "profileExcused"],
 } as const;
@@ -128,7 +132,7 @@ function History({ recent }: { recent: Mark[] }) {
   </span>;
 }
 
-function GroupRoster({ summary, events, canCheck }: { summary: Summary; events: AttendanceEvent[]; canCheck: boolean }) {
+function GroupRoster({ summary, events, canCheck, onMemberNavigate }: { summary: Summary; events: AttendanceEvent[]; canCheck: boolean; onMemberNavigate: (href: string) => void }) {
   const { t } = useLanguage();
   const { group, rows } = summary;
   const tracked = rows.filter(row => row.stats);
@@ -146,9 +150,9 @@ function GroupRoster({ summary, events, canCheck }: { summary: Summary; events: 
         <span>{t("groupRecent")}</span><span>{labels[0]}</span><span>{labels[1]}</span>
       </div>}
       {rows.map(({member, stats}) => (
-        <Link className={styles.person} key={member.id} href={"/members/" + member.id}>
+        <Link className={styles.person} key={member.id} href={"/members/" + member.id + "?from=groups"} onNavigate={() => onMemberNavigate("/members/" + member.id)}>
           <span className={styles.personName}><MemberAvatar value={member.customFields.profile_avatar} />
-            <span>{member.displayName}</span>
+            <span><MemberName inline id={member.id} name={member.displayName} />{member.participationHistory && participationKindAt(member, seattleDate()) !== "regular" && <small> · {t(participationLabels[participationKindAt(member, seattleDate())])}</small>}</span>
           </span>
           {stats ? stats.map((stat, i) => <History key={i} recent={stat.recent} />)
             : <ChevronRight className={styles.arrow} size={16} aria-hidden />}
@@ -163,8 +167,8 @@ function GroupRoster({ summary, events, canCheck }: { summary: Summary; events: 
     {!!followup.length && <section className={styles.care}>
       <h2><HeartHandshake size={19} aria-hidden />{t("groupCare")} <small>{followup.length}</small></h2>
       {followup.map(({member, stats}) => (
-        <Link key={member.id} href={"/members/" + member.id + "#attendance-history"}>
-          <strong>{member.displayName}</strong>
+        <Link key={member.id} href={"/members/" + member.id + "?from=groups#attendance-history"} onNavigate={() => onMemberNavigate("/members/" + member.id)}>
+          <strong><MemberName inline id={member.id} name={member.displayName} /></strong>
           <span>{stats?.map(({streak}, i) => streak >= 2 && <span key={i}>
             {labels[i]} {t("groupMissed").replace("{count}", String(streak))}
           </span>)}</span>

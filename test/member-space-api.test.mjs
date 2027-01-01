@@ -135,7 +135,7 @@ test("prayer meeting access never selects another kind or a closed, unconfirmed 
   items.push(active);
   const single = render("prayer");
   assert.equal(single(".mx-group-toolbar .mx-primary").length, 1);
-  assert.equal(single(".mx-group-byline button").length, 0);
+  assert.equal(single(".mx-group-byline button:not([data-profile-name][aria-haspopup=dialog])").length, 0);
   assert.equal(single(".mx-body").text(), "shared");
   items.push({ ...active, session: "another" });
   assert.equal(render("prayer")(".mx-session-choices button").length, 2);
@@ -263,4 +263,21 @@ test("member API validates the current viewer, rejects stale tabs and never forw
   noteFiltersInstalled = false;
   assert.deepEqual(await (await send("filtered_archive", "same-origin", filtered)).json(), { state: "legacy", items: [] });
   assert.deepEqual(calls.at(-1), ["my_sermon_notes", "archive", "a", "m"]);
+});
+
+test("My Space puts two recent entries before the full archive, without losing records", () => {
+  const language = { useLanguage: () => ({ locale: "ko", t: key => key }) };
+  const entries = Array.from({ length: 4 }, (_, i) => ({
+    edition: "entry-" + i, date: "2026-12-" + (27 - i), title: "Note " + i, prayer: false,
+  }));
+  const loader = appModuleLoader({ mocks: {
+    "../language-provider": language, "./language-provider": language,
+    "./common": { usePrivate: () => ({ data: entries }), Pager: () => null },
+  } });
+  const { Archive } = loader("src/components/member-space/notes.tsx");
+  const recent = html(renderToStaticMarkup(createElement(Archive, { actor: {}, recent: true }, createElement("nav", { id: "archive-link" }))));
+  assert.equal(recent(".mx-recent-list .mx-entry").length, 2);
+  assert.equal(recent(".mx-recent-list").next("#archive-link").length, 1);
+  const complete = html(renderToStaticMarkup(createElement(Archive, { actor: {} })));
+  assert.equal(complete(".mx-note-history-list .mx-entry").length, 4);
 });

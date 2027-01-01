@@ -51,6 +51,36 @@ test("worship workspaces share the seven tasks, only link to valid views and pre
     "/worship/preview?pending=1&date=2026-12-20&team=music");
 });
 
+test("worship links keep the selected Sunday without URLSearchParams.size (Chrome 91)", t => {
+  t.mock.getter(URLSearchParams.prototype, "size", () => undefined);
+  const { worshipHref, cueHref, prayerHref } = loadTsModule("../src/lib/worship-workspaces.ts");
+  const sunday = "2026-12-20";
+  assert.equal(worshipHref({ team: "service" }, sunday), "/worship/teams/service?date=2026-12-20");
+  assert.equal(worshipHref({ team: "service", task: "ads" }, sunday),
+    "/worship/teams/service?date=2026-12-20&task=ads");
+  assert.equal(cueHref(sunday), "/worship/cue?date=2026-12-20");
+  assert.equal(prayerHref(sunday), "/worship?date=2026-12-20&prayer=1#prayer-leader");
+  assert.equal(worshipHref(), "/worship");
+  assert.equal(cueHref("2026-12-21"), "/worship/cue");
+});
+
+test("untouched tasks stay neutral while waiting and active tasks are distinct", () => {
+  const { worshipTaskProgress, worshipTaskStatus } = loadTsModule("../src/lib/worship-progress.ts");
+  const day = "2027-01-03";
+  const week = { day, tasks: {} };
+  for (const step of ["sermon", "music", "ads", "sermonSlides", "adSlides", "bulletin", "script"]) {
+    assert.equal(worshipTaskStatus(week, step, day).state, "todo", step);
+  }
+  const waiting = { day, tasks: { script: { state: "todo" }, adSlides: { state: "working" } },
+    materials: { sermonZip: "file", managedAds: true } };
+  assert.equal(worshipTaskStatus(waiting, "ads", day).state, "review");
+  assert.equal(worshipTaskStatus(waiting, "script", day).state, "review");
+  assert.equal(worshipTaskStatus(waiting, "adSlides", day).state, "working");
+  assert.equal(worshipTaskStatus(waiting, "sermonSlides", day).state, "review");
+  assert.equal(worshipTaskStatus(waiting, "sermonSlides", day).label, "wwSlideReviewPending");
+  assert.equal(worshipTaskProgress(waiting, "sermonSlides"), "todo");
+});
+
 test("worship progress uses actual confirmation, publication and separate file and review states", () => {
   const { nextWorshipTask, worshipTaskProgress, worshipTaskStatus, worshipWaitsForAds } = loadTsModule("../src/lib/worship-progress.ts");
   const current = "2026-12-27";
@@ -142,8 +172,8 @@ test("MC: separate Korean reading sections, explicit rosters, preserved facts an
   assert.match(text,/앞으로 나와 주세요\.\n예시, 가명 형제자매님들입니다\.\n\[생일자들이 앞으로 나온 후\][\s\S]*\[축복 찬양\]/);
   assert.match(text,/이번 달 성경 통독 범위는 창세기입니다\.\n지난달 통독/);
   assert.doesNotMatch(text,/작년명단|수료하신/);
-  assert.doesNotMatch(splitScript(text).end[0],/박수/);
-  assert.match(splitScript(text).end[1],/환영의 박수/);
+  assert.doesNotMatch(splitScript(text).end[1],/박수/);
+  assert.match(splitScript(text).end[2],/환영의 박수/);
   assert.ok(splitScript(text).start.at(-1).endsWith("다 같이 일어나셔서 하나님께 영광의 박수를 올려드리며 찬양으로 예배를 시작하겠습니다."));
   assert.equal(text.match(/1\. 생일 축하/g).length,1);
   assert.equal(scriptIssue(host,text+"\n추가 안내",rows),"mcPrayer");
@@ -555,7 +585,7 @@ test("worship: restricted weekly board, independent revisions, no lost edits or 
     assert.equal((await actions.worshipAction({day:sunday,update:altered})).error,"mcNames");
     const publicResult=await actions.worshipAction({day:sunday,update:final});
     assert.equal(publicResult.week.tasks.script.published,update.script);
-    assert.doesNotMatch(publicResult.week.tasks.script.published,/\[목사님 기도\]/);
+    assert.match(publicResult.week.tasks.script.published,/\[목사님 기도\]/);
     await login(2);
     assert.equal((await readWeek()).tasks.script.published,update.script);
 

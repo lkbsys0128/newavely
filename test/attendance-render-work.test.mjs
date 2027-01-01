@@ -8,7 +8,7 @@ for (const role of roles) test(`attendance renderer keeps role ${role} views wit
     const props=attendanceFixture({role,global,selected});
     const html=render(props);
     assert.match(html,/attendance-checklist/);
-    assert.match(html,/Synthetic viewer/);
+    assert.match(html,role === "welcome" ? /atWelcomeDesk/ : /Synthetic viewer/);
     if(global && role !== "member") assert.match(html,/Global-only summary/);
     else assert.doesNotMatch(html,/Global-only summary/);
   }
@@ -28,7 +28,7 @@ test("the on-demand member tab requires check-in access, not event management or
 
 test("empty attendance data still renders without an index or invented attendance", () => {
   const html=render(attendanceFixture({size:0,weeks:0,global:false,selected:false}));
-  assert.match(html,/아직 출석 이벤트가 없습니다/);
+  assert.match(html,/uiEmptyEvents/);
   assert.doesNotMatch(html,/NaN|Infinity/);
 });
 
@@ -43,13 +43,12 @@ test("the selected-date member checklist and the welcome count form remain role 
   assert.match(reasonButton ?? "", /aria-haspopup="dialog"/);
   assert.doesNotMatch(reasonButton ?? "", /aria-pressed=/);
   assert.match(adminHtml, /type="search" aria-label="atMemberSearch"/);
-  assert.match(adminHtml, /id="attendance-event-date".*?<summary>atExtra<\/summary>.*?atGroupFilter.*?aria-label="atMemberSearch"/s);
+  assert.match(adminHtml, /id="attendance-event-date".*?<summary>atExtra.*?<\/summary>.*?atGroupFilter.*?aria-label="atMemberSearch"/s);
   assert.equal(adminHtml.match(/name="visitorCount"/g)?.length, 1);
   assert.match(adminHtml, /atFollowup/);
 
   const welcome = renderSelected(attendanceFixture({ role:"welcome" }));
-  assert.match(welcome, /<h2>atExtra<\/h2>/);
-  assert.match(welcome, /id="attendance-event-date".*?<h2>atExtra<\/h2>/s);
+  assert.match(welcome, /id="attendance-event-date".*?<h2>atGuestCount<\/h2>.*?name="note".*?<details[^>]* open="">.*?atLeaders/s);
   assert.doesNotMatch(welcome, /atGroupFilter|atMemberSearch/);
   assert.match(welcome, /name="visitorCount"/);
   assert.match(welcome, /name="newFamilyCount"/);
@@ -57,4 +56,38 @@ test("the selected-date member checklist and the welcome count form remain role 
   assert.match(adminHtml, /<a [^>]*href="#attendance-create"/);
   assert.match(adminHtml, /aria-label="atPreviousDate"/);
   assert.match(adminHtml, /aria-label="atNextDate" disabled/);
+});
+
+test("welcome opens the latest eligible service, never a future or invalid event", () => {
+  const props=attendanceFixture({role:"welcome",selected:false});
+  props.attendanceEvents=[
+    {id:"next",title:"주일 예배",eventDate:"2999-01-03"},
+    {id:"group",title:"순모임",eventDate:"2021-05-09"},
+    {id:"old",title:"주일 예배",eventDate:"2021-04-25"},
+    {id:"latest",title:"주일 예배",eventDate:"2021-05-02"},
+  ];
+  assert.match(render(props),/name="eventDate" value="2021-05-02"/);
+  const stale=attendanceRenderer(undefined,{query:"eventId=deleted"})(props);
+  assert.doesNotMatch(stale,/name="visitorCount"/);
+  props.attendanceEvents=props.attendanceEvents.slice(0,2);
+  assert.doesNotMatch(render(props),/name="visitorCount"/);
+  const ordinary=attendanceFixture({role:"member"});
+  assert.doesNotMatch(attendanceRenderer(undefined,{query:"focus=extras"})(ordinary),/name="visitorCount"|atInstantCheck/);
+  const focused=attendanceRenderer(undefined,{query:"focus=extras&eventId=e0-0"});
+  assert.match(focused(attendanceFixture({role:"admin"})),/atGuestCount.*?atInstantCheck.*?atMemberSearch/s);
+  ordinary.user.individualAccess=["attendanceManage"];
+  const countsOnly=focused(ordinary);
+  assert.match(countsOnly,/atGuestCount/);
+  assert.doesNotMatch(countsOnly,/atInstantCheck|atMemberSearch/);
+});
+
+test("session shortcuts combine same-day events and are scoped by role", () => {
+  const admin = render(attendanceFixture({role:"admin",weeks:8}));
+  assert.match(admin,/href="\/attendance\?focus=extras"/);
+  assert.equal(admin.match(/<time dateTime=/gi)?.length,5);
+  assert.match(admin,/atWorship · atGroup/);
+  const staff = render(attendanceFixture({role:"staff"}));
+  assert.doesNotMatch(staff,/href="\/attendance\?focus=extras"/);
+  assert.match(staff,/atSessions/);
+  assert.doesNotMatch(render(attendanceFixture({role:"welcome"})),/atSessions/);
 });

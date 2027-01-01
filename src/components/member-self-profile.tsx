@@ -1,9 +1,10 @@
 "use client";
 
+import { MemberName } from "@/components/member-name";
 import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { useState, useTransition, type ReactNode } from "react";
-import { ChevronDown, ChevronRight, IdCard, Pencil, ShieldCheck } from "lucide-react";
+import { CalendarCheck, ChevronDown, ChevronRight, IdCard, Pencil, ShieldCheck } from "lucide-react";
 import { updateMember, updateMemberCustomFields, type ActionState } from "@/app/actions";
 import type { Member } from "@/lib/types";
 import { useLanguage } from "./language-provider";
@@ -58,10 +59,11 @@ function ProfileFields({ children, save, summary }: {
   </>;
 }
 
-export function MemberSelfProfile({ member, loginEmail, canManageRecord, ministries, message, withdrawalPanel, additionalFields, children }: {
+export function MemberSelfProfile({ member, loginEmail, canManageRecord, personalAttendanceEnabled, ministries, message, withdrawalPanel, additionalFields, children }: {
   member: Member;
   loginEmail: string;
   canManageRecord: boolean;
+  personalAttendanceEnabled?: boolean;
   ministries: string[];
   message: string;
   withdrawalPanel?: ReactNode;
@@ -82,7 +84,7 @@ export function MemberSelfProfile({ member, loginEmail, canManageRecord, ministr
     <div className="editor-workspace profile-workspace self-profile" lang={locale} data-editor-active="true">
       <header className="self-profile-identity">
         <ProfileAvatarEditor value={member.customFields.profile_avatar} />
-        <h1>{member.displayName}<TitleHelp /></h1>
+        <h1><MemberName id={member.id} name={member.displayName} /><TitleHelp /></h1>
         <p>{[member.groupName, ...ministries].filter(Boolean).join(" · ")}</p>
       </header>
       <PageViews defaultView="basic-info" views={[
@@ -95,7 +97,8 @@ export function MemberSelfProfile({ member, loginEmail, canManageRecord, ministr
             <ProfileFields save={updateMember} summary={
               <dl className="self-profile-values">
                 {details.map(([label, value]) => <div key={label}>
-                  <dt>{label}</dt><dd>{value || <span>{t("profileEmpty")}</span>}</dd>
+                  <dt>{label}</dt><dd>{value && (label === t("profileKoreanName") || label === t("profileEnglishName"))
+                    ? <MemberName name={value} id={member.id} /> : value || <span>{t("profileEmpty")}</span>}</dd>
                 </div>)}
               </dl>
             }>{children}</ProfileFields>
@@ -103,6 +106,7 @@ export function MemberSelfProfile({ member, loginEmail, canManageRecord, ministr
               <input name="id" type="hidden" value={member.id} />
               {additionalFields}
             </ProfileFields>}
+            {personalAttendanceEnabled && <Link href="/space/attendance" className="self-profile-attendance" prefetch={false}><CalendarCheck size={18} aria-hidden />{t("uiProfileAttendance")}<ChevronRight size={17} aria-hidden /></Link>}
           </section>
         </PageView>
         <PageView view="today-message">
@@ -118,7 +122,7 @@ export function MemberSelfProfile({ member, loginEmail, canManageRecord, ministr
               </Link>
             )}
             <Link href="/privacy" prefetch={false}><ShieldCheck size={18} aria-hidden="true" />{t("privacyLink")}<ChevronRight size={17} aria-hidden="true" /></Link>
-            {withdrawalPanel}
+            {withdrawalPanel && <div className="self-profile-account-management" aria-label={t("uiAccountDanger")}>{withdrawalPanel}</div>}
           </section>
         </PageView>
       </PageViews>

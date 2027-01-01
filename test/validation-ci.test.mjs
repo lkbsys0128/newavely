@@ -48,6 +48,7 @@ test("validation workflow is credential-free, pinned and separate from deploymen
     assert.ok(workflow.includes(`run: ${command}`));
   }
   assert.equal(readFileSync(new URL("../.node-version", import.meta.url), "utf8").trim(), "24.23.0");
+  assert.match(workflow, /run: node_modules\/\.bin\/playwright-core install --with-deps webkit[\s\S]*run: npm run test:webkit/);
 });
 
 test("PR migration and lint checks follow the tested main parent without trusting a different head", () => {
@@ -70,5 +71,8 @@ test("PR migration and lint checks follow the tested main parent without trustin
   const workflow = readFileSync(new URL("../.github/workflows/validate.yml", import.meta.url), "utf8");
   assert.ok(workflow.includes("EVENT_BASE: ${{ github.event.pull_request.base.sha }}"));
   assert.ok(workflow.includes("EVENT_HEAD: ${{ github.event.pull_request.head.sha }}"));
+  assert.ok(workflow.includes("MIGRATION_PR_BASE: ${{ steps.merge_base.outputs.base }}"));
+  assert.ok(workflow.includes("run: node scripts/production-migration-review.mjs"));
+  assert.doesNotMatch(workflow, /ROLE_LAB_SQL_APPROVALS|ROLE_LAB_DB_URL/);
   assert.ok(workflow.includes("CI_LINT_BASE_SHA: ${{ steps.merge_base.outputs.base || github.event.before }}"));
 });

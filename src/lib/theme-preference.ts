@@ -4,7 +4,7 @@ export type Theme = "light" | "dark";
 export const themeKeys = {
   preference: "newavely-theme",
   // A later campaign must start with its own defaults.
-  override: "newavely-theme-override-" + seasonalConfig.newYear.dawn,
+  override: "newavely-theme-override-" + seasonalConfig.newYear.lightReset,
 };
 
 // This function also runs before first paint. Keep all dependencies explicit.
