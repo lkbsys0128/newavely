@@ -98,9 +98,15 @@
 .list .item + .item { border-top: 1px solid var(--line); }
 .detail {
   padding: 0; margin: auto; width: min(95vw, 1024px); max-width: 100vw;
-  max-height: 90vh; max-height: min(96dvh, calc(100dvh - env(safe-area-inset-top) - 8px)); overflow: auto; overscroll-behavior: contain;
+  max-height: min(96dvh, calc(100dvh - env(safe-area-inset-top) - 8px)); overflow: auto; overscroll-behavior: contain;
   color: var(--ink); background: var(--surface); border: 1px solid var(--line);
   border-radius: 16px; overflow-wrap: anywhere;
+}
+/* In Chrome 91, env() defers validation of dvh, so a preceding vh declaration is lost. */
+@supports not (height: 100dvh) {
+  .detail { max-height: min(90vh, calc(100% - 16px)); }
+  /* Chrome 91 can shrink the frame to its capped height times the aspect ratio. */
+  .picture .upload { min-width: 100%; }
 }
 .detail::backdrop { background: rgb(4 19 33 / .69); }
 .frame { overflow-x: auto; overscroll-behavior-x: contain; }
