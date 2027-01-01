@@ -141,7 +141,7 @@ export function PermissionCenter({ access = [], me, members, requests, counts, u
           {filter === "pcMissing" && !totals.pcMissing && <p>{t("pcNoMissing")}</p>}
           {visibleSections.map(section => {
             const items = section.items.filter(key => filter === "pcAll" || hasAccess(key) === (filter === "pcGranted"));
-            return items.length ? <section key={section.title}>
+            return items.length ? <section key={section.title} className={styles.activitySection}>
               <h3>{t(section.title)}</h3>
               {items.map(key => {
                 const has = hasAccess(key);

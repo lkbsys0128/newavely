@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Check, RefreshCw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -69,6 +70,7 @@ export function BulletinWorshipSyncPanel({ date, previewRun }: { date: string; p
         <RefreshCw size={16} aria-hidden="true" />{t(pending ? "worshipSyncChecking" : "worshipSyncCheck")}
       </button>
     </header>
+    {!previewRun && <div className={styles.editionNav}><Link href={`/bulletin?date=${date}`} prefetch={false}>{t("bulletin")}</Link><span>{t("bulletinEditorDraftNotice")}</span></div>}
     {error && <p className={styles.notice} role="alert">{t(errors[error])}</p>}
     {view && <div className={styles.notice} role="status">
       {view.updated > 0 ? <p>{t("worshipSyncApplied").replace("{count}", String(view.updated))}</p>

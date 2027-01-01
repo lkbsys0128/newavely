@@ -857,3 +857,10 @@ a.workspaceLink:hover { background: var(--interaction-hover); }
   margin-top: 12px; padding-top: 12px;
 }
 .scriptPhaseBody[hidden] { display:none; }
+
+.sourceDate { flex-basis:100%; display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; font-variant-numeric:tabular-nums; }
+.sourcePublication { font-weight:var(--font-weight-ui); color:var(--interaction-ink); }
+.shortcutSection h2 { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
+.shortcutSection h2 small { color:var(--muted); font-size:.75rem; font-weight:normal; }
+.shortcutSection .workspaceLink { min-height:56px; }
+.shortcutSection .workspaceLink strong { min-width:0; overflow-wrap:anywhere; }

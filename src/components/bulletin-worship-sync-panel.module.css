@@ -141,3 +141,6 @@ p.notice,
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.editionNav { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; color:var(--muted); font-size:.875rem; }
+.editionNav a { display:inline-flex; align-items:center; min-height:44px; color:var(--interaction-ink); }

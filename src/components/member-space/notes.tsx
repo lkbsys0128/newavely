@@ -481,9 +481,9 @@ export function Archive({ actor, recent = false, children, initialKind = "all" }
     );
   return (
     <>
-      {children}
+      {!recent && children}
       {recent ? (
-        (!notes || notes.length > 0) && <h2 className="mx-recent-title">{t("mxRecent")}</h2>
+        <h2 className="mx-recent-title">{t("mxRecent")}</h2>
       ) : (
         <>
           <CollectionHeading title={t("mxAllNotes")} headingRef={listHeading}>
@@ -536,7 +536,7 @@ export function Archive({ actor, recent = false, children, initialKind = "all" }
           <>
             {!notes.length && recent && <div className="mx-note-starters">
               <Link href="/bulletin#notes" prefetch={false}>{t("mxThis")}</Link>
-              <Link href="/prayer#notes" prefetch={false}>{t("mxReflection")}</Link>
+
             </div>}
             {!notes.length && !recent && (
               <p>
@@ -546,7 +546,7 @@ export function Archive({ actor, recent = false, children, initialKind = "all" }
                 {!filtered && !offset && selected !== "sermon" && <Link href="/prayer#notes" prefetch={false}>{t("mxPrayer")}</Link>}
               </p>
             )}
-            {notes.map((n, i) => {
+            {(recent ? notes.slice(0, 2) : notes).map((n, i) => {
               const day = new Date(n.date + "T12:00:00Z");
               const Icon = n.prayer ? BookHeart : NotebookPen;
               const group = (legacy || !month) && n.date.slice(0, 7) !== notes[i - 1]?.date.slice(0, 7);
@@ -589,6 +589,7 @@ export function Archive({ actor, recent = false, children, initialKind = "all" }
           </>
         )}
       </div>
+      {recent && children}
     </>
   );
 }

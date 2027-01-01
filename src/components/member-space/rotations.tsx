@@ -88,12 +88,6 @@ function Schedule({ list, today, run, busy }: { list: Rotation; today: string; r
   const visible = list.turns.slice(page * 6, page * 6 + 6);
   if (editing) return <Roster kind={list.kind} today={today} list={list} close={() => edit(false)} run={run} busy={busy} />;
   return <>
-    <dl className={styles.pair}>
-      {list.pair.map(({day,name},index) => <div key={day}>
-        <dt>{rotationCaption(list, index, locale)} <time dateTime={day}>{day.slice(5).replace("-", "/")}</time></dt>
-        <dd>{name ? <MemberName name={name} /> : (ko ? "연결 해제" : "Unlinked")}</dd>
-      </div>)}
-    </dl>
     <section className={styles.hero}>
       <div>
         <p>{ko ? "다음 내 차례" : "My next turn"} <b>{diff === 0 ? ko ? "오늘" : "Today" : diff === 1 ? ko ? "내일" : "Tomorrow" : "D−" + diff}</b></p>
@@ -102,6 +96,12 @@ function Schedule({ list, today, run, busy }: { list: Rotation; today: string; r
       {mine.length > 0 && others.length > 0 && <button className={styles.primary} onClick={() => setSwap(mine[0])}>
         <ArrowLeftRight size={17} aria-hidden />{ko ? "변경 요청" : "Request change"}</button>}
     </section>
+    <dl className={styles.pair}>
+      {list.pair.map(({day,name},index) => <div key={day}>
+        <dt>{rotationCaption(list, index, locale)} <time dateTime={day}>{day.slice(5).replace("-", "/")}</time></dt>
+        <dd>{name ? <MemberName name={name} /> : (ko ? "연결 해제" : "Unlinked")}</dd>
+      </div>)}
+    </dl>
     {!list.canRequest && list.requests.length === 0 && <p className={styles.note}>{list.editor
       ? ko ? "본인 요청은 승인할 수 없어요. 상대방에게 변경 요청을 부탁해 주세요." : "You cannot approve your own request. Ask your partner to submit it."
       : ko ? "명단에 승인 가능한 관리자가 없어요." : "No admin is available on this roster."}</p>}

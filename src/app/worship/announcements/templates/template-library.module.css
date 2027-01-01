@@ -23,3 +23,7 @@
 .reviewed input { inline-size: 1rem; block-size: 1rem; flex: none; }
 
 .archiveList { max-block-size: 24rem; overflow-y: auto; }
+
+.sourceFilters { display:flex; flex-wrap:wrap; gap:4px 12px; margin-block:6px 12px; border-bottom:1px solid var(--line); }
+.sourceFilters button { min-height:44px; padding:6px 2px; border:0; border-bottom:2px solid transparent; background:none; color:var(--muted); cursor:pointer; }
+.sourceFilters button[aria-pressed="true"] { border-color:var(--accent); color:var(--interaction-ink); font-weight:var(--font-weight-ui); }

@@ -37,7 +37,7 @@ function MemberCare({ lists }: { lists: CareLists }) {
         <Link prefetch={false} href={`/members/${person.id}`} className={css.row}>
           <span className={css.person}><strong><MemberName inline id={person.id} name={person.name} /></strong><small>{person.group || t("atUnassigned")}</small></span>
           {person.dates.length > 0 && <small className={css.dates}>
-            {person.dates.map(date => dateFormat.format(new Date(date))).join(" · ")}
+            {person.dates.map((date, index) => <span key={date}>{index > 0 && " · "}<time dateTime={date}>{dateFormat.format(new Date(date))}</time></span>)}
           </small>}
           <ChevronRight size={16} aria-hidden />
         </Link>

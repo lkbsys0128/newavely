@@ -76,7 +76,7 @@ export function SharedPrayerPage({ actor }: { actor: Actor }) {
                           <summary>
                             <span className="mx-prayer-history-label">
                               <time dateTime={item.date}>{formatDate.format(new Date(item.date + "T00:00:00Z"))}</time>
-                              {item.groupName && <small>{item.groupName}</small>}
+                              <small>{item.groupName || t(kind === "group" ? "mxMyGroup" : "mxPrayer")}</small>
                               <span className="mx-prayer-history-excerpt">{item.body}</span>
                             </span>
                             <ChevronDown size={18} aria-hidden />

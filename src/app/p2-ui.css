@@ -1,0 +1,37 @@
+/* P2: Quiet Wave reading, navigation and management refinements. */
+@media screen {
+  :root .main-content .web-bulletin > .web-bulletin-reader-nav[data-section-tabs] {
+    position:sticky; top:0; z-index:5; background:var(--bg); border-bottom:1px solid var(--line);
+  }
+  :root .main-content .web-bulletin-reader-nav[data-section-tabs] > button { min-height:44px; }
+}
+@media screen and (max-width: 760px) {
+  :root .main-content .web-bulletin > .web-bulletin-reader-nav[data-section-tabs] {
+    top:calc(var(--mobile-app-bar-height) + env(safe-area-inset-top));
+  }
+}
+.mx .mx-note-history-filters button,.mx .mx-history-filters button { min-height:44px; }
+.mx .mx-note-history-list .mx-entry small { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.mx .mx-prayer-history-list summary { min-height:48px; }
+.mx .p2-community-resources a { min-height:52px; padding-block:10px; }
+.mx .p2-current-meetings { margin-block:12px; }
+.mx .p2-meeting-history { padding-block:12px; border-top:1px solid var(--line); }
+.mx .p2-meeting-history > summary { min-height:44px; align-content:center; cursor:pointer; font-weight:var(--font-weight-ui); }
+.mx .mx-prayer-attendance { border-top:1px solid var(--line); padding-top:16px; margin-top:16px; }
+.prayer-worship-list > .prayer-worship-row { position:relative; }
+.prayer-worship-list > .prayer-worship-row:not(:last-child)::before {
+  content:""; position:absolute; inset-block:34px -8px; inset-inline-start:9px;
+  border-inline-start:1px solid var(--line); pointer-events:none;
+}
+.prayer-worship-list .web-bulletin-sequence { position:relative; background:var(--bg); }
+.p2-overview-shortcuts .summary-row { min-height:56px; padding-block:10px; }
+.p2-directory-filters .member-extra-filters > summary { min-height:44px; align-content:center; }
+.p2-roster-actions { display:flex; align-items:center; gap:8px 16px; flex-wrap:wrap; width:100%; }
+.p2-roster-actions .roster-inactive-filter { min-height:44px; margin:0; }
+.p2-roster-actions button { min-height:44px; }
+.p2-own-group { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-block:4px 12px; padding-block:4px; border-bottom:1px solid var(--line); color:var(--muted); font-size:.875rem; }
+.p2-own-group > a { display:inline-flex; align-items:center; gap:8px; min-height:44px; font-weight:var(--font-weight-ui); color:var(--interaction-ink); }
+.p2-rate-method { color:var(--muted); font-size:.875rem; margin-block:4px 10px; }
+
+.p2-sermon-save { position:sticky; bottom:0; z-index:3; background:var(--surface); border-top:1px solid var(--line); padding-block:12px max(12px,env(safe-area-inset-bottom)); }
+:root[data-keyboard] .p2-sermon-save { position:static; }
