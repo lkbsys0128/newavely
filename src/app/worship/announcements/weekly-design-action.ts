@@ -20,8 +20,9 @@ export async function requestWeeklyDesign(day:string,revision:number,confirmed:b
   try {
     const read=async()=>{
       const data=await readSlideSource(day);
+      // Reopened drafts retain the previous edition’s approval timestamp.
       return data?.day===day && data.revision===revision && data.approved===confirmed &&
-        Boolean(data.approvedAt)===confirmed ? data : null;
+        (!confirmed || Boolean(data.approvedAt)) ? data : null;
     };
     const source=await read();
     if(!source)return {error:"changed"};

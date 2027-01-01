@@ -12,7 +12,7 @@ const rows=[{...row,phase:"end",title:"성경 완독자"},{...row,phase:"other"}
 
 function setup(approved,variant="") {
   const log={claims:[],requests:[]};
-  const source={day,revision:3,approved,approvedAt:approved?day:null,rows};
+  const source={day,revision:3,approved,approvedAt:approved||variant==="reopened"?day:null,rows};
   const week={day,canImport:variant!=="denied",editor:true,materials:{managedAds:true},tasks:{},
     advertisementsConfirmed:approved,basis:{script:"basis"},sourceRevision:7};
   const mock=appModuleLoader({globals:{
@@ -62,6 +62,9 @@ test("one claim and one metadata-only provider request for the entire draft or a
 });
 
 test("reject stale, forbidden, limited or partial weekly generations without retries",async()=>{
+  const reopened=setup(false,"reopened");
+  assert.equal((await reopened.run(day,3,true)).error,"changed");
+  assert.equal((await reopened.run(day,3,false)).plans.length,2);
   const {run,requests}=setup(false);
   assert.equal((await run(day,3,true)).error,"changed");
   assert.equal((await run(day,2,false)).error,"changed");
