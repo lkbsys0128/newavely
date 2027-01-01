@@ -1,5 +1,6 @@
 import { chromium } from "playwright-core";
 import { checkP4Contrast } from "./check-p4-contrast.mjs";
+import { checkP5Accessibility } from "./check-p5-accessibility.mjs";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { createInterface } from "node:readline";
@@ -179,14 +180,21 @@ async function checkLargeTextLayout(browser) {
         throw new Error("Content clipped at " + width + "px: " + view + " " + selector);
       }
       if (view.endsWith("&state=long-names")) {
-        // The last column is the separate "Both" action, which keeps its text.
-        const statuses = elements.locator(".snapshot-status:not(:last-child)");
+        const statuses = elements.locator(".snapshot-status");
         const validIcons = await statuses.evaluateAll(buttons => {
           const seen = new Set();
           for (const button of buttons) {
             const status = button.dataset.attendanceStatus;
-            if (status !== "present" && status !== "absent") continue;
-            const label = status === "present" ? "Present" : button.dataset.unrecorded ? "Not recorded" : "Absent";
+            const both = button.matches(":last-child");
+            if (!both && status !== "present" && status !== "absent") continue;
+            let label = status === "present" ? "Present" : button.dataset.unrecorded ? "Not recorded" : "Absent";
+            if (both) {
+              const events = [...button.parentElement.querySelectorAll(".snapshot-status:not(:last-child)")];
+              const clear = events.every(event => event.dataset.attendanceStatus === "present");
+              label = clear ? "Clear both" : "Mark both";
+              if (button.title !== label || button.getAttribute("aria-pressed") !== String(clear) ||
+                !button.querySelector(clear ? ".lucide-undo-2" : ".lucide-check-check")) return false;
+            }
             seen.add(label);
             const box = button.getBoundingClientRect();
             const icon = button.querySelector('svg[aria-hidden="true"]')?.getBoundingClientRect();
@@ -195,7 +203,7 @@ async function checkLargeTextLayout(browser) {
               Math.abs(icon.x + icon.width / 2 - box.x - box.width / 2) > 1 ||
               Math.abs(icon.y + icon.height / 2 - box.y - box.height / 2) > 1) return false;
           }
-          return seen.size === 3;
+          return seen.size === 5;
         });
         if (!validIcons) throw new Error("Center attendance icons and retain distinct accessible status labels");
         const broken = await elements.evaluateAll(rows => {
@@ -315,8 +323,15 @@ async function checkAnnouncementKeyboard(page) {
         window.visualViewport.dispatchEvent(new Event("resize"));
       });
     }
+    // Editing the notice creates a dirty draft. Confirm before discarding.
+    let discardPrompt = false;
+    page.once("dialog", async prompt => {
+      discardPrompt = prompt.type() === "confirm";
+      await prompt.accept();
+    });
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "hidden" });
+    if (!discardPrompt) throw new Error("Discarding typed announcement text must require confirmation");
   }
 }
 
@@ -383,8 +398,23 @@ async function checkOrderRotation(page, client) {
       throw new Error("Announcement order layout or draft lost at " + width + "x" + height);
     }
   }
+  // P5: an edited order must survive cancelling the discard confirmation.
+  let prompts = 0;
+  page.once("dialog", async prompt => {
+    if (prompt.type() === "confirm") prompts++;
+    await prompt.dismiss();
+  });
+  await page.keyboard.press("Escape");
+  if (prompts !== 1 || !await dialog.isVisible() || await rows.first().innerText() !== moved) {
+    throw new Error("Cancelling discard must keep the edited announcement order");
+  }
+  page.once("dialog", async prompt => {
+    if (prompt.type() === "confirm") prompts++;
+    await prompt.accept();
+  });
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "hidden" });
+  if (prompts !== 2) throw new Error("Discarding an edited order must require confirmation");
   await client.send("Emulation.setSafeAreaInsetsOverride", { insets: {} });
 }
 
@@ -629,6 +659,7 @@ try {
   await checkMobileActions(browser);
   await checkLargeTextLayout(browser);
   await checkP4Contrast(browser, { base, themeKeys, localOnly });
+  await checkP5Accessibility(browser, { base, localOnly });
 } finally {
   server.kill();
   await browser?.close();

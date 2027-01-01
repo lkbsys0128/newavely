@@ -1,5 +1,7 @@
 "use client";
 
+import { useUnsavedDraftGuard } from "./use-unsaved-draft-guard";
+
 import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
@@ -36,6 +38,7 @@ export function SermonManager({ initial, today, loadError = false, worshipDate, 
   const [importSession, setImportSession] = useState(0);
   const [uploadPair, setUploadPair] = useState(!initialSermon);
   const submitting = useRef(false);
+  useUnsavedDraftGuard(dirty || pending, t("sermonDiscard"));
   function remember(item: SermonSummary) {
     setList(old => [item, ...old.filter(row => row.id !== item.id)]);
   }
@@ -81,10 +84,7 @@ export function SermonManager({ initial, today, loadError = false, worshipDate, 
     });
   }
   return <div className={`${styles.workspace} editor-workspace`} data-editor-active="true" lang={locale} data-pwa-managed data-pwa-blocked={dirty || pending}>
-    {worshipDate && <Link href={worshipHref({ task: "sermon" }, worshipDate)} prefetch={false} className={styles.back}
-      onNavigate={event => {
-        if (dirty && !confirm(t("sermonDiscard"))) event.preventDefault();
-      }}>
+    {worshipDate && <Link href={worshipHref({ task: "sermon" }, worshipDate)} prefetch={false} className={styles.back}>
       <ArrowLeft size={16} aria-hidden />{t("wwStatus")}
     </Link>}
     <PageViews defaultView={initialSermon ? "sermon-editor" : "sermon-library"} views={[

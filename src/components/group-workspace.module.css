@@ -53,7 +53,7 @@
 }
 .period select {
   width: auto;
-  min-height: 40px;
+  min-height: 44px;
   color: var(--ink);
   background-color: transparent;
   border: 0;

@@ -1,5 +1,6 @@
 "use client";
 
+import { authoredLanguage } from "@/lib/content-language";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Copy, Maximize, X } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
@@ -96,8 +97,8 @@ function Blocks({blocks,offset,issues}:{blocks:string[];offset:number;issues?:Fa
     return <section key={i} data-fallback={issue?.index} tabIndex={issue?-1:undefined}>
             {issue && <small className={css.fallbackLabel}>{t(issue.reason==="mcRosterMissing"?"mcSourceReviewLabel":"mcFallbackLabel")} · {t(issue.reason)}</small>}
             {block.split("\n").map((line, j) => j === 0 && isItem(block)
-              ? <strong key={j}>{line}</strong>
-              : <p key={j} className={/^\[.+\]$/.test(line) ? css.cue : undefined}>{line}</p>)}
+              ? <strong key={j} lang={authoredLanguage(line)}>{line}</strong>
+              : <p key={j} lang={authoredLanguage(line)} className={/^\[.+\]$/.test(line) ? css.cue : undefined}>{line}</p>)}
           </section>;})}</>;
 }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { authoredLanguage } from "@/lib/content-language";
 import { MemberNames } from "@/components/member-name";
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ChevronLeft, ChevronRight, Clock3, ExternalLink, Pin, X, ZoomIn, ZoomOut } from "lucide-react";
@@ -207,8 +208,8 @@ function FullText({ row, memberProfiles = false }: { row: BulletinRow; memberPro
   const { t } = useLanguage();
   const url = safeBulletinUrl(row.url);
   return <>
-    {row.person && <p className={styles.person}>{memberProfiles ? <MemberNames names={row.person} freeText /> : row.person}</p>}
-    {row.body && <p className={styles.body}>{row.body}</p>}
+    {row.person && <p className={styles.person} lang={authoredLanguage(row.person)}>{memberProfiles ? <MemberNames names={row.person} freeText /> : row.person}</p>}
+    {row.body && <p className={styles.body} lang={authoredLanguage(row.body)}>{row.body}</p>}
     {url && <a className={styles.cta} href={url} target="_blank" rel="noopener noreferrer">
       {row.linkLabel?.trim() || t("bulletinAnnouncementDetails")}<ExternalLink size={16} aria-hidden />
     </a>}
@@ -319,7 +320,7 @@ export function BulletinAnnouncements({ rows, date, memberProfiles = false, shar
                 <ChevronRight size={19} aria-hidden />
               </span>
             </button>
-            <div className={styles.print}><h4>{item.row.title}</h4><Status row={item.row} today={today} /><FullText row={item.row} /></div>
+            <div className={styles.print}><h4 lang={authoredLanguage(item.row.title)}>{item.row.title}</h4><Status row={item.row} today={today} /><FullText row={item.row} /></div>
           </article>;
         })}
       </div>
@@ -356,7 +357,7 @@ export function BulletinAnnouncements({ rows, date, memberProfiles = false, shar
           close={() => dialog.current?.close()} />
         <div className={styles.content} aria-live="polite">
           <Status row={row} today={today} />
-          <h4 id={heading}>{row.title}</h4>
+          <h4 id={heading} lang={authoredLanguage(row.title)}>{row.title}</h4>
           <FullText row={row} memberProfiles={memberProfiles} />
           <div className={styles.actions}>
             {share(row)}

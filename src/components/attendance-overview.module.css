@@ -334,3 +334,17 @@
 }
 
 .statusButton[data-participation-optional="true"] { color: var(--muted); background: var(--surface); }
+
+
+@media (max-width: 760px) {
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .sessionList button {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .sessionList time { white-space: nowrap; }
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .sessionList span {
+    grid-column: 1; grid-row: 2; text-align: start;
+  }
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .sessionList svg {
+    grid-column: 2; grid-row: 1 / span 2;
+  }
+}

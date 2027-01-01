@@ -604,8 +604,14 @@ async function checkAnnouncementOrder(page) {
   assert.ok(await save.isDisabled());
   await panel.locator("li > button:last-child").first().click();
   assert.ok(await save.isEnabled());
+  let discardPrompt = false;
+  page.once("dialog", async prompt => {
+    discardPrompt = prompt.type() === "confirm";
+    await prompt.accept();
+  });
   await panel.getByRole("button", { name: /^(취소|Cancel)$/ }).click();
   await panel.waitFor({ state: "hidden" });
+  assert.ok(discardPrompt, "Discarding changed announcement order must be explicit");
   assert.deepEqual(await titles.allTextContents(), before);
 
   await trigger.click();

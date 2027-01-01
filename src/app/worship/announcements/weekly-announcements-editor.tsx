@@ -1,5 +1,7 @@
 "use client";
 
+import { useUnsavedDraftGuard } from "@/components/use-unsaved-draft-guard";
+
 import { PageShare } from "@/components/prayer-share";
 
 import { TitleHelp } from "@/components/page-help-button";
@@ -77,6 +79,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
   const [pending,start]=useTransition();
   const running=useRef(false);
   const dialog=useRef<HTMLDialogElement>(null);
+  const [initialRow,setInitialRow]=useState<AnnouncementRow>(emptyAnnouncement);
   const editBody=useRef<HTMLDivElement>(null);
   useEditorViewport(dialog,editBody,panel==="edit");
   const feedback=useRef<HTMLParagraphElement>(null);
@@ -103,6 +106,17 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
   const choices=mergeAnnouncementTemplates(templates ?? [], editor ? archive : undefined, appliedQuery);
   const converted=week.source!=="app";
   const changed=panel==="edit" && (adding || converted || position!==index || JSON.stringify(row)!==JSON.stringify(rows[index]));
+  const rowDirty=(panel==="edit" || panel==="remove") &&
+    (JSON.stringify(row)!==JSON.stringify(initialRow) || selectedPosition !== undefined && position!==index);
+  const orderDirty=panel==="order" && order.some((item,i)=>item!==positions[i]);
+  const unsaved=rowDirty || orderDirty;
+  useUnsavedDraftGuard(unsaved || pending, t("wwDiscard"));
+  function canClose() {
+    return !running.current && (!unsaved || window.confirm(t("wwDiscard")));
+  }
+  function closeEditor() {
+    if (canClose()) dialog.current?.close();
+  }
   const label:Record<Panel,MessageKey>={
     approve:"adsConfirmTitle",import:rows.length?"adsImportTitle":"adsImport",date:"adsServiceDate",
     order:"adsReorder",edit:adding?"adsNew":"adsNoticeEdit",remove:"adsDeleteQuestion",copy:"adsUseApp",
@@ -115,7 +129,9 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
 
   function open(next:Panel,at=rows.length,phase?:AnnouncementRow["phase"]) {
     setMessage(undefined); setError(undefined);
-    setIndex(at); setSelectedPosition(undefined); setRow(rows[at] ?? (phase ? {...emptyAnnouncement, phase} : emptyAnnouncement));
+    const nextRow=rows[at] ?? (phase ? {...emptyAnnouncement, phase} : emptyAnnouncement);
+    setInitialRow(nextRow);
+    setIndex(at); setSelectedPosition(undefined); setRow(nextRow);
     setQuery(""); setAppliedQuery(""); setTemplates(undefined);
     setSelectedArchive(undefined); setArchiveReviewed(false); setImported(undefined);
     if (next==="order") setOrder(announcementPositions(rows,at,rows[at].phase));
@@ -228,7 +244,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
     {approved && <p className={ui.error}>{t("adsRecheck")}</p>}
   </>;
   const cancel = <button className={ui.textAction} type="button" disabled={pending}
-    onClick={() => dialog.current?.close()}>{t("adsCancel")}</button>;
+    onClick={closeEditor}>{t("adsCancel")}</button>;
   const panelFeedback = <>
     {pending && <p role="status">{t("adsBusy")}</p>}
     {error && <p className={ui.error} ref={feedback} role="alert">{t(error)}</p>}
@@ -361,10 +377,10 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
     </section>
 
     <dialog ref={dialog} className={ui.dialog} data-ordering={panel==="order" || undefined} data-editing={panel==="edit" || undefined} aria-labelledby="ads-dialog-title"
-      onCancel={e=>{if (running.current) e.preventDefault();}} onClose={()=>setPanel(undefined)}>
+      onCancel={e=>{if (!canClose()) e.preventDefault();}} onClose={()=>setPanel(undefined)}>
       {panel && <>
         <header><h2 id="ads-dialog-title" tabIndex={-1}>{panel==="order" && t(phaseLabels[row.phase])+" · "}{t(label[panel])}</h2>
-          <button type="button" className={ui.iconAction} aria-label={t("adsClose")} disabled={pending} onClick={()=>dialog.current?.close()}><X size={21} aria-hidden/></button>
+          <button type="button" className={ui.iconAction} aria-label={t("adsClose")} disabled={pending} onClick={closeEditor}><X size={21} aria-hidden/></button>
         </header>
         {panel==="order" ? <>
           <div className={css.editBody}>

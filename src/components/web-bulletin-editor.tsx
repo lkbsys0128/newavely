@@ -1,5 +1,7 @@
 "use client";
 
+import { useUnsavedDraftGuard } from "./use-unsaved-draft-guard";
+
 import { actionNotice } from "@/lib/interface-messages";
 
 import { cloneBulletinData } from "@/lib/browser-compat";
@@ -73,6 +75,7 @@ export function WebBulletinEditor({ manager = true, publishable = manager, sync 
   const [initialDate] = useState(date);
   const [modified, setModified] = useState(false);
   const pending = saving || (creating && roster === undefined);
+  useUnsavedDraftGuard(modified || generating || saving, t("bulletinEditorCloseConfirm"));
   const canEditPrayer = isSunday(date) && date >= currentSunday && date <= shiftWeek(currentSunday, 1);
   useEffect(() => {
     if (!creating) return;
@@ -104,7 +107,7 @@ export function WebBulletinEditor({ manager = true, publishable = manager, sync 
     setMessage(result.message);
     if (result.ok) { onClose(); router.push(goToPrayer ? prayerHref(date) : `/bulletin?date=${date}`); router.refresh(); }
   });
-  const prayerLink = canEditPrayer && <PrayerPrepLink day={date} onNavigate={event => {
+  const prayerLink = canEditPrayer && <PrayerPrepLink day={date} saveBeforeNavigate onNavigate={event => {
     if (!pending && !generating && !modified && !creating) return;
     event.preventDefault();
     if (!pending && !generating && confirm(t("prayerLeave"))) save(false, true);
