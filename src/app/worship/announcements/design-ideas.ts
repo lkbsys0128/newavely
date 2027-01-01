@@ -50,7 +50,7 @@ export function brief(slide: Slide, mood: Mood) {
   // A syllable such as 시 in 시청 is not a time. Distinguish an invitation
   // to register from a greeting for people who have already registered.
   const hasTime=/(?:^|[^0-9])(?:[01]?\d|2[0-3])\s*(?:시(?!간)|:\s*[0-5]\d|[ap]\.?m\.?\b)|(?:^|\s|오전|오후|저녁|아침|새벽)(?:한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|열한|열두)\s*시(?!간)|정오|자정|\b(?:noon|midnight)\b/i.test(copy);
-  const signUp=/신청|RSVP|\b(?:register|registration|sign[ -]?up)\b|등록\s*(?:안내|신청|방법|마감|기간|부탁|링크|해\s*주(?:세|시)|하세요|바랍니다|접수)/i.test(copy);
+  const signUp=/^새(?:가족|신자)등록$/.test(title.replace(/\s/g,"")) || /신청|RSVP|\b(?:register|registration|sign[ -]?up)\b|등록\s*(?:안내|신청|방법|마감|기간|부탁|링크|해\s*주(?:세|시)|하세요|바랍니다|접수)/i.test(copy);
   const scenes = [...new Set([scene, ...(
     ["flowers","birthday","letter","giving"].includes(theme) ? ["bow","bloom"] as const :
       ["night","sky","dawn","scripture"].includes(theme) ? ["dove","city"] as const :

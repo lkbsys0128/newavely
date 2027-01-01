@@ -4,7 +4,7 @@ type Copy = Pick<Slide, "title" | "body">;
 const caution = /취소|연기|중지|보류|금지|폐지|휴강|휴무|변경|제외|대신|없[습어는음]|않[습는아을]|안\s*(?:합니다|됩니다)|불가|아닙|아니라|중단|미정|정정|신청\s*(?:없이|불필요)|하지\s*마|쉬어|cancel|postpone|not required/i;
 const privateNote = /교적부|내부용|구두\s*전용|https?:|@|\d{3}[- ]?\d{3,4}[- ]?\d{4}/i;
 const conditions = /필수|마감|선착순|회비|비용|한정|부터|까지|[₩$]|문의|준비물|대상|자격|예외|무료|기한|할인|입금|송금|계좌|링크|QR|deadline/i;
-const fact = /\d|오늘|내일|이번|다음|매주|주일|요일|예배\s*[전후]|일시|일정|시간\s*[:：]|장소|센터|예배실|교육관|친교실|강당|체육관|빌딩|교회|사무실|수령|배부|제공|위치|주소|방문|만나|모여|지참|방식|방법|봉사|내용|리더|팀장|간사|목사님|승인|투표|보내|모입니다|본당|로비|식당|주차|신청|접수|예약|참여|등록|참석|제출|모집|참가|담당|연락|RSVP|sign up|register|contact/i;
+const fact = /\d|오늘|내일|이번|다음|매주|주일|요일|예배\s*[전후]|일시|일정|시간\s*[:：]|장소|센터|예배실|교육관|친교실|강당|체육관|빌딩|교회|사무실|수령|배부|제공|위치|주소|방문|만나|모여|지참|방식|방법|봉사|내용|리더|팀장|순장|편성표|간사|목사님|승인|투표|보내|모입니다|본당|로비|식당|주차|신청|접수|예약|참여|등록|참석|제출|모집|참가|담당|연락|RSVP|sign up|register|contact/i;
 
 // Shorten announcements in the browser. Do not infer a venue, a date or a link
 // from the title, from the selected Sunday or from a previous edition.
@@ -100,11 +100,45 @@ function extract(lines: string[]) {
     .replace(/장소\s*[:：]\s*/, "장소  ")).join("\n");
 }
 
+// Only shorten known spoken introductions. Keep the complete date, address
+// and invitation, and let the normal review path handle any extra conditions.
+function projectionCopy(slide:Slide, lines:string[]):Copy|undefined {
+  const {theme,title}=slide;
+  if(theme==="trip" && !conditions.test(slide.body)) {
+    const date=lines.find(s=>/^(?:📅\s*)?일시\s*[:：]/.test(s));
+    const venue=lines.find(s=>/^(?:📍\s*)?장소\s*[:：]/.test(s));
+    const request=lines.find(s=>/^(?:원활한 준비를 위해\s*)?RSVP\s*부탁드립니다[!.]*$/i.test(s));
+    if(!date || !venue || !request)return;
+    const when=date.replace(/^.*?[:：]\s*/,"");
+    const where=venue.replace(/^.*?[:：]\s*/,"");
+    if(!/\d+월\s*\d+일/.test(when)||!where)return;
+    const rest=lines.filter(s=>s!==date && s!==venue && s!==request);
+    if(!rest.every(line=>{
+      const intro=line.match(/^(\d{4}년)의 시작,.*MT가 찾아옵니다[! .]*$/i);
+      if(intro && when.startsWith(intro[1]))return !fact.test(line.slice(intro[1].length)) && /친해질 수 있는/.test(line);
+      return /^[\p{Extended_Pictographic}\uFE0F\s]+$/u.test(line) ||
+        (/^어색함은 잠시 내려두고,.*추억 쌓는 시간이에요[~!.]*$/.test(line) && !fact.test(line));
+    }))return;
+    return {title,body:when+"\n"+where+"\nRSVP 부탁드립니다."};
+  }
+  if(theme==="group" && /순\s*(?:배정|편성)/.test(title) && lines.length===4){
+    const start=lines[0].match(/^오늘부터 (\d{4}년) (?:새로운 )?순 시즌이 시작됩니다[!.]*$/);
+    const term=lines[2].match(/^(?:특별히 )?이번 순모임은 (\d+개월) 동안 진행되는데요[.]*$/);
+    if(start && term && /^스크린에 보이는 순 편성표에서 본인의 이름을 확인하시고 해당 순장님을 찾아가 주시면 되겠습니다[.!]*$/.test(lines[1]) &&
+      /교제.*소망합니다/.test(lines[3]) && !conditions.test(lines.slice(1).join(" ")) && !fact.test(lines[3]) &&
+      !/예배|장소|이후|층|본당|로비/.test(lines[1])){
+      return {title,body:`오늘부터 ${start[1]} 새 순모임이 ${term[1]}간 진행됩니다.\n순 편성표에서 이름을 확인하고\n해당 순장님을 찾아가 주세요.`};
+    }
+  }
+}
+
 export function summarizeSlide(slide: Slide): Slide {
   const { title, body } = slide;
   if (body.length < 28 || privateNote.test(body) || caution.test(body) || caution.test(title)) return slide;
   const lines = sentences(body);
-  let copy = themed(slide, lines);
+  const projection=projectionCopy(slide,lines);
+  if(projection && slide.theme==="trip")return {...slide,...projection,review:true,checked:false};
+  let copy = projection ?? themed(slide, lines);
   const extracted = !copy;
   if (!copy && body.length > 60 && lines.length > 1 && !/개인적/.test(body) && slide.theme !== "flowers") {
     const excerpt = extract(lines);
@@ -115,5 +149,5 @@ export function summarizeSlide(slide: Slide): Slide {
   const numbers = (s: string) => s.replace(/시\s*반/g, "시 30분").match(/\d+/g)?.join("|") ?? "";
   const source = slide.theme === "night" && !extracted ? lines.filter(s => !yearEndWish.test(s)).join(" ") : body;
   if (numbers(source) !== numbers(copy.body)) return slide;
-  return { ...slide, ...copy, review: slide.review || extracted, checked: false };
+  return { ...slide, ...copy, review: slide.review || !!projection || extracted, checked: false };
 }

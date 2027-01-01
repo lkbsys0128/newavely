@@ -140,19 +140,22 @@ const feedback = {
   changed: ["광고가 바뀌었어요. 최신 광고를 반영해 주세요.","Refresh announcements before trying again."],
 };
 
-export function CopyAssist({day,revision,position,confirmed,slide,edit,large}:{
-  day:string;revision:number;position:number;confirmed:boolean;slide:Slide;edit:Edit;large:boolean;
+export function CopyAssist({day,revision,position,confirmed,source,slide,edit,large}:{
+  day:string;revision:number;position:number;confirmed:boolean;source:Slide;slide:Slide;edit:Edit;large:boolean;
 }) {
   const ko=useLanguage().locale==="ko";
   const [lines,setLines]=useState(3);
   const [loading,setLoading]=useState(false);
   const [result,setResult]=useState<Awaited<ReturnType<typeof suggestSlideCopy>>>();
   const [fits,setFits]=useState(false);
+  const [requested,setRequested]=useState<{title:string;body:string}>();
+  const changed=!!requested && (requested.title!==slide.title || requested.body!==slide.body);
   const pending=useRef(false);
   async function suggest() {
     if (pending.current || !confirmed) return;
     pending.current=true;
     setLoading(true);setResult(undefined);setFits(false);
+    setRequested({title:slide.title,body:slide.body});
     try {setResult(await suggestSlideCopy(day,revision,position,lines));}
     catch {setResult({error:"offline"});}
     finally {setLoading(false);pending.current=false;}
@@ -173,14 +176,19 @@ export function CopyAssist({day,revision,position,confirmed,slide,edit,large}:{
       </div>
       {result && ("error" in result ? <p role="status">{feedback[result.error][ko?0:1]}</p> :
         <div className={css.tool}>
-          <p className={css.proposal}>{result.body}</p>
+          <div className={css.copyComparison}>
+            <section><h4>{ko?"확정 광고 원문":"Approved original"}</h4><p>{source.title}</p><p>{source.body}</p></section>
+            <section><h4>{ko?"현재 화면 문구":"Current slide copy"}</h4><p>{slide.title}</p><p>{slide.body}</p></section>
+            <section><h4>{ko?"AI 제안 본문":"AI suggested body"}</h4><p>{result.body}</p></section>
+          </div>
+          {changed && <p className={css.alert} role="alert">{ko?"제안 요청 후 광고 문구를 수정했어요. 최신 문구와 비교한 뒤 현재 본문을 유지하거나 제안으로 바꿔 주세요.":"The slide copy changed since the request. Compare it before keeping or replacing the current body."}</p>}
           <PosterPreview slide={{...slide,body:result.body}} large={large} onFit={setFits}/>
           <small>{fits ? ko?"날짜·장소·신청 조건을 원문과 비교하세요.":"Compare dates, venue and sign-up details." :
             ko?"적용 후 글자 자동 맞춤으로 크기를 조정하세요.":"Use Auto-fit after applying if needed."}</small>
           <div className={css.actions}>
-            <button type="button" className={ui.textAction} onClick={()=>setResult(undefined)}>{ko?"제안 닫기":"Dismiss"}</button>
-            <button type="button" className={ui.action} onClick={()=>{edit({body:result.body,review:true});setResult(undefined);}}>
-              {ko?"본문에 적용":"Apply to copy"}</button>
+            <button type="button" className={ui.textAction} onClick={()=>setResult(undefined)}>{ko?"현재 문구 유지":"Keep current copy"}</button>
+            <button type="button" className={ui.action} disabled={!confirmed} onClick={()=>{edit({body:result.body,review:true});setResult(undefined);}}>
+              {changed?(ko?"수정된 본문을 제안으로 교체":"Replace edited body"):(ko?"본문에 적용":"Apply to copy")}</button>
           </div>
         </div>)}
     </>}

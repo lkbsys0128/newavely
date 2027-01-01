@@ -1,4 +1,5 @@
 import { chromium } from "playwright-core";
+import { checkP4Contrast } from "./check-p4-contrast.mjs";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { createInterface } from "node:readline";
@@ -144,6 +145,14 @@ async function checkLargeTextLayout(browser) {
   await page.route("**/*", localOnly);
   try {
     for (const [width, view, selector] of [
+      // A 320px window with a classic scrollbar can have just 303px of content.
+      [303, "attendance&eventId=worship-0", ".combined-events .snapshot-member-name [data-profile-name]"],
+      [320, "attendance&eventId=worship-0&state=long-names", ".combined-events .snapshot-member-row"],
+      [320, "new-family&state=graduation-draft", ".new-family-table .member-name-cell strong"],
+      [320, "new-family", ".new-family-mobile-meta"],
+      [303, "visits", 'main [role="region"]:has(> table)'],
+      [303, "pastoral", "main ol li time"],
+      [303, "/worship/preview?cue=1&mine=host", 'nav[aria-label="My cues"] small'],
       [320, "bulletin-december", ".web-bulletin-reader-nav[data-section-tabs] > button"],
       [320, "members&state=participation", ".member-filter-search input"],
       [320, "prayer&edit=1", ".prayer-heading.editor-toolbar"],
@@ -154,7 +163,8 @@ async function checkLargeTextLayout(browser) {
       [1280, "prayer-reader", ".mx-reflection-trigger"],
     ]) {
       await page.setViewportSize({ width, height: 720 });
-      await page.goto(base + "/design-preview?view=" + view);
+      const path = view.startsWith("/") ? view : "/design-preview?view=" + view;
+      await page.goto(base + path);
       if (view === "prayer-usage") await page.locator("#prayer-usage summary").click();
       if (view === "bulletin&edit=1") {
         await page.locator('button[aria-controls="page-help"]:enabled').waitFor();
@@ -167,6 +177,38 @@ async function checkLargeTextLayout(browser) {
       await page.evaluate(() => document.fonts.ready);
       if (await elements.evaluateAll(nodes => nodes.some(el => el.scrollWidth > el.clientWidth + 1))) {
         throw new Error("Content clipped at " + width + "px: " + view + " " + selector);
+      }
+      if (view.endsWith("&state=long-names")) {
+        const broken = await elements.evaluateAll(rows => {
+          const headers = [...document.querySelectorAll(".combined-events .snapshot-grid-head:not(.member-name)")];
+          return rows.some(row => {
+            const name = row.querySelector(".snapshot-member-name span");
+            const note = row.querySelector(".snapshot-member-name svg");
+            if (!name || !note) return true;
+            const label = name.getBoundingClientRect();
+            const icon = note.getBoundingClientRect();
+            const controls = [...row.querySelectorAll(".snapshot-status")];
+            return label.height > parseFloat(getComputedStyle(name).lineHeight) + 1 ||
+              icon.left < label.right + 4 || icon.top < label.top || icon.bottom > label.bottom ||
+              controls.length !== headers.length || controls.some((button, index) => {
+                const box = button.getBoundingClientRect();
+                return box.width < 44 || box.height < 44 || (box.top < label.bottom && box.left < icon.right) ||
+                  Math.abs(box.left - headers[index].getBoundingClientRect().left) > 1;
+              });
+          });
+        });
+        if (broken) throw new Error("Keep roster notes beside names and attendance buttons under their headers");
+      }
+      if (view === "pastoral" && await elements.evaluateAll(days =>
+        days.length !== 7 || days.some(day => day.offsetHeight > parseFloat(getComputedStyle(day).lineHeight) + 1))) {
+        throw new Error("All seven prayer trend labels should stay on one line");
+      }
+      if (view.includes("mine=host")) {
+        const clock = elements.locator("time");
+        if (await clock.count() !== 1 || await clock.evaluate(el =>
+          el.offsetHeight > parseFloat(getComputedStyle(el).lineHeight) + 1 || el.scrollWidth > el.clientWidth + 1)) {
+          throw new Error("Keep the cue time and AM/PM together");
+        }
       }
       if (view === "bulletin-december") {
         const broken = await elements.evaluateAll(tabs => tabs.some(tab => {
@@ -567,6 +609,7 @@ try {
   }
   await checkMobileActions(browser);
   await checkLargeTextLayout(browser);
+  await checkP4Contrast(browser, { base, themeKeys, localOnly });
 } finally {
   server.kill();
   await browser?.close();

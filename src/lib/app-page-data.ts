@@ -282,6 +282,7 @@ type AppPageDataOptions = {
   attendanceEventId?: string;
   page?: AppPageKind;
   memberId?: string;
+  feedbackWindow?: {filter?: "active" | "finished" | "all"; page: number};
 };
 
 export function buildDashboardMetrics(members: Member[], groups: Group[]): DashboardMetrics {
@@ -867,7 +868,7 @@ function getCustomFieldString(member: Member, key: string) {
 
 type SupportPage = "audit" | "feedback" | "new-family";
 type DashboardOptions = Omit<AppPageDataOptions, "page"> & { page?: Exclude<AppPageKind, SupportPage> };
-export function getAppPageData(options: {page: SupportPage}): Promise<AppPageData<SupportData>>;
+export function getAppPageData(options: Omit<AppPageDataOptions, "page"> & {page: SupportPage}): Promise<AppPageData<SupportData>>;
 export function getAppPageData(options?: DashboardOptions): Promise<AppPageData>;
 export async function getAppPageData(options: AppPageDataOptions = {}): Promise<AppPageData<ReadyAppPageData | SupportData>> {
   return measureServerWork(`page.${options.page ?? "dashboard"}`, () => loadAppPageData(options));
@@ -1011,7 +1012,7 @@ async function loadAppPageData(options: AppPageDataOptions, mode?: "home" | "ope
         showApplicants ? getGroupChoices(supabase) : [],
         showApplicants ? getNewFamilyApplicants(supabase) : [],
         page === "audit" && canManageRoles ? getAuditLogs(supabase) : undefined,
-        page === "feedback" ? getAdminFeedbackMessages(supabase, currentMember.id, canManageRoles) : [],
+        page === "feedback" ? getAdminFeedbackMessages(supabase, currentMember.id, canManageRoles, options.feedbackWindow) : [],
         canManageRoles && page !== "feedback" ? getFeedbackAlerts(supabase) : [],
         canManageRoles ? getMemberLinkRequests(supabase, currentMember.id, true) : [],
       ]);

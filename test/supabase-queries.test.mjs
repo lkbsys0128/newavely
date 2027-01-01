@@ -401,7 +401,7 @@ test("app page data avoids avoidable serial fetches", () => {
   assert.match(appPageDataSource, /page === "audit" && canManageRoles \? getAuditLogs\(supabase\) : undefined/);
   assert.match(homePageSource, /await getHomePageData\(\)/);
   assert.match(profilePageSource, /getAppPageData\(\{ page: "profile" \}\)/);
-  assert.match(feedbackPageSource, /getAppPageData\(\{ page: "feedback" \}\)/);
+  assert.match(feedbackPageSource, /getAppPageData\(\{ page: "feedback", feedbackWindow:\{filter,page\} \}\)/);
   assert.doesNotMatch(globalCssSource, /cdn\.jsdelivr\.net/);
   assert.match(globalCssSource, /content-visibility: auto/);
 });

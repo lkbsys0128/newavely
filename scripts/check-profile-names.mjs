@@ -32,6 +32,11 @@ export async function checkProfileNames(browser) {
     }
     async function profile(name, expected, hover = false) {
       const url = page.url();
+      assert.ok(await name.evaluate(node=>{
+        if(node.tagName!=="BUTTON" || node.classList.contains("member-avatar-trigger")) return true;
+        const r=node.getBoundingClientRect();
+        return r.height>=44 && r.width>=44;
+      }), "Standalone profile action must be at least 44px");
       const before = requests.length;
       if (hover) await name.hover();
       else await name.tap();

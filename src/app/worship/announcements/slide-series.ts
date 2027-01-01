@@ -26,7 +26,7 @@ export function editionFor(title: string): Edition | undefined {
   if (s === "기도회") return;
   if (/생일|birthday/.test(s)) return "birthday";
   if (/기도회|새벽기도|중보기도|토요기도|수요기도|연합기도|prayer/.test(s)) return "dawn";
-  if (/성경통독|성경읽기|성경퀴즈|사경회|biblereading/.test(s)) return "scripture";
+  if (/성경통독|성경완독|성경읽기|성경퀴즈|사경회|biblereading/.test(s)) return "scripture";
   if (/간식|스낵|만찬|식사교제|feast|snacks?|luncheon/.test(s)) return "table";
   if (/헌금|구제|후원|성탄선물|offering|giving/.test(s)) return "giving";
   if (/제자양육|양육강좌|일대일|미션에센셜|강좌|특강|컨퍼런스|discipleship|seminar/.test(s)) return "course";
@@ -90,6 +90,7 @@ export function suggest(title: string, category = ""): Theme {
   if (edition) return edition;
   const s = (title + " " + category).normalize("NFKC").replace(/\s+/g, "").toLowerCase();
   if (/새가족|새신자|newcomer/.test(s)) {
+    if (/^새(?:가족|신자)등록(?:안내)?$/.test(title.replace(/\s/g, ""))) return "desk";
     if (/만찬/.test(s)) return "group";
     return /환영|소개|수료|welcome/.test(s) ? "flowers" : "desk";
   }
