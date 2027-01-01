@@ -922,6 +922,24 @@ async function checkHomeGreeting(page, mobile) {
     mobile ? ["12.31", "목요일"] : ["01.01", "Friday"]);
 }
 
+async function checkGuestPreferences(page) {
+  for (const size of ["small", "default", "large"]) {
+    await page.locator("#header-menu-button").click();
+    await page.locator(".nav-preferences-toggle").click();
+    await page.locator(`.nav-text-size button[data-size="${size}"]`).click();
+    const language = page.locator(".nav-tool-language");
+    const previous = await language.getAttribute("lang");
+    await language.click();
+    await page.locator(`.nav-preferences[lang="${previous === "ko" ? "en" : "ko"}"]`).waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator("#navigation-panel").waitFor({ state: "hidden" });
+    await page.evaluate(() => document.fonts.ready);
+    // innerWidth includes the scrollbar. A 307px page can overflow a 320px window.
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    assert.equal(overflow, 0, `Guest home after switching from ${previous}, ${size} text`);
+  }
+}
+
 async function checkCompactHome(page) {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.clock.setFixedTime(new Date("2026-12-31T12:00:00Z"));
@@ -937,6 +955,7 @@ async function checkCompactHome(page) {
       document.querySelector(".christmas-foreground").getBoundingClientRect().top - el.getBoundingClientRect().bottom);
     assert.equal(await page.evaluate(() => scrollY), 0);
     assert.ok(clearance >= 8, `${path} has only ${clearance}px above the waterfront`);
+    if (path === "/") await checkGuestPreferences(page);
   }
   await page.locator("#header-menu-button").click();
   await page.locator(".nav-preferences-toggle").click();

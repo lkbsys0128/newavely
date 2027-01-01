@@ -140,18 +140,35 @@ export async function renderGoogleIdentityButton(options: {
   if (signal.aborted || !container.isConnected) return null;
   // GIS echoes an opaque button identifier. Chrome 91 has getRandomValues but no randomUUID.
   const state = hex(crypto.getRandomValues(new Uint8Array(16)));
+  let observer: ResizeObserver | undefined;
+  let timer: number | undefined;
+  let retired = false;
+  const clearButton = () => {
+    if (retired) return;
+    retired = true;
+    observer?.disconnect();
+    if (timer !== undefined) window.clearTimeout(timer);
+    container.replaceChildren();
+  };
   const unregister = session.register(state, {
     credential: (token, nonce) => {
-      container.replaceChildren();
+      clearButton();
       options.onCredential(token, nonce);
     },
     unavailable: () => {
-      container.replaceChildren();
+      clearButton();
       options.onUnavailable();
     },
   });
   if (!unregister) return null;
-  try {
+  const cleanup = () => {
+    unregister();
+    clearButton();
+    signal.removeEventListener("abort", cleanup);
+  };
+  const buttonWidth = () => Math.min(400, Math.max(160, container.clientWidth));
+  let width = buttonWidth();
+  const render = () => {
     api.renderButton(container, {
       type: "standard",
       theme: "outline",
@@ -159,22 +176,41 @@ export async function renderGoogleIdentityButton(options: {
       text: "signin_with",
       shape: "pill",
       logo_alignment: "center",
-      width: Math.min(400, Math.max(160, container.clientWidth)),
+      width,
       locale,
       state,
     });
-  } catch (error) {
-    unregister();
+  };
+  // GIS fixes the iframe width at render time. After resizing settles, reuse
+  // this button's registration and nonce instead of starting another session.
+  const resize = () => {
+    if (retired || !container.isConnected || !container.clientWidth) return;
+    const nextWidth = buttonWidth();
+    if (nextWidth === width) return;
+    width = nextWidth;
     container.replaceChildren();
+    try {
+      render();
+    } catch {
+      cleanup();
+      options.onUnavailable();
+    }
+  };
+  try {
+    render();
+    if (typeof ResizeObserver !== "undefined" && !retired) {
+      observer = new ResizeObserver(() => {
+        if (timer !== undefined) window.clearTimeout(timer);
+        if (!retired && container.clientWidth && buttonWidth() !== width) {
+          timer = window.setTimeout(resize, 150);
+        }
+      });
+      observer.observe(container);
+    }
+  } catch (error) {
+    cleanup();
     throw error;
   }
-  let cleaned = false;
-  const cleanup = () => {
-    if (cleaned) return;
-    cleaned = true;
-    unregister();
-    container.replaceChildren();
-  };
   signal.addEventListener("abort", cleanup, { once: true });
   return cleanup;
 }

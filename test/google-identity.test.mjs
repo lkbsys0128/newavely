@@ -44,6 +44,53 @@ test("Google uses FedCM by default and supports an explicit popup-only Preview",
   }
 });
 
+test("Google sign-in refits after the scrollbar returns without replacing the login session", async () => {
+  const buttons = [];
+  let resize, pending, receive, disconnects = 0, exchanges = 0;
+  const google = { accounts: { id: {
+    initialize(config) { receive = config.callback; },
+    renderButton(_, config) { buttons.push(config); },
+  } } };
+  const { renderGoogleIdentityButton } = appModuleLoader({
+    globals: {
+      crypto, TextEncoder,
+      window: {
+        google,
+        setTimeout(callback) { pending = callback; return 1; },
+        clearTimeout() { pending = undefined; },
+      },
+      ResizeObserver: class {
+        constructor(callback) { resize = callback; }
+        observe() {}
+        disconnect() { disconnects++; }
+      },
+    },
+  })("src/lib/google-identity.ts");
+  const container = { isConnected: true, clientWidth: 288, replaceChildren() {} };
+  const controller = new AbortController();
+  await renderGoogleIdentityButton({
+    clientId: "fixture.apps.googleusercontent.com", container, locale: "en", signal: controller.signal,
+    onCredential() { exchanges++; }, onUnavailable: assert.fail,
+  });
+  resize();
+  assert.equal(pending, undefined);
+  container.clientWidth = 273;
+  resize();
+  pending();
+  assert.deepEqual(buttons.map(button => button.width), [288, 273]);
+  assert.equal(buttons[0].state, buttons[1].state);
+  container.clientWidth = 304;
+  resize();
+  const stale = pending;
+  receive({ state: buttons[0].state, credential: "fixture" });
+  assert.equal(pending, undefined);
+  stale();
+  controller.abort();
+  assert.equal(buttons.length, 2);
+  assert.equal(exchanges, 1);
+  assert.equal(disconnects, 1);
+});
+
 test("Chrome 91 without randomUUID renders distinct Google buttons and routes a credential once", async () => {
   const buttons = [], calls = [];
   let receive, hashed;
