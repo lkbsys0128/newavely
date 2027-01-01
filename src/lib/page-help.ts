@@ -192,6 +192,9 @@ const teamTitles = {
 
 function teamGuide(team: WorshipTeam, ministry: boolean) {
   const [ko, en] = teamTitles[team];
+  if (team === "music" && ministry) return guide(ko, en,
+    ["팀 홈", "주일 콘티와 곡 보관함을 확인하세요. 콘티 수정과 확정은 예배 준비에서 할 수 있어요.", "Team home", "Review the setlist and song archive here. Edit or confirm the setlist in worship prep."],
+    ["팀 활동", "로테이션에서 참석 여부를 알려 주세요. 개인 연습과 팀 회고는 주일별로 확인할 수 있어요.", "Team activities", "Respond in Rotation, then track practice and share reflections for each Sunday."]);
   const shortcuts: Record<WorshipTeam, Tip> = {
     welcome: ["새가족", "업무 바로가기에서 새가족 신청과 예배 추가 출석을 확인하세요.", "Newcomers", "Use the available shortcuts for applications and extra worship attendance."],
     groups: ["순모임", "업무 바로가기에서 일정, 순 관리, 출석 중 필요한 항목을 여세요.", "Group meetings", "Use the available shortcuts for dates, groups and attendance."],
@@ -270,6 +273,7 @@ export function pageHelp(path: string, query: Query, items: readonly NavItem[], 
   if (path === "/worship" || path === "/worship/preview" || path.startsWith("/worship/teams/")) {
     const team = parseWorshipTeam(path === "/worship/preview" ? query.get("team") ?? undefined : path.split("/")[3]);
     if (mode === "duty" && query.get("task") !== "script") return guides.duty;
+    if (team === "music" && path === "/worship/preview" && query.get("view") === "space") return teamGuide(team, true);
     if (team === "music") return mode === "edit" ? withTip(guides.music, musicEditorTip) : guides.music;
     if (team === "service") return serviceTask(query.get("task"), mode === "edit");
     if (team) return teamGuide(team, false);

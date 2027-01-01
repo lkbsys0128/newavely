@@ -118,7 +118,7 @@ test("home is first and ministry links and weekly disclosure follow current acce
   })));
   const hrefs = (menu, selector) => menu(selector).map((_, link) => menu(link).attr("href")).get();
   const weeklyTeams = ["music", "service"];
-  const spaces = ["/worship/teams/music", "/ministry/welcome", "/ministry/groups", "/ministry/admin"];
+  const spaces = ["/ministry/music", "/ministry/welcome", "/ministry/groups", "/ministry/admin"];
   for (const role of [null, "member", "admin"]) {
     const menu = menuFor(role);
     const quickLinks = role ? ["/", "/bulletin", "/prayer", "/calendar"] : ["/", "/bulletin", "/prayer"];
@@ -149,8 +149,8 @@ test("home is first and ministry links and weekly disclosure follow current acce
     assert.equal(link.attr("aria-label"), `${link.text()} 준비`);
     assert.equal(link.find('svg.nav-icon[aria-hidden="true"]').length, 1);
   }
-  assert.equal(admin('.nav-ministry-pages a[href="/worship/teams/music"]').text(), "찬양팀");
-  assert.equal(admin('.nav-ministry-pages a[href="/ministry/music"]').length, 0);
+  assert.equal(admin('.nav-ministry-pages a[href="/ministry/music"]').text(), "찬양팀");
+  assert.equal(admin('.nav-ministry-pages a[href="/worship/teams/music"]').length, 0);
   assert.equal(member(".nav-ministry-pages").length, 0);
   assert.deepEqual(hrefs(admin, '[aria-labelledby="nav-heading-ministry"] > .nav-purpose-items a'), ["/sermons"]);
   assert.equal(admin('a[href="/worship?task=script"]').text(), "사회자 대본");
@@ -165,8 +165,8 @@ test("home is first and ministry links and weekly disclosure follow current acce
   assert.equal(temporary(".nav-ministry-pages").length, 0);
   assert.equal(menuFor(null,[],[],duties)('a[href^="/worship"]').length,0);
   const assigned = menuFor("member", [], ["music", "welcome"]);
-  assert.deepEqual(hrefs(assigned, ".nav-ministry-teams a"), ["/worship/teams/music", "/ministry/welcome"]);
-  assert.deepEqual(hrefs(menuFor("member", [], ["music"]), ".nav-ministry-teams a"), ["/worship/teams/music"]);
+  assert.deepEqual(hrefs(assigned, ".nav-ministry-teams a"), ["/ministry/music", "/ministry/welcome"]);
+  assert.deepEqual(hrefs(menuFor("member", [], ["music"]), ".nav-ministry-teams a"), ["/ministry/music"]);
   assert.deepEqual(hrefs(menuFor("member", [], ["welcome"]), ".nav-ministry-teams a"), ["/ministry/welcome"]);
   assert.deepEqual(hrefs(assigned, ".nav-worship-teams a"), ["/worship", "/worship/cue", "/worship/teams/music"]);
   assert.deepEqual(hrefs(menuFor("member", [], ["welcome"]), ".nav-worship-teams a"), ["/worship", "/worship/cue"]);
@@ -186,13 +186,18 @@ test("home is first and ministry links and weekly disclosure follow current acce
   assert.equal(prep(".nav-ministry-pages[open]").length, 0);
   assert.deepEqual(hrefs(prep, 'nav [aria-current="page"]'), ["/worship/teams/music?date=2027-01-03"]);
   assert.deepEqual(hrefs(prep, ".nav-ministry-pages a"), [
-    "/worship/teams/music?date=2027-01-03", "/ministry/welcome?date=2027-01-03",
+    "/ministry/music?date=2027-01-03", "/ministry/welcome?date=2027-01-03",
   ]);
   pathname = "/ministry/welcome";
   const teamPage = menuFor("member", [], ["music", "welcome"]);
   assert.equal(teamPage(".nav-worship-teams[open]").length, 0);
   assert.equal(teamPage(".nav-ministry-pages[open]").length, 1);
-  assert.equal(teamPage(".nav-ministry-teams a").first().attr("href"), "/worship/teams/music?date=2027-01-03");
+  assert.equal(teamPage(".nav-ministry-teams a").first().attr("href"), "/ministry/music?date=2027-01-03");
+  pathname = "/ministry/music";
+  const musicSpace = menuFor("member", [], ["music"]);
+  assert.equal(musicSpace(".nav-ministry-pages[open]").length, 1);
+  assert.equal(musicSpace(".nav-worship-teams[open]").length, 0);
+  assert.deepEqual(hrefs(musicSpace, 'nav [aria-current="page"]'), ["/ministry/music?date=2027-01-03"]);
   assert.deepEqual(hrefs(teamPage, 'nav [aria-current="page"]'), ["/ministry/welcome?date=2027-01-03"]);
   assert.deepEqual(hrefs(teamPage, ".nav-worship-teams a"), [
     "/worship?date=2027-01-03", "/worship/cue?date=2027-01-03", "/worship/teams/music?date=2027-01-03",
@@ -210,13 +215,17 @@ test("home is first and ministry links and weekly disclosure follow current acce
   assert.deepEqual(hrefs(datedHost, 'nav [aria-current="page"]'), ["/worship?date=2027-01-03&task=script"]);
 });
 
-test("ministry shortcuts and legacy prep links preserve team access and the selected week", async () => {
+test("ministry shortcuts and independent music space preserve team access and the selected week", async () => {
   let items = getVisibleNavItems(null);
   const page = appModuleLoader({ mocks: {
     "next/navigation": {
       redirect: href => { throw new Error(`redirect ${href}`); },
       notFound: () => { throw new Error("not found"); },
     },
+    "../../worship/music-actions": { readWorshipMusicPlan: async day => ({ plan: { day, version: 1, ready: true, editable: false, songs: [{ title: "Fixture song", key: "D" }], memo: "", task: null } }) },
+    "../../worship/song-archive/actions": { readWorshipSongArchive: async () => ({ versions: [], canImport: false }) },
+    "../../worship/duty-actions": { readDutyRoster: async () => [] },
+    "./music-team-operations": { MusicTeamOperations: () => null },
     "@/lib/supabase/render-navigation": {
       getRenderNavigation: async () => ({ items }),
       worshipTeamShortcutPaths: team => team === "welcome" ? ["/new-family", "/attendance"] : [],
@@ -227,8 +236,18 @@ test("ministry shortcuts and legacy prep links preserve team access and the sele
   await assert.rejects(visit("music"), /redirect \//);
   items = getVisibleNavItems("member", [], false, ["music"]);
   await assert.rejects(visit("admin"), /redirect \//);
-  await assert.rejects(visit("music"), /redirect \/worship\/teams\/music$/);
-  await assert.rejects(visit("music", "2027-01-03"), /redirect \/worship\/teams\/music\?date=2027-01-03$/);
+  items = getVisibleNavItems("member", [], false, ["welcome"]);
+  await assert.rejects(visit("music"), /^Error: redirect \/$/);
+  items = getVisibleNavItems("member", [], false, [], [{ day: "2027-01-03", task: "music" }]);
+  await assert.rejects(visit("music", "2027-01-03"), /^Error: redirect \/$/);
+  items = getVisibleNavItems("member", [], false, ["music"]);
+  const music = await visit("music", "2027-01-03");
+  const musicView = load(renderToStaticMarkup(await music.type(music.props)));
+  assert.equal(musicView("h1").text(), "찬양팀");
+  assert.ok(musicView('a[href="/worship/teams/music?date=2027-01-03"]').length);
+  assert.ok(musicView('a[href="/ministry/music?date=2027-01-03&view=archive"]').length);
+  assert.ok(musicView('a[href="/ministry/music?date=2027-01-03&view=rotation"]').length);
+  assert.match(musicView("main").text(), /Fixture song/);
   await assert.rejects(visit("welcome", "2027-01-03"), /redirect \/$/);
   items = getVisibleNavItems("welcome", [], false, ["welcome"]);
   const view = load(renderToStaticMarkup(await visit("welcome", "2027-01-03")));

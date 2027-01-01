@@ -7,22 +7,26 @@ import { visibleWorshipTeams } from "@/lib/navigation";
 import { getRenderNavigation, worshipTeamShortcutPaths } from "@/lib/supabase/render-navigation";
 import { isSunday } from "@/lib/weekly-worship";
 import { parseWorshipTeam, tasksForWorshipView, worshipHref, worshipTeams } from "@/lib/worship-workspaces";
+import { seattleDate } from "@/lib/prayer-meetings";
+import { upcomingSunday } from "@/lib/sermons";
 import { WorshipTeamShortcuts } from "../../worship/worship-overview";
+import { MusicTeamSpace } from "./music-team-space";
 import css from "../../worship/worship.module.css";
 
 export default async function MinistryTeamPage({ params, searchParams }: {
-  params: Promise<{ team: string }>; searchParams: Promise<{ date?: string | string[] }>;
+  params: Promise<{ team: string }>; searchParams: Promise<{ date?: string | string[]; view?: string; q?: string; limit?: string; status?: string }>;
 }) {
-  const [{ team: rawTeam }, { date }] = await Promise.all([params, searchParams]);
+  const [{ team: rawTeam }, { date, view, q, limit, status }] = await Promise.all([params, searchParams]);
   const team = parseWorshipTeam(rawTeam);
   const day = typeof date === "string" && isSunday(date) ? date : undefined;
   if (!team) notFound();
-
   const navigation = await getRenderNavigation();
   const worship = navigation.items.find(item => item.href === "/worship");
   if (!visibleWorshipTeams(worship).includes(team)) redirect("/");
+  if (team === "music") return <MusicTeamSpace day={day ?? upcomingSunday(seattleDate())} view={typeof view === "string" && ["archive", "rotation", "practice", "retrospective"].includes(view) ? view : "overview"}
+    query={typeof q === "string" ? q.slice(0, 120) : ""} limit={Math.max(20, Math.min(1000, Math.floor(Number(limit) || 20)))}
+    manager={navigation.role === "owner" || navigation.role === "admin"} status={typeof status === "string" ? status : undefined} />;
   if (tasksForWorshipView(team).length > 0) redirect(worshipHref({ team }, day));
-
   const { title, description } = worshipTeams[team];
   const shortcuts = worshipTeamShortcutPaths(team, navigation);
   return <main className="main-content">
