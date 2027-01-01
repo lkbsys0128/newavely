@@ -97,3 +97,25 @@ test("realistic six-reader and three-graduate saved draft preserves names, cues,
   assert.match(missing.text,/확인 필요: 광고 명단/);
   assert.ok(finalQualityIssues(missing.text).some(x=>x.reason==="mcRosterMissing"));
 });
+
+test("late greeting proposal rebases only the target line and rejects changed greetings or revisions",()=>{
+  const {rebaseScriptGreeting}=load("src/lib/worship-greeting.ts");
+  const fields={title:"사랑",passage:"요 13:34"};
+  const week={day,sermonInfo:fields,basis:{script:"sample"},materials:{digest:"abc"},advertisementsConfirmed:true,tasks:{script:{revision:3}}};
+  const draft=draftFromAnnouncements(rows,hostFields(day),"all","",true);
+  const request={week,host:draft.host};
+  const proposal=applyScriptGreeting(week,draft.text,draft.host,"서로 사랑하며 섬겨요!",true);
+  assert.ok(proposal);
+  const latest=draft.text.replace("예배에 앞서","  예배에 앞서").replace("신년 MT","수정한 MT")+"\n수동 마무리";
+  const manualHost={...draft.host,manual:true,instructions:"유지할 메모"};
+  const current={week,host:manualHost,text:latest};
+  const result=rebaseScriptGreeting(proposal,request,current);
+  assert.equal(result?.text,latest.replace(proposal.before,proposal.after));
+  assert.equal(result?.host.manual,true);
+  assert.equal(result?.host.instructions,manualHost.instructions);
+  assert.equal(rebaseScriptGreeting(proposal,request,{...current,text:latest.replace(proposal.before,"수동 인사말")}),null);
+  assert.equal(rebaseScriptGreeting(proposal,request,{...current,text:latest.replace(proposal.before,proposal.after)}),null);
+  assert.equal(rebaseScriptGreeting(proposal,request,{...current,week:{...week,tasks:{script:{revision:4}}}}),null);
+  assert.equal(rebaseScriptGreeting(proposal,request,{...current,week:{...week,basis:{script:"new"}}}),null);
+  assert.equal(rebaseScriptGreeting(proposal,request,{...current,host:{...manualHost,source:"changed"}}),null);
+});

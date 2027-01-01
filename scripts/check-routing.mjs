@@ -221,6 +221,35 @@ async function checkSavedRosterProposal(page, mobile) {
   await proposal.waitFor({state:"hidden"});
 }
 
+async function checkGreetingDraft(page) {
+  const path="/worship/preview?task=script&view=editor&greeting=1";
+  await visit(page,path,"main");
+  await page.getByRole("button",{name:/^(대본 수정하기|대본 편집|Edit script)$/}).first().click();
+  const raw=page.getByRole("textbox",{name:/대본 전체 직접 편집|Edit full script/});
+  const original=await raw.inputValue();
+  const generate=page.getByRole("button",{name:/인사말만 AI로|AI로 인사말만|Write greeting only with AI/});
+  await generate.click();
+  await raw.fill(original+"\n수동 시작 편집");
+  await page.locator('button[data-script-phase="end"]').click();
+  const end=await raw.inputValue();
+  await raw.fill(end+"\n수동 종료 편집");
+  const proposal=page.getByRole("dialog",{name:/회중 인사말만|Update congregation greeting only/});
+  await proposal.waitFor();
+  const lines=await proposal.locator("p[lang=ko]").allTextContents();
+  assert.equal(lines.length,2);
+  await proposal.getByRole("button",{name:/인사말 적용|Apply greeting/}).click();
+  assert.equal(await raw.inputValue(),end+"\n수동 종료 편집");
+  await page.locator('button[data-script-phase="start"]').click();
+  assert.equal(await raw.inputValue(),(original+"\n수동 시작 편집").replace(lines[0],lines[1]));
+  await generate.click();
+  await raw.fill((await raw.inputValue()).replace(lines[1],"직접 수정한 인사말"));
+  await proposal.waitFor();
+  assert.ok(await proposal.getByRole("alert").count());
+  assert.equal(await proposal.getByRole("button",{name:/인사말 적용|Apply greeting/}).isDisabled(),true);
+  await proposal.getByRole("button",{name:/^(닫기|Close)$/}).click();
+  assert.match(await raw.inputValue(),/직접 수정한 인사말/);
+}
+
 async function checkCueDraftPreview(page, mobile) {
   const path = "/worship/preview?cue=1&ready=1&first=1&assignee=1";
   await visit(page, path, "#worship-cueWelcome");
@@ -293,6 +322,39 @@ async function checkWorkspaceTabs(page) {
     await page.reload();
     await at(page, path + first, firstActive);
   }
+}
+
+async function checkGraduationDraft(page) {
+  const path = "/design-preview?view=new-family&state=graduation-draft";
+  const tabs = page.locator(".page-view-tabs");
+  const grad = tabs.getByRole("button",{name:/이번달 수료자|Monthly graduates/});
+  const stats = tabs.getByRole("button",{name:/^통계$|^Statistics$/});
+  const roster = tabs.getByRole("button",{name:/전체 새가족 명단|All newcomers/});
+  await visit(page,path,".page-view-tabs");
+  assert.equal(await page.locator("#monthly-graduates-title").count(),0,"No eager graduation read");
+  await grad.click();
+  const panel = page.locator("section[aria-labelledby=monthly-graduates-title]");
+  const month = panel.locator("input[type=month]");
+  const initialMonth = await month.inputValue();
+  const add = panel.getByRole("button",{name:/^(추가|Add) 가상 새가족/});
+  const save = panel.getByRole("button",{name:/명단 저장|Save list/});
+  for (let i=0;i<3;i++) await add.first().click();
+  assert.equal(await panel.getByText(/3 명 · 저장되지 않은 변경|3 people · Unsaved changes/).count(),1);
+  await save.click();
+  await panel.getByRole("alert").waitFor();
+  await stats.click();
+  await roster.click();
+  await grad.click();
+  assert.equal(await month.inputValue(),initialMonth);
+  assert.equal(await panel.getByText(/3 명 · 저장되지 않은 변경|3 people · Unsaved changes/).count(),1);
+  await page.goBack();
+  await tabs.locator('button[aria-pressed="true"]').filter({hasText:/전체 새가족 명단|All newcomers/}).waitFor();
+  await page.goForward();
+  await panel.getByRole("alert").waitFor();
+  assert.equal(await panel.getByText(/3 명 · 저장되지 않은 변경|3 people · Unsaved changes/).count(),1);
+  await save.click();
+  await panel.getByText(/수료자 명단을 저장했습니다|Graduation list saved/).waitFor();
+  assert.equal(await panel.getAttribute("data-pwa-blocked"),"false");
 }
 
 async function checkAttendanceDeleteVisibility(page) {
@@ -414,6 +476,19 @@ async function checkSlideDrag(page) {
     await page.mouse.up();
   }
   await check(17, 9);
+  assert.equal(await studio.locator('[data-pwa-blocked="true"]').count(),1);
+  await studio.getByText(/저장하지 않은 작업이 있습니다|Unsaved work/).waitFor();
+  const scenarios=page.locator('aside details:has(nav[aria-label="Preview scenarios"])');
+  await scenarios.locator("summary").click();
+  const exit=page.locator('nav[aria-label="Preview scenarios"] a[href="/worship/preview/announcements"]');
+  let warned=false;
+  page.once("dialog",async dialog=>{warned=true;await dialog.dismiss();});
+  await exit.click();
+  assert.ok(warned,"Dirty studio must warn before leaving");
+  assert.equal(await studio.locator('[data-pwa-blocked="true"]').count(),1);
+  page.once("dialog",dialog=>dialog.accept());
+  await exit.click();
+  await page.waitForURL(base+"/worship/preview/announcements");
 }
 
 // Hit-test both edges. A visible bounding box can still sit under the header or dock.
@@ -1140,9 +1215,11 @@ await withRoutingServer(async () => {
         await checkMediaLoading(page, mobile);
         if (mobile) await checkDock(page);
         await checkWorkspaceTabs(page);
+        await checkGraduationDraft(page);
         await checkMyCues(page);
         await checkCueDraftPreview(page, mobile);
         await checkSavedRosterProposal(page, mobile);
+        await checkGreetingDraft(page);
         await checkAnnouncementOrder(page);
         await checkSlideDrag(page);
         await checkPlannerRates(page);
