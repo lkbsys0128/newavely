@@ -260,7 +260,7 @@ async function checkAttendanceDeleteVisibility(page) {
   assert.equal(await groupFilter.count(), 1, "Group filter must retain its accessible name");
   const list = page.locator("#attendance-checklist");
   const rows = list.locator(".snapshot-member-row");
-  const unrecorded = list.getByRole("button", { name: /^(미기록|Unrecorded)$/ });
+  const unrecorded = list.getByRole("button", { name: /^(미기록|Not recorded)$/ });
   const absent = list.getByRole("button", { name: /^(결석|Absent)$/ });
   await unrecorded.click();
   assert.ok(await rows.count() > 0);
