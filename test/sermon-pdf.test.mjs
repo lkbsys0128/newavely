@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { loadTsModule } from "./load-ts-module.mjs";
-const { parseSermonPdf, pdfDate, discussionRows, mergeDiscussion, normalizePassage } = loadTsModule("../src/lib/sermon-pdf.ts");
+const { identifySermonPdfs, parseSermonPdf, pdfDate, discussionRows, mergeDiscussion, normalizePassage } = loadTsModule("../src/lib/sermon-pdf.ts");
 const { validBulletinContent, emptyBulletinContent, newBulletinRow } = loadTsModule("../src/lib/bulletin-content.ts");
 const { reflectionParts, reflectionParagraphs } = loadTsModule("../src/lib/bulletin-reflection.ts");
 const { parseBulletinGeneration } = loadTsModule("../src/lib/bulletin-generation.ts");
@@ -41,8 +41,28 @@ test("only heading quotes become blanks and exactly one explanation matches each
   });
   assert.equal(row.reflectionNotes[0].note, "해설에 ‘별도 표현’이 있습니다.");
 });
+test("two PDFs are sorted by content in either order and ambiguous selections are rejected", () => {
+  const manuscript = { filename: "2027년 1월 3일 원고.pdf", text: "제목: 주일 제목\n본문: 마 2:1–12\n말씀" };
+  const group = { filename: "01_03_2027 자료 (1).pdf", text: guide.replace("나눔 질문", " 적용 질문 ").normalize("NFD") };
+  for (const files of [[manuscript, group], [group, manuscript]]) {
+    const sorted = identifySermonPdfs(...files);
+    assert.equal(sorted.manuscript, manuscript);
+    assert.equal(sorted.group, group);
+    assert.equal(pdfDate(sorted.manuscript.filename), "2027-01-03");
+    assert.equal(pdfDate(sorted.group.filename), "2027-01-03");
+  }
+  assert.equal(identifySermonPdfs(group, group), undefined);
+  assert.equal(identifySermonPdfs(manuscript, manuscript), undefined);
+});
+test("each statement may have a blank or be complete, independent of quotes in notes", () => {
+  const mixed = guide.replace("‘작은 순종’", "작은 순종");
+  const { reflections } = parseSermonPdf(mixed, "group").discussion;
+  assert.equal(reflections[0].answer, "");
+  assert.equal(reflections[0].note, "해설에 ‘별도 표현’이 있습니다.");
+  assert.equal(reflections[1].answer, "함께 걷는 것");
+});
 test("ambiguous, partial and misclassified inputs fail before changing the editor", () => {
-  for (const broken of ["", guide.replace("2. 사랑", "3. 사랑"), guide.replace("‘작은 순종’", "작은 순종"), guide.replace("사랑은", "‘사랑’은"), guide.replace("둘째 해설입니다.", ""), "a".repeat(60001)]) {
+  for (const broken of ["", guide.replace("2. 사랑", "3. 사랑"), guide.replace("순종’", "순종"), guide.replace("‘작은 순종’", "‘’"), guide.replace("사랑은", "‘사랑’은"), guide.replace("둘째 해설입니다.", ""), "a".repeat(60001)]) {
     assert.throws(() => parseSermonPdf(broken, "group"));
   }
   assert.throws(() => parseSermonPdf(guide, "manuscript"));

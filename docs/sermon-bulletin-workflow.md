@@ -12,12 +12,17 @@ one-week exception. Do not send the roster to AI or include it in snapshots.
 ## Paired submission (PDF or pasted text)
 
 In /sermons → 새 설교, verify the upcoming Seattle Sunday and preacher.
-Choose a text PDF or paste Korean text independently for each source. Switching
+Select both text PDFs together from either PDF picker. The app identifies the
+guide by its discussion question heading and checks the two sources before
+enabling submission. If the document roles are ambiguous, choose each PDF
+separately. You can also paste Korean text independently for each source. Switching
 modes retains both inputs locally; only the active input is submitted. Pasted
 sources have an empty filename and prompt a Sunday check. Include the title
 and Scripture in both texts. Review the content and
 choose 확인 및 제출. This path requires a matching title and Bible passage,
-introduction, numbered points with answers and explanations, and questions.
+introduction, numbered statements with explanations, and questions. A statement
+can be complete or include one single-quoted answer. Quotes in explanations
+are retained as prose. File selection runs locally and never submits a draft.
 Unknown filename dates require visual review. Only the current Sunday and
 an explicitly opened next Sunday are eligible.
 
@@ -39,7 +44,7 @@ No PDF storage, polling, new migration, cron, or extra key is required.
 
 In the sermon editor, import a text manuscript (제목 / 본문) and a group guide
 separately. The manuscript updates title, passage, Bible link and manuscript only.
-Guides use numbered statements with one single-quoted answer each, followed by
+Guides use numbered statements with an optional single-quoted answer, followed by
 explanations. 도입 and 나눔 질문 are optional and unchecked initially. Review
 word wrapping, title, date, passage and private leader directions before saving.
 The date in a recognized filename must match the selected service date.
