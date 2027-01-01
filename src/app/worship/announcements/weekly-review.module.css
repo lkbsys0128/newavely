@@ -53,6 +53,16 @@
 .churchEvents svg:last-child { margin-inline-start: auto; }
 .workspace .churchEvents:is(:hover, :active) { background: var(--soft-strong); }
 .items { margin-block-start: 14px; }
+.firstSunday {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding-block: 8px;
+  text-wrap: balance;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.firstSunday svg { flex: none; margin-block-start: .18em; color: var(--accent-dark); }
 .phase { margin-block-start: 22px; }
 .phase + .phase { margin-block-start: 24px; }
 .phase h3 {

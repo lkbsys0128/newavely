@@ -578,6 +578,14 @@ async function checkBirthdayDraft(page) {
   await add.click();
   await form.getByRole("status").waitFor();
   assert.equal(await form.locator("textarea").inputValue(), "생일자: 이새빛, 한소망, 강기쁨");
+  const schedule = form.getByText(/매월 첫째 주 예배 후|after worship on the first Sunday/);
+  await schedule.waitFor();
+  const title = form.locator("input").first();
+  for (const name of ["새가족 등록", "새가족 수료", "순모임"]) {
+    await title.fill(name);
+    assert.equal(await schedule.isVisible(), name !== "순모임");
+  }
+  await title.fill("12월 생일 축하");
   let discardPrompt = false;
   page.once("dialog", async prompt => {
     discardPrompt = prompt.type() === "confirm";

@@ -102,6 +102,8 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
   const adding=index===rows.length;
   const graduationIndex=rows.findIndex(item=>isGraduationTitle(item.title));
   const birthdayIndex=rows.findIndex(item=>isBirthdayTitle(item.title,day));
+  const firstSundayItem=isBirthdayTitle(row.title,day) || isGraduationTitle(row.title) ||
+    /새가족등록|등록새가족/.test(row.title.replace(/\s/g,""));
   const month=new Intl.DateTimeFormat(locale,{month:"long",timeZone:"UTC"}).format(new Date(day+"T12:00:00Z"));
   const choices=mergeAnnouncementTemplates(templates ?? [], editor ? archive : undefined, appliedQuery);
   const converted=week.source!=="app";
@@ -250,6 +252,9 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
     {error && <p className={ui.error} ref={feedback} role="alert">{t(error)}</p>}
   </>;
   const serviceSummary = <p className={css.meta}>{date} · {count} · {t(source)}</p>;
+  const firstSundayHint = <p className={`${css.meta} ${css.firstSunday}`}>
+    <CalendarDays size={16} aria-hidden /><span>{t("adsFirstSundayHint")}</span>
+  </p>;
   const approveButton = canApprove && <button type="button" className={ui.action} onClick={() => open("approve")}>
     <Check aria-hidden size={18} /><span className={ui.buttonLabel}>{t("adsConfirm")}</span>
   </button>;
@@ -326,6 +331,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
           <Plus size={16} aria-hidden /><span className={ui.buttonLabel}>{t("adsAdd")}</span>
         </button>}
       </div>
+      {editor && firstSundayHint}
       <div className={css.toolbar}>
         <span className={css.meta}>{t("adsSource")} · {t(source)}</span>
         {editor && <button type="button" className={ui.textAction} aria-haspopup="dialog"
@@ -469,6 +475,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
                   {imported==="graduates" && <p className={css.meta} role="status">{t("adsGraduatesReview")}</p>}
                 </div>}
                 <AnnouncementFields row={row} disabled={pending} change={changeRow}/>
+                {firstSundayItem && firstSundayHint}
                 {selectedArchive && <label className={css.archiveReviewed}>
                   <input type="checkbox" checked={archiveReviewed} disabled={pending} onChange={e=>setArchiveReviewed(e.target.checked)}/>{t("adsArchiveReview")}
                 </label>}
