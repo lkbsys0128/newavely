@@ -22,15 +22,15 @@
 }
 .rosterHeading strong { color: var(--ink); font-weight: var(--font-weight-ui); }
 .roster :global(.snapshot-member-row) { border-bottom: 1px solid var(--line); }
-.roster :global(.snapshot-member-row) > :is(button, a) {
+.roster :global(.snapshot-member-row) :is(button, a) {
   min-height: 44px; border: 0; border-radius: 0; padding-inline: 4px;
 }
 .roster :global(.snapshot-member-row > .snapshot-member-name) {
-  background: transparent; flex-wrap: wrap; align-content: center; gap: 2px 4px; box-shadow: none;
+  min-width: 0; background: transparent; gap: 6px; box-shadow: none;
 }
 .roster :global(.snapshot-member-row > .snapshot-member-name:hover) { background: var(--interaction-hover); }
-.roster :global(.snapshot-member-row > .snapshot-status) { border-radius: var(--radius-control); }
-.roster :global(.snapshot-member-row > .snapshot-status.absent) { background: var(--surface); color: var(--muted); }
+.roster :global(.snapshot-member-row .snapshot-status) { border-radius: var(--radius-control); }
+.roster :global(.snapshot-member-row .snapshot-status.absent) { background: var(--surface); color: var(--muted); }
 .roster :global(.snapshot-grid-head) { padding-inline: 2px; white-space: normal; }
 .statusButton { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; }
 .statusButton svg { flex: 0 0 auto; }
@@ -272,13 +272,31 @@
     flex: 1 0 min-content;
     overflow-wrap: normal;
   }
-  .roster:lang(en) :global(.group-attendance-snapshot-grid.combined-events .snapshot-grid-row) {
-    grid-template-columns: minmax(0, 1fr) minmax(3.65rem, .72fr) minmax(4.2rem, .72fr) minmax(2.8rem, .55fr);
-  }
 }
+
+.statusColumns { display: contents; }
 @media (max-width: 760px) {
-  .roster :global(.group-attendance-snapshot-grid.combined-events .snapshot-grid-row) {
-    grid-template-columns: minmax(0,1fr) minmax(44px,.58fr) repeat(2,minmax(44px,.67fr));
+  /* Wrap the controls together only when the full name and note need their own line.
+     Keep the same columns under the header on both kinds of row. */
+  .roster :global(.snapshot-grid-row) {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 3px;
+  }
+  .roster :global(.snapshot-member-name) { flex: 1 1 max-content; max-width: 100%; }
+  .statusColumns {
+    margin-inline-start: auto;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(44px, 1fr);
+    column-gap: 3px;
+    flex: 0 0 34%;
+  }
+  .roster :global(.two-events) .statusColumns { flex-basis: 50%; }
+  .roster :global(.combined-events) .statusColumns { flex-basis: 66%; }
+  .roster:lang(en) :global(.combined-events) .statusColumns {
+    flex-basis: max(67%, 10.9rem);
+    grid-template-columns: 1fr 1.15fr .8fr;
   }
   .roster :global(.snapshot-status) { font-size: .71rem; white-space: normal; line-height: 1.15; }
   .roster .statusButton { flex-direction: column; gap: 3px; overflow-wrap: anywhere; }

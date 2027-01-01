@@ -24,8 +24,8 @@ export function HomeGroupPrayer({ actor }: { actor: Actor }) {
 
 // Closing either reader disposes of the response, pending request and timer.
 function PrivateReading({ actor }: { actor: Actor }) {
-  const { data, error, refreshing, reload } = usePrivate<GroupPrayers>(actor, "group_prayers");
-  const reading = data && !refreshing ? groupPrayerReading(data) : null;
+  const { data, error, refreshing, reload, elapsedMs } = usePrivate<GroupPrayers>(actor, "group_prayers");
+  const reading = data && !refreshing ? groupPrayerReading(data, elapsedMs) : null;
   const expiresIn = reading?.expiresIn;
   const refresh = useEffectEvent(reload);
   useEffect(() => {

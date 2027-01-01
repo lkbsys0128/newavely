@@ -1,4 +1,5 @@
 import { chromium } from "playwright-core";
+import { checkP4Contrast } from "./check-p4-contrast.mjs";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { createInterface } from "node:readline";
@@ -27,6 +28,7 @@ const routes = [
     "sermons", "attendance", "permissions", "feedback", "audit", "group-years", "members",
     "new-family", "groups", "calendar", "member-rates", "visits", "member-bulletin",
     "prayer-usage", "unregistered", "role-views", "year-practice"].map(view => "/design-preview?view=" + view),
+  "/week-preview?day=thu", "/week-preview?day=fri",
   "/worship/preview", "/worship/preview?cue=1&first=1", "/worship/preview/announcements",
   "/worship/preview?task=script&view=editor", "/worship/preview?team=music&view=team",
 ];
@@ -68,6 +70,71 @@ async function checkNamedContent(page, path, issues) {
 }
 
 // A scrollable child or a fixed action can clip content without overflowing the document.
+async function openPostcardStarter(page, theme) {
+  // Keep the fixture offline. Only an explicit copy can reach this stub.
+  await page.evaluate(() => {
+    const copies = [];
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
+      writeText: async text => { copies.push(text); },
+      copies,
+    } });
+  });
+  await page.locator('button[data-postcard="' + theme + '"]').click();
+  const dialog = page.locator("main dialog[open]");
+  if (theme === "greeting") await dialog.locator("input").fill("Name field");
+  const field = dialog.locator("textarea");
+  const copy = dialog.locator("[data-copy-note]");
+  const apply = dialog.locator("[data-apply-starter]");
+  const status = dialog.locator('[role="status"]');
+  await field.pressSequentially("My draft");
+  await dialog.locator("[data-starter]").first().click();
+  if (await field.inputValue() !== "My draft") throw new Error("Preview replaced the draft");
+  await apply.click();
+  const body = await field.inputValue();
+  if (!body.startsWith("My draft\n") || !body.slice("My draft\n".length).trim()) throw new Error("Starter was not appended");
+  await field.press("ControlOrMeta+z");
+  if (await field.inputValue() !== "My draft") throw new Error("Undo must remove only the starter");
+  await field.press("ControlOrMeta+Shift+z");
+  if (await field.inputValue() !== body) throw new Error("Redo must add the starter exactly once");
+  await field.fill(body + "!");
+  await copy.click();
+  const copies = await page.evaluate(() => navigator.clipboard.copies);
+  if (copies.length !== 1 || copies[0] !== body + "!") throw new Error("Expected one copy of the edited body only");
+
+  await field.fill("");
+  await dialog.locator("[data-starter]").first().click();
+  await apply.click();
+  await copy.click();
+  await status.filter({ hasText: /\S/ }).waitFor();
+  await field.press("ControlOrMeta+a");
+  await field.press("Backspace");
+  if (await field.inputValue() || !await copy.isDisabled() || await status.textContent()) {
+    throw new Error("Deleting a starter must clear copy feedback and disable copy");
+  }
+  if (theme === "greeting") {
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = () => new Promise((_, reject) => { navigator.clipboard.reject = reject; });
+    });
+    await field.fill("Keep my note");
+    await copy.click();
+    const name = dialog.locator("input");
+    await name.focus();
+    await page.evaluate(() => navigator.clipboard.reject(new Error("Clipboard unavailable")));
+    await status.filter({ hasText: /\S/ }).waitFor();
+    await page.keyboard.insertText("!");
+    if (!await name.evaluate(el => el === document.activeElement) || await field.inputValue() !== "Keep my note") {
+      throw new Error("A delayed clipboard failure must not interrupt editing another field");
+    }
+  }
+  await dialog.locator("[data-starter]").last().click();
+  await apply.waitFor({ state: "visible" });
+  await page.keyboard.press("Tab");
+  if (!await apply.evaluate(el => {
+    const style = getComputedStyle(el);
+    return el.matches(":focus-visible") && style.outlineStyle !== "none" && style.outlineColor === style.color;
+  })) throw new Error("The starter focus ring must use the readable ink on the postcard");
+}
+
 async function checkLargeTextLayout(browser) {
   const page = await browser.newPage({ colorScheme: theme, reducedMotion: "reduce" });
   await setAuditTheme(page);
@@ -80,6 +147,7 @@ async function checkLargeTextLayout(browser) {
     for (const [width, view, selector] of [
       // A 320px window with a classic scrollbar can have just 303px of content.
       [303, "attendance&eventId=worship-0", ".combined-events .snapshot-member-name [data-profile-name]"],
+      [320, "attendance&eventId=worship-0&state=long-names", ".combined-events .snapshot-member-row"],
       [320, "new-family&state=graduation-draft", ".new-family-table .member-name-cell strong"],
       [320, "new-family", ".new-family-mobile-meta"],
       [303, "visits", 'main [role="region"]:has(> table)'],
@@ -109,6 +177,53 @@ async function checkLargeTextLayout(browser) {
       await page.evaluate(() => document.fonts.ready);
       if (await elements.evaluateAll(nodes => nodes.some(el => el.scrollWidth > el.clientWidth + 1))) {
         throw new Error("Content clipped at " + width + "px: " + view + " " + selector);
+      }
+      if (view.endsWith("&state=long-names")) {
+        const statuses = elements.locator(".snapshot-status");
+        const validIcons = await statuses.evaluateAll(buttons => {
+          const seen = new Set();
+          for (const button of buttons) {
+            const status = button.dataset.attendanceStatus;
+            const both = button.matches(":last-child");
+            if (!both && status !== "present" && status !== "absent") continue;
+            let label = status === "present" ? "Present" : button.dataset.unrecorded ? "Not recorded" : "Absent";
+            if (both) {
+              const events = [...button.parentElement.querySelectorAll(".snapshot-status:not(:last-child)")];
+              const clear = events.every(event => event.dataset.attendanceStatus === "present");
+              label = clear ? "Clear both" : "Mark both";
+              if (button.title !== label || button.getAttribute("aria-pressed") !== String(clear) ||
+                !button.querySelector(clear ? ".lucide-undo-2" : ".lucide-check-check")) return false;
+            }
+            seen.add(label);
+            const box = button.getBoundingClientRect();
+            const icon = button.querySelector('svg[aria-hidden="true"]')?.getBoundingClientRect();
+            if (!icon || button.innerText.trim() || !button.getAttribute("aria-label")?.endsWith(" " + label) ||
+              icon.width < 20 || icon.height < 20 ||
+              Math.abs(icon.x + icon.width / 2 - box.x - box.width / 2) > 1 ||
+              Math.abs(icon.y + icon.height / 2 - box.y - box.height / 2) > 1) return false;
+          }
+          return seen.size === 5;
+        });
+        if (!validIcons) throw new Error("Center attendance icons and retain distinct accessible status labels");
+        const broken = await elements.evaluateAll(rows => {
+          const headers = [...document.querySelectorAll(".combined-events .snapshot-grid-head:not(.member-name)")];
+          return rows.some(row => {
+            const name = row.querySelector(".snapshot-member-name span");
+            const note = row.querySelector(".snapshot-member-name svg");
+            if (!name || !note) return true;
+            const label = name.getBoundingClientRect();
+            const icon = note.getBoundingClientRect();
+            const controls = [...row.querySelectorAll(".snapshot-status")];
+            return label.height > parseFloat(getComputedStyle(name).lineHeight) + 1 ||
+              icon.left < label.right + 4 || icon.top < label.top || icon.bottom > label.bottom ||
+              controls.length !== headers.length || controls.some((button, index) => {
+                const box = button.getBoundingClientRect();
+                return box.width < 44 || box.height < 44 || (box.top < label.bottom && box.left < icon.right) ||
+                  Math.abs(box.left - headers[index].getBoundingClientRect().left) > 1;
+              });
+          });
+        });
+        if (broken) throw new Error("Keep roster notes beside names and attendance buttons under their headers");
       }
       if (view === "pastoral" && await elements.evaluateAll(days =>
         days.length !== 7 || days.some(day => day.offsetHeight > parseFloat(getComputedStyle(day).lineHeight) + 1))) {
@@ -468,6 +583,8 @@ try {
       // The server-rendered title is visible before its client controls are ready.
       const titleHelp = page.locator('main h1 button[aria-controls="page-help"]');
       if (await titleHelp.count()) await titleHelp.and(page.locator(":enabled")).first().waitFor({ state: "attached" });
+      if (path === "/week-preview?day=thu") await openPostcardStarter(page, "greeting");
+      if (path === "/week-preview?day=fri") await openPostcardStarter(page, "thanks");
       await page.evaluate(() => document.fonts.ready);
       if (path === "/week-preview?day=sun") await openPrayerPostcard(page);
       await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
@@ -518,6 +635,7 @@ try {
   }
   await checkMobileActions(browser);
   await checkLargeTextLayout(browser);
+  await checkP4Contrast(browser, { base, themeKeys, localOnly });
 } finally {
   server.kill();
   await browser?.close();

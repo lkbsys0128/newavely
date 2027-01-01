@@ -76,3 +76,10 @@ jobs:
       - name: Check application routes and browser history in Chrome
         timeout-minutes: 7
         run: npm run test:routing
+
+      - name: Install the locked Playwright WebKit browser and Linux dependencies
+        run: node_modules/.bin/playwright-core install --with-deps webkit
+
+      - name: Check immediate reload after Back in mobile WebKit
+        timeout-minutes: 3
+        run: npm run test:webkit
