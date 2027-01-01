@@ -26,7 +26,8 @@ export async function render(canvas: HTMLCanvasElement, slide: Slide, sanctuary:
   if (!ctx) throw Error("canvas");
   const alternate = slide.composition && slide.composition !== "print";
   const print = !!alternate || usesPoster(slide, sanctuary);
-  const faces = alternate ? ["600 64px NWBody", "800 64px NWSerif"] : slideFonts(slide.theme, print);
+  const faces = slide.typography === "bulletin" ? ["400 64px BulletinSans", "700 64px BulletinSans"] :
+    alternate ? ["600 64px NWBody", "800 64px NWSerif"] : slideFonts(slide.theme, print);
   if (slide.composition === "arch" && isEdition(slide.theme)) faces.push(...slideFonts(slide.theme, true));
   const [sheet, ...fonts] = await Promise.all([background(slide, print), ...faces.map(face => document.fonts.load(face))]);
   if (fonts.some(f => !f.length)) throw Error("font");

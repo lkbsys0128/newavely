@@ -89,7 +89,7 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
     </header> :
     <header className="web-bulletin-masthead">
       <div className="web-bulletin-title">
-        <div className={book.cover}>
+        <div className={book.cover} data-month={date.slice(5, 7)}>
           <div className={book.imprint} lang="en"><WaveLine />The Weekly Wave</div>
           <div className="reader-title-bar">
             <Title>{displayTitle}{mainTitle && <TitleHelp />}</Title>

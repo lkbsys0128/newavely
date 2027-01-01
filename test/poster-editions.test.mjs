@@ -73,3 +73,17 @@ test("private projects and public plans accept new themes but cannot restore app
   for (const theme of ["constructor","__proto__","../dawn",["table"]])
     assert(!validPlan({day,revision:9,theme,composition:"print"}));
 });
+
+test("automatic bulletin posters use the reader typeface without changing studio layouts", () => {
+  const ctx = { font: "", measureText(value) {
+    const size = Number(this.font.match(/(\d+)px/)[1]);
+    return { width: value.length * size * .7, actualBoundingBoxLeft: 0,
+      actualBoundingBoxRight: value.length * size * .7, actualBoundingBoxAscent: size * .8, actualBoundingBoxDescent: size * .2 };
+  } };
+  for (const draft of drafts) {
+    const bulletin = layout(ctx, { ...draft, typography: "bulletin" });
+    const studio = layout(ctx, draft);
+    assert.ok(bulletin.parts.every(p => p.family.includes("BulletinSans")));
+    assert.ok(studio.parts.every(p => !p.family.includes("BulletinSans")));
+  }
+});

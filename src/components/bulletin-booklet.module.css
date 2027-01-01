@@ -1,22 +1,29 @@
-/* Same locally bundled typeface as the announcement studio. */
+/* The reader uses only the two Korean subsets it needs, not the studio's full font. */
 @font-face {
-  font-family: BulletinBatang;
-  src: url("@fontsource/gowun-batang/files/gowun-batang-korean-700-normal.woff2") format("woff2");
+  font-family: BulletinSans;
+  src: url("pretendard/dist/web/static/woff2-subset/Pretendard-Regular.subset.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: BulletinSans;
+  src: url("pretendard/dist/web/static/woff2-subset/Pretendard-Bold.subset.woff2") format("woff2");
   font-weight: 700;
   font-display: swap;
 }
 
 .booklet {
-  --book-face: Georgia, "Times New Roman", BulletinBatang, "AppleMyungjo", serif;
-  --book-rule: color-mix(in srgb, var(--ink) 19%, transparent);
-  --book-accent: #89502b;
-  --book-ink: #163958;
+  --book-face: BulletinSans, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+  --book-rule: color-mix(in srgb, var(--ink) 16%, transparent);
+  --book-accent: var(--accent);
+  --book-ink: #183754;
   --book-paper: #f7ecd8;
   --book-image: url("/newave/slides/print/sky.webp");
   --font-weight-ui: 600;
+  font-family: var(--book-face);
+  letter-spacing: -.018em;
 }
 :global([data-theme="dark"]) .booklet {
-  --book-accent: #e7bd84;
   --book-paper: #101f36;
   --book-ink: #fff1d8;
   --book-image: url("/newave/slides/night.webp");
@@ -26,11 +33,8 @@
 .cover {
   position: relative;
   isolation: isolate;
-  display: grid;
-  grid-template-columns: minmax(0,1fr) auto;
-  align-items: center;
   --horizon: clamp(68px, 19cqi, 114px);
-  padding: 0 14px var(--horizon);
+  padding: 0 clamp(16px, 5cqi, 32px) var(--horizon);
   color: var(--book-ink);
   background-color: var(--book-paper);
   --secondary-ink: var(--book-ink);
@@ -47,44 +51,65 @@
   background: var(--book-image) center var(--book-position, 91%) / 100% auto no-repeat;
   mask-image: linear-gradient(0deg, black 0%, black 73%, transparent 100%);
 }
+
+/* Editions follow the printed Sunday, including when reading a past bulletin.
+   Month-specific art stays local to the cover. Other months retain the default. */
+.cover[data-month="01"] {
+  --book-image: url("/newave/bulletin/january.svg");
+  --horizon: calc(28cqi + 6px);
+  --book-ink: #142e45;
+  background: linear-gradient(#d9e9f6, #fff2e6 67%);
+}
+:global([data-theme="dark"]) .cover[data-month="01"] {
+  --book-ink: #f7f9ff;
+  background: linear-gradient(#112239, #233f62 calc(100% - 28cqi), #efb494 calc(100% - 14cqi));
+}
+.cover[data-month="01"]::before {
+  height: 30cqi;
+  background-position: bottom;
+  mask-image: none;
+}
 .imprint {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font: 700 .65rem/1.25 Georgia, serif;
-  letter-spacing: .13em;
+  min-height: 44px;
+  margin-inline-end: 142px;
+  gap: 8px;
+  font: 700 .6875rem/1.2 var(--book-face);
+  letter-spacing: .1em;
   text-transform: uppercase;
   text-wrap: balance;
-  color: var(--book-ink);
 }
 .imprint :global(.wave-line) { display: none; }
 @container (min-width: 425px) {
   .imprint :global(.wave-line) { display: block; flex: none; width: 65px; height: 15px; color: currentColor; margin: 0; }
 }
-:root .booklet .cover :global(.reader-title-bar) { display: contents; }
+:root .booklet .cover :global(.reader-title-bar) {
+  position: relative;
+  margin-inline-end: -9px;
+  min-height: 44px;
+}
 @media screen {
-  :root .booklet .cover :global(.web-bulletin-tools) { grid-area: 1 / 2; margin: 0 -5px 0 0; min-height: 44px; }
-  :root .booklet .cover:has(h1 > button) :global(.web-bulletin-tools) { margin-inline-end: 31px; }
-  :root .booklet .cover h1 > button { position: absolute; inset: 0 4px auto auto; color: var(--book-ink); }
+  :root .booklet .cover :global(.web-bulletin-tools) {
+    position: absolute;
+    inset: -44px 0 auto auto;
+    min-height: 44px;
+    margin: 0;
+  }
 }
 :root .booklet .cover :global(.reader-title-bar) > :is(h1,h2) {
-  grid-column: 1/-1;
-  justify-content: center;
-  text-align: center;
-  font: 700 clamp(1.6rem, 6cqi, 2.25rem)/1.35 var(--book-face);
-  letter-spacing: -.04em;
+  text-align: left;
+  font: 700 clamp(1.5rem, 5.2cqi, 2rem)/1.28 var(--book-face);
+  letter-spacing: -.045em;
   word-break: keep-all;
   color: var(--book-ink);
-  min-height: 0;
-  margin: 4px 0 0;
+  margin: 0;
 }
 :root .booklet .cover :global(.web-bulletin-date) {
-  grid-column: 1/-1;
-  justify-content: center;
   gap: 0 8px;
-  margin: 7px 0 0;
-  font-size: .8125rem;
-  font-weight: 500;
+  margin: 0;
+  font-weight: 400;
+  letter-spacing: -.015em;
 }
 :root .booklet :global(.web-bulletin-reader-nav[data-section-tabs]) {
   justify-content: space-between;
@@ -95,20 +120,11 @@
 .booklet :global(.web-bulletin-reader-nav) button { scroll-margin-block-start: 80px; }
 :root .booklet :global(.web-bulletin-section) { padding-block: 22px 14px; }
 :root .booklet :global(.web-bulletin-section) > h3 {
-  font: 700 1.25rem/1.4 var(--book-face);
+  font: 700 1.1875rem/1.4 var(--book-face);
   letter-spacing: -.035em;
   border-color: var(--book-rule);
 }
-:root .booklet :global(.web-bulletin-section) > h3::after {
-  content: "";
-  width: 10px; height: 10px;
-  background: currentColor;
-  align-self: center;
-  clip-path: polygon(50% 0, 66% 34%, 100% 50%, 66% 66%, 50% 100%, 34% 66%, 0 50%, 34% 34%);
-  margin-inline-start: auto;
-  color: var(--book-accent);
-}
-.booklet :global(.web-bulletin-sequence) { color: var(--book-accent); font: italic 1rem/1 Georgia, serif; }
+.booklet :global(.web-bulletin-sequence) { color: var(--book-accent); font: 700 .8125rem/1.5 var(--book-face); }
 .booklet :global(.web-bulletin-person) { color: var(--secondary-ink); word-break: keep-all; }
 :root .booklet :global(.web-bulletin-row) { border-color: var(--book-rule); padding-block: 18px; }
 :root .booklet :global(.web-bulletin-worship .web-bulletin-row) { padding-block: 13px; border-bottom: 0; }
@@ -142,7 +158,7 @@
   padding: 8px 0;
   color: var(--secondary-ink);
 }
-.folio span { grid-area: 1 / 2; font: italic .9rem/1.6 Georgia, serif; letter-spacing: .06em; }
+.folio span { grid-area: 1 / 2; font: 500 .8125rem/1.6 var(--book-face); letter-spacing: .02em; }
 .folio button {
   display: inline-flex; align-items: center; justify-self: start; gap: 6px;
   min-height: 44px; padding: 8px 9px; border: 0; background: none;
@@ -152,11 +168,11 @@
 .folio button:last-child { grid-area: 1 / 3; justify-self: end; }
 .folio button:hover { color: var(--book-accent); text-decoration: underline; text-underline-offset: 4px; }
 @container (max-width: 330px) {
-  .cover { padding-inline: 10px; }
+  .cover { padding-inline: 14px; }
   .imprint { font-size: .625rem; letter-spacing: .08em; }
 }
 @media print {
   .folio, .imprint { display: none; }
-  .cover { display: block; padding: 0; background: transparent; --book-ink: #111; }
+  .cover[data-month], .cover { display: block; padding: 0; background: transparent !important; --book-ink: #111 !important; }
   .cover::before { display: none; }
 }

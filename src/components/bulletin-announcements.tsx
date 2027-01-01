@@ -236,7 +236,7 @@ export function BulletinAnnouncements({ rows, date, sharePublished = false, acti
             <button type="button" className={styles.open} aria-haspopup="dialog" data-tab-swipe=""
               onClick={() => select(source)}>
               {print && (plan || image ? <Artwork key={artKey(item)} card={item} day={day} /> :
-                <span className={styles.scene} data-photo={print.asset === "group" || undefined}>
+                <span className={styles.scene} data-scene={print.asset}>
                   <Image unoptimized loading={position === 0 ? "eager" : "lazy"} src={`/newave/slides/${print.asset}.webp`}
                     width={960} height={540} alt="" style={{ objectPosition: print.focus }} />
                 </span>)}

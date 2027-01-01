@@ -18,6 +18,7 @@ export type Theme = keyof typeof themes;
 export type Slide = {
   title: string; body: string; theme: Theme; url: string;
   posterDay?: string; composition?: Composition; photo?: string;
+  typography?: "bulletin";
   phase: "start" | "end"; review: boolean; checked: boolean;
 };
 
@@ -324,10 +325,12 @@ function balance(text: string, lines: string[], measure: (s: string) => number) 
   return best;
 }
 
-function fit(ctx: Context, box: Region) {
+function fit(ctx: Context, box: Region, typography?: Slide["typography"]) {
   const { text, width, height, face, min, tracking } = box;
   for (let size = box.max; ; size = Math.max(min, size - 3)) {
-    const family = font(face, size) + ", NWBody, sans-serif";
+    const family = typography === "bulletin"
+      ? `${face === "body" ? 400 : 700} ${size}px BulletinSans, sans-serif`
+      : font(face, size) + ", NWBody, sans-serif";
     const spacing = size * tracking + "px";
     ctx.font = family;
     ctx.letterSpacing = spacing;
@@ -365,7 +368,7 @@ export function layout(ctx: Context, slide: Slide, sanctuary = false) {
     : sanctuary ? sanctuaryRegions(slide) : regions(slide);
   const parts = [];
   for (const box of boxes) {
-    const fitted = fit(ctx, box);
+    const fitted = fit(ctx, box, slide.typography);
     if (!fitted) return null;
     parts.push(fitted);
   }

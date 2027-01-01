@@ -6,6 +6,8 @@ export async function paintBulletin(canvas: HTMLCanvasElement, subject: string, 
   plan?: PosterPlan) {
   if (!day) return false;
   const slide: Slide = { title, body, theme: plan?.theme ?? suggest(subject), composition: plan?.composition,
+    // Preserve the studio's selected type and composition for published designs.
+    typography: plan ? undefined : "bulletin",
     photo: plan?.background, url: "", posterDay: day, phase: "start", review: false, checked: false };
   if (await render(canvas, slide, false)) return true;
   return render(canvas, { ...slide, body: /[가-힣]/.test(title) ? "자세한 내용 보기" : "View details" }, false);
