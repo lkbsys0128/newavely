@@ -95,6 +95,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
   const [draft, setDraft] = useState<Update>(() => task ? taskFields(initial, task) : fields());
   const [verified,setVerified]=useState(false);
   const [busy,setBusy]=useState(false);
+  const [greetingEditingBusy,setGreetingEditingBusy]=useState(false);
   const [checking,setChecking]=useState(false);
   const [refreshFailed,setRefreshFailed]=useState(false);
   const [musicEditing, setMusicEditing] = useState(false);
@@ -440,7 +441,6 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
           <Music2 size={17} aria-hidden />{t("worshipMusicExports")}
         </a>}
         {showPrayer && service && <PrayerPrepLink day={day} preview={previewParams} name={t("cuePrayer")} onNavigate={beforeNavigate} />}
-        {preview && <small>{t("wwDemo")}</small>}
         {!editor && <small className={canEditSetlist ? css.setlistAccess : undefined}>
           {t(canEditSetlist ? "worshipMusicCanEdit" : showPrayer ? "prepPrayerAccess" : day < current ? "wwPast" : "wwReadOnly")}
         </small>}
@@ -483,9 +483,9 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
       {error && (!open || (hostPage && !editor)) && <p role="alert">{t(error)}</p>}
     </header>
 
+    {dashboard && <WorshipOverview week={week} current={current} hrefFor={hrefFor} taskHrefFor={taskHrefFor} beforeNavigate={beforeNavigate} />}
     {dashboard && week.canManageOpening && day >= current && (preview || roster !== undefined) &&
       <DutyManager current={current} day={day} initial={roster ?? null} preview={!!preview} />}
-    {dashboard && <WorshipOverview week={week} current={current} hrefFor={hrefFor} taskHrefFor={taskHrefFor} beforeNavigate={beforeNavigate} />}
     {preview && team && !teamTasks.length && <WorshipTeamShortcuts team={team} shortcuts={[]} day={day} preview />}
     {musicPlan && <WorshipMusicEditor initial={musicPlan} previous={tasks.music}
       preview={!!preview} onChange={(editing, dirty) => { setMusicEditing(editing); setMusicDirty(dirty); }}
@@ -532,9 +532,9 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
         {!finalScript && <p>{t("mcNoScript")}</p>}
         {script?.note && <><strong>{t("wwNote")}</strong><p>{script.note}</p></>}
       </> : open==="script" ? <form onSubmit={event=>event.preventDefault()}>
-        <fieldset disabled={busy}>
+        <fieldset disabled={busy && !greetingEditingBusy}>
           <ScriptEditor position={error?position:undefined} closePublished={()=>toggle("script")} onOverwrite={onOverwrite} sample={scriptSample} key={JSON.stringify([script?.revision,week.sourceRevision,checked,week.basis?.script,materials?.digest,adsConfirmed(week)])}
-            week={week} current={isCurrent} preview={preview} refreshBasis={updateWeek} draft={draft} busy={busy} setBusy={setBusy}
+            week={week} current={isCurrent} preview={preview} refreshBasis={updateWeek} draft={draft} busy={busy} setBusy={setBusy} setGreetingEditingBusy={setGreetingEditingBusy}
             setDraft={value=>{setDraft(value);setError(undefined);setNotice(undefined);}}
             clean={scriptClean}
             error={error} save={()=>change("script")}
@@ -609,6 +609,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
             <span className={css.detail}>
               <strong>{t(name)}</strong>
               {!service && status}
+              {key === "sermon" && <span className={css.sermonSummary}>{week.sermonInfo?.title || t("wwSermonMissing")}{week.sermonInfo?.passage && <small>{week.sermonInfo.passage}</small>}</span>}
               {file && <small className={css.fileStatus}>{t(file)}</small>}
               {task?.assignee && <small><MemberNames inline names={task.assignee} /></small>}
             </span>
@@ -620,7 +621,9 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
           <div id={"prep-" + key} hidden={!expanded}>
             {expanded && <div className={`${css.panel} ${css.taskPanel}`}>
               <div className={css.source}>
+                <span className={css.sourceDate}><time dateTime={day}>{date}</time>{week.checked && <small>{t("wwChecked")} · <time dateTime={week.checked}>{stamp({at:week.checked})} PT</time></small>}</span>
                 <span>{!service && t(taskTeam) + " · "}{t(file ?? label)}{key === "ads" && materials?.count && !materials.sheetError ? " · " + materials.count + t("wwCount") : ""}</span>
+                {key === "bulletin" && week.bulletin && <span className={css.sourcePublication}>{week.bulletin === "published" ? (locale === "ko" ? "주보 게시됨" : "Bulletin published") : t("bulletinDraft")}</span>}
                 {key === "bulletin" && (canSyncBulletin || (preview && editor)) &&
                   <Link href={preview ? "/worship/preview/bulletin-sync" : `/bulletin?date=${day}&worshipSync=1#worship-bulletin-sync`}
                     prefetch={false} onNavigate={beforeNavigate}>{t("worshipSyncOpen")}<RefreshCw size={14} aria-hidden /></Link>}
@@ -628,6 +631,8 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
                   <Link href={studioHref} prefetch={false} onNavigate={beforeNavigate}>{t("slideHead")}</Link>}
                 {key === "ads" && adsPage &&
                   <Link href={adsPage} prefetch={false} onNavigate={beforeNavigate}>{t("adsWorkspace")}</Link>}
+                {key === "sermon" && week.canSermon && week.sermon &&
+                  <Link href={taskHrefFor(key)} prefetch={false} onNavigate={beforeNavigate}>{t("wwSermonOpen")}<ChevronRight size={14} aria-hidden /></Link>}
                 {link && <a href={link} target="_blank" rel="noopener noreferrer">{t("wwSource")}<ExternalLink size={14} aria-hidden /></a>}
               </div>
               {canEditTask && needsReview(week, key) && !blocked && <p className={css.warning}>{t("wwChanged")}</p>}
@@ -653,7 +658,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
                 onChange={setDraft} onVerify={setVerified}
                 onClose={() => toggle(key, true)} onSave={() => { void change(key); }} />
                 : (!service || task?.note) && <><strong>{t("wwNote")}</strong><p>{task?.note || t("wwNoNote")}</p></>}
-              {task && <small>{task.who && task.who + " · "}<time dateTime={task.at}>{stamp(task)} PT</time></small>}
+              {task && <small>{task.who && task.who + " · "}<time dateTime={task.at}>{stamp(task)} PT</time>{slide && " · " + (locale === "ko" ? "검토 버전 " : "Review version ") + task.revision}</small>}
             </div>}
           </div>
         </div>;

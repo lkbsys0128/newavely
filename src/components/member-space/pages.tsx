@@ -9,6 +9,7 @@ import { formatClockTime } from "@/lib/clock-time";
 import { CollectionHeading } from "../collection-heading";
 import { WaveLine } from "../wave-line";
 import { Gate, Heading } from "./common";
+import { GroupPrayerMoment } from "./group-prayer-moment";
 import { Archive } from "./notes";
 import { PrayerAttendance } from "./prayer-attendance";
 import { SharedPrayerPage } from "./prayer-history";
@@ -32,7 +33,7 @@ const communityLinks = [
 
 type Overview = { today: string; worshipTime?: string; events: HomeEvent[] | null };
 
-function Tiles({ items }: { items: typeof records | typeof communityLinks }) {
+function Tiles({ items }: { items: readonly (typeof records[number] | typeof communityLinks[number])[] }) {
   const { t } = useLanguage();
   return items.map(([href, label, Icon, tone]) => (
     <Link key={href} href={href} data-tone={tone} prefetch={false}>
@@ -133,11 +134,12 @@ function CommunityHub({ actor, initialWorshipOpen, overview }: { actor: Actor; i
       <CollectionHeading community title={t("homeAccount")} />
       <SundayWorship actor={actor} initiallyExpanded={initialWorshipOpen} service={service} />
       <nav className="mx-record-links" aria-label={t("homeAccount")}>
-        <Tiles items={communityLinks} />
+        <Tiles items={communityLinks.slice(0, 2)} />
       </nav>
+      <GroupPrayerMoment actor={actor} />
       <section className="mx-agenda" aria-labelledby="community-agenda">
         <h2 id="community-agenda" className="mx-recent-title">{t("communityHomeUpcoming")}</h2>
-        {events?.length ? <ul role="list">{events.map(event => {
+        {events?.length ? <ul role="list">{events.slice(0, 3).map(event => {
           const [Icon, tone] = /기도회|prayer/i.test(event.title.ko) ? [HandHeart, "rose"]
             : /순모임|small group/i.test(event.title.ko) ? [UsersRound, "blue"] : [CalendarDays, "mint"];
           const detail = [event.allDay ? t("sermonAllDay") : formatClockTime(event.time, locale), event.location?.[locale]].filter(Boolean).join(" · ");
@@ -148,6 +150,9 @@ function CommunityHub({ actor, initialWorshipOpen, overview }: { actor: Actor; i
           </li>;
         })}</ul> : <p>{t(events ? "communityHomeNoEvents" : "communityHomeUnavailable")}</p>}
       </section>
+      <nav className="mx-record-links p2-community-resources" aria-label={t("homeLinks")}>
+        <Tiles items={communityLinks.slice(2)} />
+      </nav>
     </>
   );
 }

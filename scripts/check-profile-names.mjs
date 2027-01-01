@@ -83,7 +83,9 @@ export async function checkProfileNames(browser) {
     await profile(byName(dialog, "한지우"), { name: "한지우" });
 
     await visit("members");
-    await text("일괄 수정").tap();
+    // Match the accessible action, not any inactive duplicate text in a hidden view.
+    const bulkEdit = page.getByRole("button", { name: "일괄 수정", exact: true });
+    await bulkEdit.tap();
     await dialog.locator('label:has([data-profile-id="m-2"]) input').check();
     await dialog.locator("button.primary-button").tap();
     await dialog.locator('select:has(option[value="none"])').selectOption("none");

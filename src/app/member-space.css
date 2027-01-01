@@ -496,13 +496,13 @@ details.mx-prayer-records {
 .mx-prayer-records li svg {
   color: var(--accent);
 }
-:root .prayer-worship-list .prayer-worship-row:has(> .prayer-sharing-bar) {
+:root .prayer-worship-list .prayer-worship-row[data-sharing="true"] {
   display: block;
   --sharing-offset: 61px;
   scroll-margin-block-start: var(--sharing-offset);
 }
 @media (max-width: 760px) {
-  :root .prayer-worship-list .prayer-worship-row:has(> .prayer-sharing-bar) {
+  :root .prayer-worship-list .prayer-worship-row[data-sharing="true"] {
     --sharing-offset: calc(var(--mobile-app-bar-height) + env(safe-area-inset-top));
     scroll-margin-block-start: 0;
   }
@@ -873,6 +873,11 @@ html:has(.mx-notes[open]) { overflow: hidden; }
   margin-inline: auto;
   padding: 0;
   border: 0;
+}
+/* Keep the login width stable when the mobile menu locks scrolling.
+   Google measures its button again when the language changes inside the menu. */
+@media (max-width: 360px) {
+  html:has(.mx-cover-guest .google-identity-slot) { scrollbar-gutter: stable; }
 }
 .mx-cover-guest .google-sign-in {
   gap: 10px;
@@ -1267,6 +1272,17 @@ html:has(.mx-notes[open]) { overflow: hidden; }
 }
 .home-screen-install-guide > summary svg { color: var(--highlight-ink, var(--accent)); }
 .home-screen-install-guide[open] > summary svg { transform: rotate(180deg); }
+@media screen and (max-width: 340px) and (max-height: 600px) and (orientation: portrait) {
+  .mx-cover-guest .home-screen-install-guide { margin-block-start: 8px; }
+  .home-screen-install-guide > summary {
+    grid-template-columns: 32px minmax(0, 1fr) 20px;
+    min-height: 44px;
+    gap: 8px;
+    padding-block: 6px;
+  }
+  .home-screen-install-guide > summary img { width: 32px; height: 32px; border-radius: 8px; }
+  .home-screen-install-guide:not([open]) .home-screen-install-copy small { display: none; }
+}
 .home-screen-install-steps {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
@@ -1302,4 +1318,20 @@ html:has(.mx-notes[open]) { overflow: hidden; }
 }
 @media print {
   .home-screen-install-guide { display: none; }
+}
+
+/* The optional installation guide follows the bulletin and sign-in actions. */
+.mx-cover-guest .home-screen-install-guide { margin-block-start: 12px; }
+.mx-cover-guest .home-screen-install-guide > summary {
+  grid-template-columns: 32px minmax(0, 1fr) 20px;
+  min-height: 48px; padding: 6px 8px; gap: 10px;
+}
+.mx-cover-guest .home-screen-install-guide > summary img { width: 32px; height: 32px; border-radius: 7px; }
+.mx-cover-guest .home-screen-install-copy { gap: 0; }
+.mx-cover-guest .home-screen-install-copy strong { font-size: .875rem; }
+.mx-cover-guest .home-screen-install-guide:not([open]) .home-screen-install-copy small { display: none; }
+.mx-cover-guest .weekly-edition-link .weekly-edition-copy strong { color: var(--interaction-ink); }
+@media screen and (max-width: 340px) and (max-height: 600px) and (orientation: portrait) {
+  .mx-cover-guest .home-screen-install-guide { margin-block-start: 8px; }
+  .mx-cover-guest .home-screen-install-guide > summary { min-height: 44px; gap: 8px; }
 }

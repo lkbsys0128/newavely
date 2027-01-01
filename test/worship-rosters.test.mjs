@@ -143,8 +143,9 @@ test("automatic reading uses the approved service date and sermon, never stale c
   const result=await state.auto();
   assert.match(result.text,/기쁨으로 주님께 순종합시다[\s\S]+\[성도 간 인사\]\n네, 감사합니다/);
   assert.match(result.text,/생일자들이 앞으로 나온 후/);
-  assert.doesNotMatch(result.text,/지난 범위|목사님 기도|이전인사/);
-  assert.equal(result.host.prayer,false);
+  assert.doesNotMatch(result.text,/지난 범위|이전인사/);
+  assert.match(result.text,/목사님께서 이번 달 생일자, 새가족 분들을 위하여 기도해주시겠습니다/);
+  assert.equal(result.host.prayer,true);
   assert.equal(result.host.range,"");
   assert.equal(state.reads.length,1);
   assert.equal(state.checks,3);
@@ -172,7 +173,7 @@ test("ordinary Sunday reads the service notices once, with spoken details and no
     closing("새가족 등록","명단: 김예시")];
   const draft=draftFromAnnouncements(service,hostFields("2026-12-13",{title:"새해",passage:"시 1편"}),"all","",true);
   assert.match(draft.text,/새해에도 주님과 함께 걸어가요!/);
-  assert.match(draft.text,/먼저, 뉴웨이브 MT 안내입니다\.\n1월 8일 모입니다\.\n장소는 본당입니다\.\n미리 RSVP를 부탁드립니다\./);
+  assert.match(draft.text,/먼저, 뉴웨이브 MT 안내입니다\.\n1월 8일 모입니다\.\n장소는 본당입니다\.\n미리 참석 여부 등록을 부탁드립니다\./);
   assert.doesNotMatch(draft.text,/찬양으로 연결|김예시|예배 후 광고|\n- /);
   assert.equal(scriptIssue(draft.host,draft.text,service),undefined);
   assert.equal(scriptIssue(draft.host,draft.text.replace("본당","교육관"),service),"mcFacts");

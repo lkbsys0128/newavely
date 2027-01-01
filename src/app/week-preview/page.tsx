@@ -1,0 +1,14 @@
+import { notFound } from "next/navigation";
+import { WeekPreview } from "./week-preview";
+
+export const dynamic = "force-dynamic";
+export const metadata = { robots: { index: false, follow: false } };
+
+export default async function WeekPreviewPage({ searchParams }: {
+  searchParams: Promise<{ day?: string | string[]; view?: string | string[] }>;
+}) {
+  if (process.env.NODE_ENV !== "development" && process.env.VERCEL_ENV !== "preview") notFound();
+  const { day, view } = await searchParams;
+  const index = typeof day === "string" ? ["sun", "mon", "tue", "wed", "thu", "fri", "sat"].indexOf(day) : -1;
+  return <WeekPreview initialDay={index < 0 ? 4 : index} prayerDemo={view === "prayer"} />;
+}

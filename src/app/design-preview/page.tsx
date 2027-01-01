@@ -53,7 +53,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     return <main className="main-content management-content"><YearPractice scope="preview" owner /></main>;
   }
   if (view === "feedback") return <main className="main-content management-content">
-    <FeedbackPreview member={state === "member" || state === "member-empty"} empty={state === "empty" || state === "member-empty"} />
+    <FeedbackPreview member={state === "member" || state === "member-empty" || state === "member-failed"} empty={state === "empty" || state === "member-empty"} fail={state === "member-failed"} />
   </main>;
   if (view === "group-years" && (state === "leaders" || state === "board" || state === "review")) {
     const first = "가온 예림 도윤 소현 은우 서준 하람 지유 선우 민서 하늘 시윤 연우 지훈 준서 유나 현우 수빈 다온 지안 나래".split(" ");
@@ -309,7 +309,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
   if (view === "prayer") return <main className="main-content prayer-page"><PrayerMeetingPage
     meeting={{ id: "11111111-1111-4111-8111-111111111111", event_date: "2026-09-21", entries: [{ title: "기도", detail: "오프닝 기도" }, { title: "찬양", detail: "주님의 사랑" }, { title: "찬양", detail: "나의 안에 거하라" }, { title: "묵상/나눔", detail: "오늘 우리에게 주신 말씀\n감사한 순간과 함께 나누고 싶은 마음" }, { title: "기도", detail: "공동체를 위한 기도" }, { title: "마무리 기도", detail: "" }], version: 1, created_at: "2026-09-21T00:00:00Z", updated_at: "2026-09-21T00:00:00Z" }}
     history={[]} canEdit={edit === "1"} creating={edit === "1" && state !== "edit"} editingRequested={state === "edit"} today="2026-09-21" page={1} count={1} error="" /></main>;
-  if (view === "public-links") return <main className="main-content"><LinksPageContent user={null}
+  if (view === "public-links") return <main className="main-content"><LinksPageContent user={state === "admin" ? { role: "admin" } : null}
     importantLinks={[
       { id: "linktree", title: "뉴웨이브 링크트리", description: "공동체의 소식과 안내", url: "https://linktr.ee/ccsnewave", iconKey: "links" },
       { id: "website", title: "뉴웨이브 홈페이지", description: "예배와 공동체 소개", url: "https://ccsnewave.org", iconKey: "website" },
@@ -331,13 +331,22 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     ]}
     bulletinCalendar={publicBulletinCalendarSource({ event_date: "2026-12-06", published: true, content: decemberBulletin() })} />
   </main>;
+  if (view === "new-family" && state === "graduation-draft") return <main className="main-content">
+    <NewFamilyPageContent graduationFixture user={{id:"design-preview",name:"미리보기",email:"preview@example.test",role:"admin"}}
+      groups={sampleGroups} newFamilyApplicants={["가상 새가족 A","가상 새가족 B","가상 새가족 C"].map((name,i)=>({
+        id:`00000000-0000-4000-8000-00000000000${i+1}`,sourceRowNumber:i+2,submittedAt:"2026-12-06T00:00:00Z",name,
+        email:"",phone:"",groupInterest:"",expectedGroup:"",memo:"",status:(["new","week_3","completed"] as const)[i],
+        sourceData:{},convertedMemberId:null,convertedAt:null,lastSyncedAt:"2026-12-10T00:00:00Z",
+        createdAt:"2026-12-06T00:00:00Z",updatedAt:"2026-12-10T00:00:00Z",
+      }))}/>
+  </main>;
   const views = { members: MembersManager, "new-family": NewFamilyPageContent };
   const Preview = view && Object.hasOwn(views, view) ? views[view as keyof typeof views] : PreviewOverview;
 
   return (
     <main className="main-content">
       <Preview
-        user={{ id: "design-preview", name: "미리보기", email: "preview@example.com", role: "admin" }}
+        user={{ id: "design-preview", name: view === "new-family" ? "Alex" : "미리보기", email: "preview@example.com", role: "admin" }}
         members={sampleMembers}
         groups={sampleGroups}
         attendanceEvents={[]}
@@ -347,7 +356,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
           updatedAt: "2026-06-29T06:30:00Z",
         }] : state === "recent-notes" ? sampleCommunityNotes : []}
         newFamilyApplicants={view === "new-family" ? [{
-          id: "preview-applicant", sourceRowNumber: 2, submittedAt: "2026-12-06T00:00:00Z", name: "테스트 새가족",
+          id: "preview-applicant", sourceRowNumber: 2, submittedAt: "2026-12-06T00:00:00Z", name: "Jamie",
           email: "preview@example.test", phone: "", groupInterest: "청년부", expectedGroup: "", memo: "모바일 화면 검증용 가상 항목",
           status: "new", sourceData: {}, convertedMemberId: null, convertedAt: null,
           lastSyncedAt: "2026-12-10T00:00:00Z", createdAt: "2026-12-06T00:00:00Z", updatedAt: "2026-12-10T00:00:00Z",

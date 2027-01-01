@@ -40,3 +40,7 @@
 }
 
 :global(html[data-keyboard]) .saveBar { position: static; }
+
+.editionStatus { display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px; margin-top:6px; color:var(--muted); font-size:12px; }
+.editionStatus time { margin:0; }
+.editionStatus [data-published="true"] { color:var(--interaction-ink); font-weight:var(--font-weight-ui); }

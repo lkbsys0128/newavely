@@ -1,5 +1,6 @@
 "use client";
 
+import { PreviewContext } from "@/components/preview-context";
 import { TitleHelp } from "@/components/page-help-button";
 import { useRef } from "react";
 import { BulletinWorshipSyncPanel } from "@/components/bulletin-worship-sync-panel";
@@ -35,7 +36,9 @@ export function BulletinSyncDemo() {
   const state = useRef<ReturnType<typeof sample> | null>(null);
   const { t } = useLanguage();
   return <div style={{ maxWidth: "48rem", marginInline: "auto" }}>
+    <PreviewContext worship />
     <header className="bulletin-heading"><h1>{t("bulletin")}<TitleHelp /></h1></header>
+    <p className="preview-source-description">{t("wwPreviewSyncSource")}</p>
     <BulletinWorshipSyncPanel date={date} previewRun={async ({ review }) => {
       const { draft, entries } = state.current ?? sample();
       const next = reconcileBulletinWorship(draft, entries, {

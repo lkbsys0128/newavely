@@ -79,7 +79,22 @@
 .headerTitle .copy > span { flex-basis: 100%; }
 .copy > span:empty { display: none; }
 .fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 10px; }
-.fieldset > button { justify-self: start; }
+.addSongs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.addSongs select {
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding-inline: 12px 34px;
+  color: var(--accent);
+  font-size: .875rem;
+  font-weight: var(--font-weight-ui);
+  text-overflow: ellipsis;
+}
+.addSongs select:disabled { color: var(--secondary-ink); }
+.responseTitle { color: var(--accent); font-weight: var(--font-weight-ui); }
+.responseNotice { font-size: .875rem; color: var(--secondary-ink); overflow-wrap: anywhere; }
+.responseNotice:empty { display: none; }
 .fieldset label { display: grid; gap: 4px; min-width: 0; font-size: .875rem; }
 .fieldset input, .fieldset textarea, .copy textarea {
   min-width: 0;
@@ -93,6 +108,10 @@
 }
 .fieldset input:focus-visible, .fieldset textarea:focus-visible { outline: 2px solid var(--accent); }
 .songHeader { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+@media (max-width: 360px) {
+  .songHeader { grid-template-columns: minmax(0, 1fr); }
+  .controls { justify-content: flex-end; }
+}
 .controls { gap: 4px; }
 .controls button { width: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; }
 .detail { margin-top: 6px; }
@@ -114,3 +133,17 @@
   color: var(--secondary-ink);
 }
 .lyricToggle:hover { color: var(--ink); }
+
+.keyField { max-width:10rem; margin-block:8px 12px; }
+.section .actions {
+  position: sticky;
+  bottom: calc(var(--landscape-height, 0px) + var(--mobile-dock-reserve, 0px));
+  z-index: 3;
+  background: var(--surface);
+  padding-block: 12px max(12px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+}
+:global(html[data-keyboard]) .section .actions { position:static; }
+
+.archiveHint { margin: 4px 0 10px; color: var(--secondary-ink); font-size: .875rem; line-height: 1.5; }
+.section h2 { scroll-margin-top: 88px; }

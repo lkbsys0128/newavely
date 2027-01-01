@@ -1,4 +1,4 @@
-import { afterGreeting, introduce, birthdayLines, finish, isOpeningCue, prayerCue, spokenLine, stand, transition, welcome } from "../../agent/newavely-worship-host/scripts/reading";
+import { afterGreeting, introduce, birthdayLines, closingStart, closingWelcome, closingFinish, closingPrayerWords, defaultGreeting, spokenFormatting, finish, isOpeningCue, prayerCue, spokenLine, stand, transition, welcome } from "../../agent/newavely-worship-host/scripts/reading";
 export { welcome };
 import { z } from "zod";
 import { announcementRosters, normalizeRoster, pendingRoster, rosterKeys } from "./worship-rosters";
@@ -30,17 +30,17 @@ function closingItems(host:Host):Notice[] {
   const add=(title:string,...lines:string[])=>result.push({phase:"end",title,body:lines.filter(Boolean).join("\n")});
   const birthday=names(host.birthdays), guests=names(host.guests), graduates=names(host.graduates), readers=names(host.readers);
   if (birthday) add("생일 축하",...birthdayLines(birthday));
-  if (guests || graduates) add(guests ? "새가족 환영" : "새가족 수료",
-    guests && "뉴웨이브에 새로 등록하신 분들은 "+guests,guests && "뉴웨이브에서 함께 예배드리게 되어 반갑습니다. 따뜻한 환영의 박수 부탁드립니다!",
-    graduates && "새가족 과정을 수료하신 분들은 "+graduates,graduates && "함께 박수로 축하해 주세요.");
+  if (guests) add("새가족 환영","뉴웨이브에 새로 등록하신 분들을 환영하겠습니다.",guests,
+    "뉴웨이브에서 함께 예배드리게 되어 반갑습니다. 따뜻한 환영의 박수 부탁드립니다!");
+  if (graduates) add("새가족 수료","새가족 과정을 수료하신 분들을 소개하겠습니다.",graduates,
+    "수료를 진심으로 축하드립니다. 축하와 환영의 박수 부탁드립니다!");
   if (host.range.trim() || readers) add("성경 통독",host.range.trim() && "이번 달 성경 통독 범위는 "+host.range.trim()+"입니다.",
-    readers && "지난달 통독을 마치신 분들은 "+readers);
+    readers && "지난달 통독을 마치신 분들을 축하하겠습니다.",readers,readers && "말씀과 함께하신 분들께 격려의 박수 부탁드립니다!");
   return result;
 }
 
 function closingWords(host:Host) {
-  return [finish, host.prayer && "이제 목사님께서 기도해 주시겠습니다.",
-    host.prayer && "다 함께 마음을 모아 기도하겠습니다.",host.prayer && prayerCue].filter(Boolean).join("\n");
+  return [closingFinish, host.prayer && closingPrayerWords,host.prayer && prayerCue].filter(Boolean).join("\n");
 }
 
 function legacyTopic(host:Host) {
@@ -83,7 +83,7 @@ export function hasSermon(host?:Pick<Host,"title"|"passage"> | null) {
 
 export function greetingTopic(host:Host) {
   if (host.greeting.trim()) return host.greeting.trim();
-  if (!hasSermon(host)) return "";
+  if (!hasSermon(host)) return defaultGreeting;
   if (/순종/.test(host.title)) return "기쁨으로 주님께 순종합시다";
   if (/새해|신년/.test(host.title)) return "새해에도 주님과 함께 걸어가요!";
   const passage=passageGreeting(host.passage);
@@ -104,12 +104,12 @@ export function greeting(host:Host) {
 }
 
 function greetingLine(host:Host) {
-  return hasSermon(host) ? greeting(host) : sermonGreetingPlaceholder;
+  return greeting(host);
 }
 
 function matchesGreeting(block:string,host:Host,legacy:boolean) {
   const line=block?.endsWith(afterGreeting) ? block.slice(0,-afterGreeting.length) : block;
-  return line===greetingLine(host) || (legacy && !host.greeting.trim() && !!host.title.trim() &&
+  return line===greetingLine(host) || (!hasSermon(host) && line===sermonGreetingPlaceholder) || (legacy && !host.greeting.trim() && !!host.title.trim() &&
     !!host.passage.trim() && line===invitation(legacyTopic(host)));
 }
 
@@ -133,6 +133,10 @@ function cleanBody(row:Notice) {
   const lines=row.body.trim().split(/\r?\n/).map(spokenLine).filter(Boolean);
   const body=lines.filter(s=>!(/일대일|1:1|선교사/.test(row.title) && /^(?:(?:(?:동반자|양육자)\s*(?:과정\s*)?)?수료자|명단|.{1,8}순\s*[:：])/.test(s)
     && !/\d+시|신청|마감|\d+원/.test(s))).join("\n");
+  if (/^(?:[가-힣]{2,5}, )*[가-힣]{2,5} 형제자매님들입니다\.$/.test(body)) {
+    const intro=/수료/.test(row.title)?"수료하신 분들을 축하하겠습니다.":/완독|통독/.test(row.title)?"성경 통독을 마치신 분들을 축하하겠습니다.":"새가족분들을 환영하겠습니다.";
+    return intro+"\n"+body+"\n축하와 환영의 박수 부탁드립니다!";
+  }
   return body ? introduce(row.title,row.body)+body : "";
 }
 
@@ -140,8 +144,9 @@ function cleanBody(row:Notice) {
 function rosterKey(title:string) {
   const key=title.replace(/\s/g,"");
   if (/^(?:이달의|이번달|지난달|[0-9]+월)?생일(?:자|축하|자축하)?$/.test(key)) return "birthdays";
-  if (/^새가족(?:등록|환영|수료|환영및수료|등록및수료)$/.test(key)) return "guests";
-  if (/^(?:[0-9]+월)?성경통독(?:완료자|범위|안내)?$/.test(key)) return "reading";
+  if (/^새가족(?:등록|환영|환영및수료|등록및수료)$/.test(key)) return "guests";
+  if (/^새가족(?:과정)?수료자?$/.test(key)) return "graduates";
+  if (/^(?:[0-9]+월)?(?:뉴웨이브)?(?:성경)?(?:통독(?:완료자|완독자|범위|안내)?|완독자?)$/.test(key)) return "reading";
 }
 
 function endItems(rows:Notice[],host:Host) {
@@ -180,13 +185,14 @@ function endItems(rows:Notice[],host:Host) {
       used.add(key);
       continue;
     }
-    if (ritual) result.push(ritual);
+    if (ritual) result.push(key==="reading" && /완독|완료/.test(row.title) ?
+      {...ritual,title:row.title,body:ritual.body.replace("지난달 통독을 마치신 분들을",row.title.replace(/(?:뉴웨이브\s*)?(?:성경\s*)?(?:완독자?|통독\s*완료자?)$/,"성경 통독을 마치신 분들을"))} : ritual);
     used.add(key);
     const details=body.split("\n").filter(line=>/\d|https?:|장소|신청|마감|대상|웰컴팀|순모임|통독/.test(line) &&
       !(key==="reading" && host.range && line.includes(host.range))).join("\n");
     if (details) result.push({...row,title:row.title.endsWith("안내") ? row.title : row.title+" 안내",body:details});
   }
-  const priority=(row:Notice)=>["birthdays","guests","reading"].indexOf(rosterKey(row.title) ?? "");
+  const priority=(row:Notice)=>["birthdays","guests","graduates","reading"].indexOf(rosterKey(row.title) ?? "");
   for (const item of remaining) {
     const i=result.findIndex(row=>priority(row)<0 || priority(row)>priority(item));
     result.splice(i<0?result.length:i,0,item);
@@ -221,20 +227,27 @@ function isPrayerCue(row: Notice) {
     /목사님/.test(row.title+row.body);
 }
 
-export function draftFromAnnouncements(rows:Notice[], host:Host, scope:Scope, previous:string, confirmed:boolean) {
-  const {notices,roster}=announcementRosters(rows,confirmed);
+function monthlyPrayer(rows:Notice[],host:Host,roster:Pick<Host,"birthdays"|"guests"|"graduates">) {
+  return host.closing && (rows.some(isPrayerCue) || !!(roster.birthdays || roster.guests || roster.graduates));
+}
+
+export function draftFromAnnouncements(rows:Notice[], host:Host, scope:Scope, previous:string, confirmed:boolean, includeSavedDraftRoster=false) {
+  // Approval still gates publishing. Authorized editors can rehearse from the
+  // saved managed draft; a merely live, unapproved sheet keeps the old redaction.
+  const useRoster=confirmed || includeSavedDraftRoster;
+  const {notices,roster}=announcementRosters(rows,useRoster);
   // A partial opening refresh must not alter the closing text or its metadata.
-  const fields=scope==="start" ? host : {...host,range:"",prayer:confirmed && host.closing && rows.some(isPrayerCue),...(host.closing ? roster :
+  const fields=scope==="start" ? host : {...host,range:"",prayer:useRoster && monthlyPrayer(rows,host,roster),...(host.closing ? roster :
     {birthdays:"",guests:"",graduates:"",readers:""})};
-  const text=composeScript(confirmed ? notices : notices.filter(row=>!isPrayerCue(row)),fields,scope,previous);
+  const text=composeScript(useRoster ? notices : notices.filter(row=>!isPrayerCue(row)),fields,scope,previous);
   const canRetain=scope==="all" && !!previous && !scriptIssue(fields,previous,rows);
   return {text,host:fields,canRetain};
 }
 
 export function matchesAnnouncementRoster(host:Host,rows:Notice[]) {
-  if (host.range || host.prayer!==(host.closing && rows.some(isPrayerCue))) return false;
-  if (!host.closing) return true;
   const {roster}=announcementRosters(rows,true);
+  if (host.range || host.prayer!==monthlyPrayer(rows,host,roster)) return false;
+  if (!host.closing) return true;
   return rosterKeys.every(key=>host[key]===roster[key]);
 }
 
@@ -248,7 +261,7 @@ function composeScript(rows:Notice[],host:Host,scope:Scope,previous:string) {
   const start=scope==="end"?old.start:[welcome,hello && openingNotices.length ? hello+afterGreeting : hello,...numbered(openingNotices),finish+"\n"+stand].filter(Boolean);
   const endRows=endItems(source("end").filter(row=>!host.prayer || !isPrayerCue(row)),host);
   const end=scope==="start"?old.end:host.closing && (endRows.length || host.prayer)
-    ? [...numbered(endRows),closingWords(host)] : [];
+    ? [closingStart+"\n"+closingWelcome,...numbered(endRows),closingWords(host)] : [];
   return combine(start,end);
 }
 
@@ -270,7 +283,7 @@ function facts(text:string) {
 export function sameFacts(a:string,b:string) {
   const keyLines=(s:string)=>s.split("\n").map(l=>l.replace(/^(먼저|마지막으로|다음으로|이어서), /,""))
     .filter(l=>/^(?:장소|대상|신청(?: 방법| 마감)?|마감|일시|시간|회비|참가비)(?:\s*[:：]|[은는] )|형제자매님들입니다|통독 범위는/.test(l)).join("\n");
-  const left=comparableSchedule(a), right=comparableSchedule(b);
+  const left=comparableSchedule(spokenFormatting(a)), right=comparableSchedule(spokenFormatting(b));
   return facts(left)===facts(right) && keyLines(left)===keyLines(right);
 }
 export const incomplete = /(?:\{\{|\}\}|___|TBD|TODO|확인 필요|미정|\[(?:입력|이름|날짜|설교|명단|미확인)|<[^>]+>)/i;
@@ -325,6 +338,7 @@ function manualScriptIssue(text:string) {
 }
 
 export function publicationIssue(host:Host,text:string,rows?:Notice[],locate?:(position:ScriptPosition)=>void) {
+  if (host.source.startsWith("draft:")) return "mcWaitReapproval";
   if (host.manual) return manualScriptIssue(text);
   if (rows && !matchesAnnouncementRoster(host,rows)) return "mcNames";
   return scriptIssue(host,text,rows,locate);
@@ -341,7 +355,7 @@ export function scriptDraftIssue(host:Host,text:string,rows?:Notice[]) {
 }
 
 function validateScript(host:Host,text:string,rows:Notice[] | undefined,locate:((position:ScriptPosition)=>void) | undefined,missingSermon:boolean) {
-  if (!missingSermon && (!hasSermon(host) || !greeting(host))) return "mcMissing";
+  if (!missingSermon && !hasSermon(host) && text.includes(sermonGreetingPlaceholder)) return "mcMissing";
   const checkText=(value:string)=>missingSermon ? value.replace(sermonGreetingPlaceholder,"") : value;
   if (!text.trim() || text.length>30000 || incomplete.test(checkText(text)) || !text.startsWith("할렐루야!") ||
       text.split(divider).length>2 || !(text.includes(stand) || text.includes(legacyStand))) return "mcInvalid";
@@ -349,12 +363,17 @@ function validateScript(host:Host,text:string,rows:Notice[] | undefined,locate:(
   const oldEnding=actual.start.at(-1)?.endsWith(legacyStand) ?? false;
   if (!matchesGreeting(actual.start[1],host,oldEnding) || (!oldEnding && !actual.start.at(-1)?.endsWith(stand))) return "mcGreeting";
   if (actual.start[0].includes("[목사님 기도]") || text.includes("\r")) return "mcInvalid";
-  if (!actual.start.at(-1)?.includes(finish) || (actual.end.length && !actual.end.at(-1)?.includes(finish))) return "mcInvalid";
+  if (!actual.start.at(-1)?.includes(finish)) return "mcInvalid";
   if ((text.match(/\[목사님 기도\]/g)?.length ?? 0)!==Number(host.closing && host.prayer) ||
       (text.includes("[목사님 기도]") && !text.endsWith("[목사님 기도]"))) return "mcPrayer";
   if (!host.closing && actual.end.length) return "mcInvalid";
+  // Fixed words are not interchangeable with fact-equivalent paraphrases.
+  // Retained old drafts must be regenerated or explicitly edited before publication.
+  if (actual.end.length && (actual.end[0]!==closingStart+"\n"+closingWelcome ||
+      actual.end.at(-1)!==closingWords(host))) return "mcInvalid";
   for (const ritual of host.closing?closingItems(host):[]) {
-    if (!actual.end.some(b=>b.endsWith(ritual.body))) return "mcNames";
+    if (!actual.end.some(b=>b.endsWith(ritual.body) || (ritual.title==="성경 통독" &&
+      b.replace(/\d{1,2}월\s*성경 통독을 마치신 분들을/,"지난달 통독을 마치신 분들을").endsWith(ritual.body)))) return "mcNames";
   }
   if (host.closing && names(host.birthdays) && (text.split("[축복 찬양]").length!==2 ||
       actual.end.some(b=>b.includes("[축복 찬양]") && /박수|곡명/.test(b)))) return "mcNames";
@@ -368,13 +387,13 @@ function validateScript(host:Host,text:string,rows:Notice[] | undefined,locate:(
       // The exact invitation above already includes the manually supplied or legacy topic.
       if (phase==="start" && i===1) continue;
       if (!isItem(expected[phase][i])) {
-        if (isItem(block) || !sameFacts(expected[phase][i],block)) return "mcInvalid";
+        if (isItem(block) || !sameFacts(expected[phase][i],block) || (phase==="end" && i===0 && block!==expected[phase][i])) return "mcInvalid";
         continue;
       }
       const [heading,...lines]=block.split("\n");
       const title=heading.replace(/^\d+\. /,"");
       const index=pool.findIndex(b=>b.split("\n")[0].replace(/^\d+\. /,"")===title);
-      const number=phase==="start"?i-1:i+1;
+      const number=actual[phase].slice(0,i+1).filter(isItem).length;
       if (index<0 || !heading.startsWith(number+". ")) {
         locate?.({phase,number});
         return "mcOrder";

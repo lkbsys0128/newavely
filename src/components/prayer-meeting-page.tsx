@@ -1,6 +1,7 @@
 "use client";
 
 
+import { newUuid } from "@/lib/browser-compat";
 import { TitleHelp } from "@/components/page-help-button";
 import { PageViews, PageView } from "./page-views";
 
@@ -141,7 +142,7 @@ export function PrayerMeetingPage({ meeting, shareLatest = false, viewer, isAdmi
       </div>
       {generationDraft && draftIssues.length ? <div role="status" lang={locale}><strong>{t("prayerResearchDraftIssues")}</strong><ul>{draftIssues.map((issue) => <li key={issue}>{prayerDraftIssueText(issue, t)}</li>)}</ul></div> : null}
       <PrayerTemplateControls entries={entries} disabled={pending} dirty={dirty} onLoad={(loaded) => {
-        setEntries(loaded.map((entry) => toPrayerEditEntry(entry, `template-${crypto.randomUUID()}`))); setDirty(true);
+        setEntries(loaded.map((entry) => toPrayerEditEntry(entry, `template-${newUuid()}`))); setDirty(true);
       }} />
       <DndContext id="prayer-order-editor" sensors={sensors} collisionDetection={closestCenter} onDragEnd={({ active, over }) => {
         if (pending || !over || active.id === over.id) return;
@@ -158,7 +159,7 @@ export function PrayerMeetingPage({ meeting, shareLatest = false, viewer, isAdmi
             onDelete={() => { setEntries((current) => current.filter((item) => item.key !== entry.key)); setDirty(true); }} />)}</div>
         </SortableContext>
       </DndContext>
-      <button className="secondary-button prayer-add-row" type="button" disabled={pending || entries.length >= 100} onClick={() => { setEntries([...entries, toPrayerEditEntry({ title: "기도", detail: "" }, `new-${crypto.randomUUID()}`)]); setDirty(true); }}><Plus size={17} />{t("editorAddRow")}</button>
+      <button className="secondary-button prayer-add-row" type="button" disabled={pending || entries.length >= 100} onClick={() => { setEntries([...entries, toPrayerEditEntry({ title: "기도", detail: "" }, `new-${newUuid()}`)]); setDirty(true); }}><Plus size={17} />{t("editorAddRow")}</button>
       {message ? <p className="prayer-message" role="alert">{message}</p> : null}
       <div className="prayer-save-bar"><button className="secondary-button" type="button" disabled={pending} onClick={cancel}><X size={16} />{t("editorCancel")}</button>
         <button className="primary-button" disabled={pending} type="submit"><Save size={16} />{t(pending ? "bulletinEditorSaving" : replacement ? "prayerRegeneratePublish" : "editorSavePublic")}</button></div>

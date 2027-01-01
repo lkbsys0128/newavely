@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 // Exercise the shipped fallback in CI's current Chrome. A user-agent override
 // alone would still apply container queries and dynamic viewport units.
-export async function checkLegacyPlanner(page, profile) {
+export async function applyLegacyLayout(page) {
   await page.evaluate(() => {
     function legacyRules(sheet) {
       for (let i = sheet.cssRules.length - 1; i >= 0; i--) {
@@ -10,7 +10,7 @@ export async function checkLegacyPlanner(page, profile) {
         if (rule instanceof CSSMediaRule) legacyRules(rule);
         // Chrome 91 computes a max-height containing env() and unknown dvh units as none.
         if (rule.style?.maxHeight?.includes("dvh")) rule.style.maxHeight = "none";
-        if (rule instanceof CSSContainerRule) sheet.deleteRule(i);
+        if (rule instanceof CSSContainerRule || rule.selectorText?.includes(":has(")) sheet.deleteRule(i);
         if (rule instanceof CSSSupportsRule && /^not\s*\((?:container-type:\s*inline-size|height:\s*100dvh)\)$/.test(rule.conditionText)) {
           sheet.deleteRule(i);
           for (const child of Array.from(rule.cssRules).reverse()) sheet.insertRule(child.cssText, i);
@@ -21,6 +21,10 @@ export async function checkLegacyPlanner(page, profile) {
       if (!sheet.href || new URL(sheet.href).origin === location.origin) legacyRules(sheet);
     }
   });
+}
+
+export async function checkLegacyPlanner(page, profile) {
+  await applyLegacyLayout(page);
 
   async function checkRows(rows) {
     const broken = await rows.evaluateAll(elements => elements.filter(row => {

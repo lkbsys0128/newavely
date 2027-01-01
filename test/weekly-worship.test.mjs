@@ -142,8 +142,8 @@ test("MC: separate Korean reading sections, explicit rosters, preserved facts an
   assert.match(text,/앞으로 나와 주세요\.\n예시, 가명 형제자매님들입니다\.\n\[생일자들이 앞으로 나온 후\][\s\S]*\[축복 찬양\]/);
   assert.match(text,/이번 달 성경 통독 범위는 창세기입니다\.\n지난달 통독/);
   assert.doesNotMatch(text,/작년명단|수료하신/);
-  assert.doesNotMatch(splitScript(text).end[0],/박수/);
-  assert.match(splitScript(text).end[1],/환영의 박수/);
+  assert.doesNotMatch(splitScript(text).end[1],/박수/);
+  assert.match(splitScript(text).end[2],/환영의 박수/);
   assert.ok(splitScript(text).start.at(-1).endsWith("다 같이 일어나셔서 하나님께 영광의 박수를 올려드리며 찬양으로 예배를 시작하겠습니다."));
   assert.equal(text.match(/1\. 생일 축하/g).length,1);
   assert.equal(scriptIssue(host,text+"\n추가 안내",rows),"mcPrayer");
@@ -555,7 +555,7 @@ test("worship: restricted weekly board, independent revisions, no lost edits or 
     assert.equal((await actions.worshipAction({day:sunday,update:altered})).error,"mcNames");
     const publicResult=await actions.worshipAction({day:sunday,update:final});
     assert.equal(publicResult.week.tasks.script.published,update.script);
-    assert.doesNotMatch(publicResult.week.tasks.script.published,/\[목사님 기도\]/);
+    assert.match(publicResult.week.tasks.script.published,/\[목사님 기도\]/);
     await login(2);
     assert.equal((await readWeek()).tasks.script.published,update.script);
 

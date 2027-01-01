@@ -1,3 +1,4 @@
+import { newUuid } from "./browser-compat";
 import { validPlan, type PosterPlan } from "./poster-plan";
 import { parseBibleLink } from "./bible-links";
 import { formatClockTime } from "./clock-time";
@@ -71,7 +72,7 @@ export function formatBulletinTime(time: string, locale: "ko" | "en" = "ko") {
   if (label === time) return time;
   return label + (locale === "ko" ? " 예배" : " Worship");
 }
-export function newBulletinRow(title = "", id: string = crypto.randomUUID()): BulletinRow {
+export function newBulletinRow(title = "", id: string = newUuid()): BulletinRow {
   return { id, title, body: "", person: "", url: "", image: "", standing: false };
 }
 export const congregationLabel = "다 함께";

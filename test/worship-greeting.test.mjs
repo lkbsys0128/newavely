@@ -27,14 +27,16 @@ test("exactly one opening line is patched, preserving all manual text, spacing, 
   const host={...old.host,manual:true};
   const manual=old.text.replace("오후 3시 본당에 모입니다.","오후 3시 본당에서 만나겠습니다!").replace(/\n/g,"\r\n")+"\r\n\r\n";
   const updated=applyScriptGreeting(week,manual,host,topic,sameGreetingAds(week,host));
-  assert.equal(updated.text,manual.replace(sermonGreetingPlaceholder,greeting({...host,...sermon,greeting:topic})));
+  assert.equal(updated.text,manual.replace(greeting(old.host),greeting({...host,...sermon,greeting:topic})));
   assert.deepEqual(JSON.parse(JSON.stringify(updated.host)),{...host,...sermon,greeting:topic,source:scriptSource(week)});
   assert.equal(updated.needsAdsReview,false);
   assert.equal(publicationIssue(updated.host,updated.text,rows),undefined);
+  const legacy=manual.replace(greeting(old.host),sermonGreetingPlaceholder);
+  assert.equal(applyScriptGreeting(week,legacy,host,topic,true).text,updated.text);
   const again=applyScriptGreeting(week,updated.text,updated.host,"서로를 사랑으로 환영해요!",true);
   assert.equal(again.text,updated.text.replace(updated.after,again.after));
-  assert.equal(greetingTarget(manual.replace(sermonGreetingPlaceholder,"직접 작성한 다른 인사")),undefined);
-  assert.equal(greetingTarget(manual.replace(sermonGreetingPlaceholder,sermonGreetingPlaceholder+"\n"+sermonGreetingPlaceholder)),undefined);
+  assert.equal(greetingTarget(manual.replace(greeting(old.host),"직접 작성한 다른 인사")),undefined);
+  assert.equal(greetingTarget(manual.replace(greeting(old.host),greeting(old.host)+"\n"+greeting(old.host))),undefined);
   assert.equal(greetingTarget("할렐루야!\n\n1. 모임\n"+sermonGreetingPlaceholder),undefined);
 });
 
@@ -50,7 +52,7 @@ test("sermon versions do not stale independently tracked ads; changed ads never 
     assert.equal(updated.host.source,old.host.source);
     assert.equal(updated.host.adsSource,old.host.adsSource);
     assert.equal(updated.needsAdsReview,true);
-    assert.equal(updated.text,old.text.replace(sermonGreetingPlaceholder,updated.after));
+    assert.equal(updated.text,old.text.replace(greeting(old.host),updated.after));
   }
 });
 
@@ -96,11 +98,11 @@ test("server greeting regeneration uses one explicitly claimed request, only ver
       }},
     }});
     const {regenerateScriptGreeting}=mocked("src/app/worship/script-greeting.ts");
-    const text=scenario==="no-target"?old.text.replace(sermonGreetingPlaceholder,"다른 인사"):old.text;
+    const text=scenario==="no-target"?old.text.replace(greeting(old.host),"다른 인사"):old.text;
     const result=await regenerateScriptGreeting({day,revision:2,text,host:old.host});
     if(["confirmed","pending","legacy-confirmed","legacy-pending","stale-ads"].includes(scenario)){
       assert.ok(result.text,scenario);
-      assert.equal(result.text,text.replace(sermonGreetingPlaceholder,result.after));
+      assert.equal(result.text,text.replace(greeting(old.host),result.after));
       assert.equal(result.host.greeting,topic);
       assert.equal(result.needsAdsReview,scenario==="stale-ads");
       assert.equal(result.host.source,scenario==="stale-ads"?old.host.source:scriptSource(week));

@@ -314,6 +314,31 @@
   overflow-wrap: anywhere;
 }
 
+.recommendation {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 10px var(--widget-inset, 16px);
+  border: 1px solid var(--widget-line, var(--line));
+  border-radius: var(--widget-radius, var(--radius-surface));
+  color: var(--ink);
+  background: var(--control-face);
+  text-align: start;
+  text-decoration: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.recommendation :is(svg, small) { color: var(--accent); }
+.recommendation span { display: grid; gap: 2px; overflow-wrap: anywhere; word-break: keep-all; }
+.recommendation small { font-size: var(--ui-meta-size); line-height: 1.55; }
+.recommendation strong { font-size: var(--ui-text-size); font-weight: var(--font-weight-ui); line-height: 1.45; }
+.recommendation:is(:hover, :active) { border-color: var(--accent); }
+.recommendation:focus-visible { outline: 2px solid var(--interaction-border); outline-offset: 2px; }
+
 .home .shortcuts {
   display: grid;
   grid-auto-flow: column;
@@ -413,7 +438,7 @@
 .ministry nav div a:is(:hover, :active) { background: var(--interaction-selected); color: var(--interaction-selected-ink); }
 
 @container (max-width: 35rem) {
-  .ministry nav div:has(a:nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ministry nav:lang(ko) div:has(a:nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @container (min-width: 30rem) {
   .ministry nav:lang(ko) div:has(a:nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -579,9 +604,27 @@
   .edition h2 { margin-block-start: 6px; }
 }
 
+@media screen and (orientation: portrait) and (max-width: 520px) and (max-height: 730px) {
+  .home .edition[data-month] { padding-block-start: 12px; }
+  .edition[data-month] h2 { margin-block: 4px; font-size: 1.125rem; }
+  .home[data-has-postcard] .overview { row-gap: 8px; }
+  .home[data-has-postcard] .edition[data-month] {
+    padding-block-start: 9px;
+    --art-bottom: 28cqi;
+  }
+  .home[data-has-postcard] .edition[data-month] small { display: none; }
+}
+
 @media (max-width: 480px) {
   .notes :global(#dashboard-recent-notes .member-status-card) { grid-template-columns: minmax(0, 1fr); }
   .notes :global(.member-status-card time) { grid-row: 3; grid-column: 1; justify-self: start; white-space: normal; }
+}
+
+/* Keep the schedule heading and its link together without container queries. */
+@supports not (container-type: inline-size) {
+  @media (max-width: 700px) {
+    .dates[data-pair="true"] { grid-template-columns: minmax(0, 1fr); }
+  }
 }
 
 @media (max-width: 374px) {

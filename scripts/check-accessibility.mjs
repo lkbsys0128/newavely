@@ -21,6 +21,7 @@ function setAuditTheme(page) {
 }
 
 const routes = [
+  "/week-preview", "/week-preview?day=tue", "/week-preview?view=prayer&day=mon",
   ...["home", "member-home", "profile", "member-space", "public-links", "prayer-reader",
     "prayer", "prayer-generation", "bulletin-december", "bulletin-calendar", "bulletin",
     "sermons", "attendance", "permissions", "feedback", "audit", "group-years", "members",

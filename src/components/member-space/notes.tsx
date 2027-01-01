@@ -20,9 +20,9 @@ function hasContent(value: { body: string; applications: Application[] }) {
   return !!value.body.trim() || value.applications.some(item => item.answer.trim());
 }
 
-export function BulletinNotes({ viewer, date, active, prayerId, questions, sermon }: {
+export function BulletinNotes({ viewer, date, active, prayerId, questions, sermon, allowApplyLink = false }: {
   viewer: Viewer; date: string; active: boolean; prayerId?: string;
-  questions?: Application[]; sermon?: string;
+  questions?: Application[]; sermon?: string; allowApplyLink?: boolean;
 }) {
   const { t } = useLanguage();
   const label = t(prayerId ? "mxReflection" : "mxNotes");
@@ -35,25 +35,28 @@ export function BulletinNotes({ viewer, date, active, prayerId, questions, sermo
   const [answers, select] = useState(false);
   const open = useCallback((application = false) => {
     const panel = dialog.current;
-    if (!panel || panel.open) return;
+    if (!panel) return;
     select(application);
+    if (panel.open) return;
     // Even a direct archive or sign-in link needs a Sharing entry underneath.
-    if (location.hash !== "#notes" || history.state?.bulletinNote !== date) {
+    const fragment = application && allowApplyLink && location.hash === "#apply" ? "#apply" : "#notes";
+    if (location.hash !== fragment || history.state?.bulletinNote !== date) {
       history.replaceState(null, "", prayerId ? "#prayer-program" : "#sharing");
-      history.pushState({ bulletinNote: date }, "", "#notes");
+      history.pushState({ bulletinNote: date }, "", fragment);
     }
     setLoaded(true);
     setOpened(true);
     panel.showModal();
     panel.scrollTop = 0;
-  }, [date, prayerId]);
+  }, [date, prayerId, allowApplyLink]);
   function dismiss() {
-    if (location.hash === "#notes" && history.state?.bulletinNote === date) history.back();
+    if ((location.hash === "#notes" || location.hash === "#apply") && history.state?.bulletinNote === date) history.back();
     else dialog.current?.close();
   }
   useEffect(() => {
     function sync() {
-      if (active && location.hash === "#notes") open();
+      if (active && allowApplyLink && location.hash === "#apply") open(true);
+      else if (active && location.hash === "#notes") open();
       else dialog.current?.close();
     }
     sync();
@@ -63,7 +66,7 @@ export function BulletinNotes({ viewer, date, active, prayerId, questions, sermo
       window.removeEventListener("popstate", sync);
       window.removeEventListener("hashchange", sync);
     };
-  }, [active, open]);
+  }, [active, open, allowApplyLink]);
   const path = prayerId ? "/prayer#notes" : "/bulletin?date=" + date + "#notes";
   return (
     <>
@@ -481,9 +484,9 @@ export function Archive({ actor, recent = false, children, initialKind = "all" }
     );
   return (
     <>
-      {children}
+      {!recent && children}
       {recent ? (
-        (!notes || notes.length > 0) && <h2 className="mx-recent-title">{t("mxRecent")}</h2>
+        <h2 className="mx-recent-title">{t("mxRecent")}</h2>
       ) : (
         <>
           <CollectionHeading title={t("mxAllNotes")} headingRef={listHeading}>
@@ -536,7 +539,7 @@ export function Archive({ actor, recent = false, children, initialKind = "all" }
           <>
             {!notes.length && recent && <div className="mx-note-starters">
               <Link href="/bulletin#notes" prefetch={false}>{t("mxThis")}</Link>
-              <Link href="/prayer#notes" prefetch={false}>{t("mxReflection")}</Link>
+
             </div>}
             {!notes.length && !recent && (
               <p>
@@ -546,7 +549,7 @@ export function Archive({ actor, recent = false, children, initialKind = "all" }
                 {!filtered && !offset && selected !== "sermon" && <Link href="/prayer#notes" prefetch={false}>{t("mxPrayer")}</Link>}
               </p>
             )}
-            {notes.map((n, i) => {
+            {(recent ? notes.slice(0, 2) : notes).map((n, i) => {
               const day = new Date(n.date + "T12:00:00Z");
               const Icon = n.prayer ? BookHeart : NotebookPen;
               const group = (legacy || !month) && n.date.slice(0, 7) !== notes[i - 1]?.date.slice(0, 7);
@@ -589,6 +592,7 @@ export function Archive({ actor, recent = false, children, initialKind = "all" }
           </>
         )}
       </div>
+      {recent && children}
     </>
   );
 }

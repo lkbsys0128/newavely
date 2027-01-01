@@ -1,9 +1,14 @@
 "use client";
+
+import media from "@/components/media-image.module.css";
 import "./slide-fonts.module.css";
 
 import { useEffect, useRef, useState } from "react";
+import { ChevronDown, Check } from "lucide-react";
+import { EditorCloseButton } from "@/components/editor-close-button";
 import { QRCodeSVG } from "qrcode.react";
 import { ArtPicker } from "./art-picker";
+import { ArtworkProof } from "./artwork-proof";
 import { artNumber, getArt } from "./art-catalog";
 import { useLanguage } from "@/components/language-provider";
 import type { SlideProps } from "./approved-slides";
@@ -24,6 +29,7 @@ import { summarizeSlide } from "./slide-summary";
 import { pngZip } from "./slide-files";
 import ui from "./announcement-ui.module.css";
 import css from "./slide-output.module.css";
+import { useUnsavedDraftGuard } from "@/components/use-unsaved-draft-guard";
 
 const historyKey = "newavely:poster-styles";
 function recommended(day: string, theme: Theme) {
@@ -67,12 +73,12 @@ const hints: Record<Theme, [string, string]> = {
   notice: ["제목과 안내를 짧게 적으세요.", "Use a short heading and message."],
 };
 
-function prepareEdition(rows: SlideProps["rows"], day: string, revision: number, demo = false) {
+function prepareEdition(rows: SlideProps["rows"], day: string, revision: number, demo: SlideProps["demo"] = false) {
   const original = prepareSlides(rows, day);
   const orders = original.map(s => recommended(day, s.theme));
   const drafts: Slide[] = original.map(screenSlide).map(summarizeSlide)
     .map((s, i) => {
-      const demoArt = demo && getArt([54,37,49][i]);
+      const demoArt = demo && getArt((demo === "abstract" ? [113,145,102] : [54,37,49])[i]);
       return demoArt ? { ...s, theme:demoArt.theme, artId:demoArt.id, composition:"print" }
         : { ...s, composition: orders[i][0] };
     });
@@ -86,7 +92,10 @@ export default function SlideStudio({ demo, day, revision, rows, teamArchive, co
   const { original, drafts, orders } = edition;
   const [slides, setSlides] = useState<Slide[]>(drafts);
   const [changes, setChanges] = useState<{ affected: number[]; conflicts: number[]; unmatched: number }>();
-  const [backup, setBackup] = useState<string>();
+  const [backups, setBackups] = useState<{revision:number;file:string}[]>([]);
+  const [savedWork, setSavedWork] = useState({slides:drafts, large:false, revision, kind:"initial" as "initial"|"local"|"team"|"opened"});
+  const [downloaded, setDownloaded] = useState<{slides:Slide[];large:boolean;revision:number}>();
+  const [archived, setArchived] = useState<{slides:Slide[];large:boolean;revision:number}>();
   const [approved, setApproved] = useState(false);
   const [staging, setStaging] = useState(false);
   const checked = slides.filter(s => s.checked).length;
@@ -96,9 +105,11 @@ export default function SlideStudio({ demo, day, revision, rows, teamArchive, co
   const [undo,setUndo] = useState<{index:number;slide:Slide}>();
   const [position, setPosition] = useState(0);
   const [enlarged,setEnlarged] = useState(false);
+  const picker = useRef<HTMLDialogElement>(null);
   const enlargeDialog=useRef<HTMLDialogElement>(null);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
+  const [painted, setPainted] = useState<{ slide: Slide; position: number; sanctuary: boolean }>();
   const [retry, setRetry] = useState(0);
   const [fault, setFault] = useState<"size" | "load" | "">("");
   const preview = useRef<HTMLCanvasElement>(null);
@@ -109,17 +120,38 @@ export default function SlideStudio({ demo, day, revision, rows, teamArchive, co
   if (edition.revision !== revision && !busy && !staging) {
     const next = prepareEdition(rows, day, revision, demo);
     const { slides: merged, ...diff } = updateSlides(edition, slides, next, changes);
-    if (diff.unmatched) setBackup(workingFile(day, edition.revision, edition, slides, sanctuary));
+    if (diff.unmatched) setBackups(previous => [...previous, {revision:edition.revision,file:workingFile(day, edition.revision, edition, slides, sanctuary)}]);
     setChanges(diff);
     setEdition(next);
     setUndo(undefined);
     setSlides(merged);
+    setDownloaded(undefined);
     setPosition(diff.affected[0] ?? 0);
     setApproved(false);
     setFault("");
     setStatus("");
   }
   const locked = refreshing || busy || staging || revision !== edition.revision;
+  const changed = (value: {slides:Slide[];large:boolean;revision:number}) =>
+    value.slides !== slides || value.large !== sanctuary || value.revision !== revision;
+  const localRequested = !!downloaded && !changed(downloaded);
+  const dirty = changed(savedWork) || backups.length > 0;
+  const teamCurrent = !!archived && !changed(archived);
+  const localLinks = slides.some(slide=>!!slide.miri);
+  const leaveMessage = ko
+    ? "저장하지 않은 광고 디자인이 있습니다. 취소하면 계속 편집하거나 작업 파일을 받을 수 있습니다. 나갈까요?"
+    : "There is unsaved slide work. Cancel to continue editing or download a project file. Leave without saving?";
+  useUnsavedDraftGuard(dirty || busy || staging, leaveMessage);
+  function markSaved(kind: "local"|"team"|"opened", deck = slides, large = sanctuary) {
+    setSavedWork({slides:deck,large,revision,kind});
+    setDownloaded(undefined);
+  }
+  function teamSaved() {
+    setArchived({slides,large:sanctuary,revision});
+    // Team archives intentionally exclude working Miri URLs. Do not mark
+    // those as backed up unless the member confirms a local project file.
+    if (!localLinks) markSaved("team");
+  }
   const current = slides[position];
   const source = original[position];
   const draft = drafts[position];
@@ -147,16 +179,24 @@ export default function SlideStudio({ demo, day, revision, rows, teamArchive, co
         const ctx = canvas.getContext("2d");
         ctx?.clearRect(0,0,1920,1080);
         ctx?.drawImage(buffer, 0, 0);
+        setPainted({ slide: current, position, sanctuary });
         setFault(ok ? "" : "size");
       })
       .catch(() => { if (!stale) {canvas.getContext("2d")?.clearRect(0,0,1920,1080);setFault("load");} });
     return () => { stale = true; };
   }, [current, position, retry, sanctuary]);
 
-  const recovery = backup && <button type="button" className={ui.textAction} onClick={() =>
-    save(new Blob([backup], {type:"application/json"}), "Newave-"+day+"-previous.json")}>
-    {ko ? "변경 전 작업 파일 받기" : "Download previous work"}
-  </button>;
+  const recovery = backups.map(({revision: priorRevision, file}) => <div key={priorRevision} className={css.actions}>
+    <button type="button" className={ui.textAction} onClick={() =>
+      save(new Blob([file], {type:"application/json"}), "Newave-"+day+"-r"+priorRevision+"-previous.json")}>
+      {ko ? "변경 전 작업 파일 받기" : "Download previous work"} · r{priorRevision}
+    </button>
+    <button type="button" className={ui.textAction} onClick={()=>{
+      if (window.confirm(ko ? "이전 작업 파일을 보관했거나 더 이상 필요 없나요?" : "Have you saved the previous project, or no longer need it?"))
+        setBackups(previous=>previous.filter(item=>item.revision!==priorRevision));
+    }}>{ko ? "확인" : "Confirm"}</button>
+  </div>);
+
   if (!current) return <><p>{ko ? "시작·예배 후 광고를 한 건 이상 저장해 주세요." : "Save an opening or closing announcement to begin."}</p>{recovery}</>;
 
   async function saveDraft() {
@@ -167,7 +207,8 @@ export default function SlideStudio({ demo, day, revision, rows, teamArchive, co
       const file = new Blob([workingFile(day, revision, edition, slides, sanctuary)], { type:"application/json" });
       if (file.size > 32000000) { setStatus(ko ? "사진을 줄여 32MB 이내로 저장하세요." : "Reduce photos to stay under 32 MB."); return; }
       save(file, "Newave-"+day+"-r"+revision+"-draft.json");
-      setStatus(latest.revision !== revision ? t("slideChanged") : ko ? "이 기기에 초안을 저장했습니다." : "Draft saved to this device.");
+      setDownloaded({slides,large:sanctuary,revision});
+      setStatus(latest.revision !== revision ? t("slideChanged") : ko ? "초안 파일 다운로드를 요청했습니다. 저장 여부를 확인해 주세요." : "Draft download requested. Check that the file was saved.");
     } catch {setStatus(failure);}
     finally {setBusy(false);}
   }
@@ -199,18 +240,26 @@ export default function SlideStudio({ demo, day, revision, rows, teamArchive, co
     finally {setBusy(false);}
   }
 
-  async function importFile(file: File, photo: boolean) {
+  async function importFile(file: File, photo: boolean, confirmedReplace = false) {
+    if (!photo && !confirmedReplace && dirty && !window.confirm(ko
+      ? "저장하지 않은 현재 작업을 선택한 파일로 교체할까요?" : "Replace unsaved work with the selected file?")) return;
     setBusy(true);
     try {
       if (photo) {
         edit({ artId:undefined, photo: await photoBackground(file), composition: current.composition === "paper" ? "paper" : "arch" });
       } else {
         if (file.size > 32000000) throw Error("size");
-        const project = openWorkingFile(await file.text(), day, revision, edition);
+        const raw = await file.text();
+        const project = openWorkingFile(raw, day, revision, edition);
+        const importedRevision = JSON.parse(raw).revision;
         const latest = await readSlideSource(day);
         if (latest?.revision !== revision) { setStatus(t("slideChanged")); return; }
         setChanges({ affected: project.slides.map((_,i)=>i), conflicts: project.conflicts, unmatched: project.unmatched });
         setUndo(undefined);setSlides(project.slides); setSanctuary(project.large); setApproved(false); setPosition(0);
+        markSaved("opened",project.slides,project.large);
+        // A reconciled older file has changes that are not yet in a current-revision file.
+        if (project.unmatched || project.conflicts.length || importedRevision !== revision)
+          setSavedWork(previous=>({...previous,revision:0}));
         setStatus(ko ? "저장본을 열었습니다. 출력 전 내용을 확인하세요." : "Project loaded. Review before export.");
       }
     } catch {
@@ -262,13 +311,14 @@ export default function SlideStudio({ demo, day, revision, rows, teamArchive, co
         const json = new Blob([workingFile(day, revision, edition, slides, sanctuary)], { type: "application/json" });
         if (json.size > 32000000) { setStatus(ko ? "배경 사진을 줄여 32MB 이내로 저장하세요." : "Reduce photos to keep the project under 32 MB."); return; }
         save(json, prefix + ".json");
+        setDownloaded({slides,large:sanctuary,revision});
         setApproved(true);
         try {
           const history = JSON.parse(localStorage.getItem(historyKey) ?? "{}");
           for (const s of slides) history[s.theme] = { day, composition: s.composition ?? "print" };
           localStorage.setItem(historyKey, JSON.stringify(history));
         } catch { /* Style history is optional. */ }
-        setStatus(ko ? "승인본을 저장했습니다. PNG 전체 받기와 주보 대조가 가능합니다." : "Approved project saved. Export PNGs or compare bulletin posters.");
+        setStatus(ko ? "검수 완료 · 승인본 파일 다운로드를 요청했습니다. PNG 전체 받기와 주보 대조가 가능합니다." : "Review complete. Approved file download requested. Export PNGs or compare bulletin posters.");
         return;
       }
       if (all) save(pngZip(files), prefix + ".zip");
@@ -283,7 +333,25 @@ export default function SlideStudio({ demo, day, revision, rows, teamArchive, co
     }
   }
 
-  return <div className={css.studio}>
+  const selectLabel = ko ? "광고 선택" : "Select announcement";
+  const reviewedLabel = ko ? "검토 완료" : "Reviewed";
+  const phaseLabel = (slide: Slide) => slide.phase === "start"
+    ? (ko ? "시작" : "Opening") : (ko ? "예배 후" : "Closing");
+  const slideOptions = slides.map((slide, i) => (
+    <button key={i} type="button" aria-pressed={i === position} onClick={() => {
+      setPosition(i);
+      setStatus("");
+      picker.current?.close();
+    }}>
+      <span>
+        <small>{i + 1} · {phaseLabel(slide)}</small>
+        {original[i].title}
+      </span>
+      {slide.checked && <Check size={18} role="img" aria-label={reviewedLabel} />}
+    </button>
+  ));
+
+  return <div className={css.studio} data-pwa-managed data-pwa-blocked={dirty || busy || staging}>
     <div hidden ref={codes}>
       {slides.map((s,i) => s.url && <span key={i} data-qr={i}>
         <QRCodeSVG value={s.url} size={320} level="M" marginSize={4} />
@@ -303,22 +371,45 @@ export default function SlideStudio({ demo, day, revision, rows, teamArchive, co
           </button>)}</div>
       </div>}
       {recovery}
+      <p role="status" className={ui.feedback}>{localRequested
+        ? (ko ? "파일 다운로드 요청됨 · 실제 파일 저장 여부를 확인하세요." : "File download requested · Check that the file was saved.")
+        : teamCurrent && localLinks && dirty
+          ? (ko ? "팀 보관함에 저장됨 · 미리캔버스 작업 링크는 초안 파일로 별도 보관하세요." : "Saved to team archive · Keep Miri working links in a separate draft file.")
+        : dirty ? (ko ? "저장하지 않은 작업이 있습니다." : "Unsaved work")
+        : teamCurrent || savedWork.kind === "team" ? (ko ? "팀 보관함에 저장됨 · 주보 미게시" : "Saved to team archive · Not published")
+        : savedWork.kind === "local" ? (ko ? "이 기기의 작업 파일 저장 확인됨" : "Local project file confirmed")
+        : savedWork.kind === "opened" ? (ko ? "저장된 프로젝트를 열었습니다." : "Saved project opened")
+        : (ko ? "광고 원문에서 작업을 시작했습니다." : "Working from saved announcements")}</p>
     </div>
     <fieldset disabled={locked} className={css.controls}>
       <legend>{ko ? "슬라이드 편집" : "Edit slides"}</legend>
-      <div className={css.slidePicker}><select aria-label={ko ? "광고 선택" : "Select announcement"} value={position}
-        onChange={e => { setPosition(Number(e.target.value)); setStatus(""); }}>
-        {slides.map((s,i) => <option key={i} value={i}>
-          {i+1} / {slides.length} · {s.phase==="start" ? (ko?"시작":"Opening") : (ko?"예배 후":"Closing")} · {original[i].title}
-          {s.checked ? " ✓" : " · "+t("slideCheck")}
-        </option>)}
-      </select>
-      <nav className={css.slideList} aria-label={t("uiStudioSlideList")}>{slides.map((slide,i)=><button key={i} type="button" aria-pressed={i===position} onClick={()=>{setPosition(i);setStatus("");}}>
-        <span>{i+1}.</span><span>{original[i].title}</span>{slide.checked && <span aria-label={t("slideCheck")}>✓</span>}
-      </button>)}</nav></div>
+      <div className={css.slidePicker}>
+        <button type="button" className={css.slideTrigger} aria-haspopup="dialog" onClick={() => {
+          picker.current?.showModal();
+          picker.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
+        }}>
+          <span>
+            <small><span className={css.srOnly}>{selectLabel} · </span>{position + 1} / {slides.length} · {phaseLabel(current)}</small>
+            {source.title}
+          </span>
+          <ChevronDown size={18} aria-hidden="true" />
+        </button>
+        <div className={css.slideSummary} role="status">
+          <strong>{current.checked ? reviewedLabel : t("slideCheck")}</strong>
+          <span className={css.srOnly}>{source.title}</span>
+        </div>
+        <dialog ref={picker} className={css.slideDialog} aria-label={selectLabel}>
+          <div className={css.dialogHeading}>
+            <strong>{selectLabel}</strong>
+            <EditorCloseButton onClick={() => picker.current?.close()} />
+          </div>
+          <div className={css.slideList}>{slideOptions}</div>
+        </dialog>
+        <nav className={css.slideList} aria-label={t("uiStudioSlideList")}>{slideOptions}</nav>
+      </div>
       <div className={css.preview}>
-        <div className={css.image}>
-          <canvas ref={preview} tabIndex={-1} width={1920} height={1080}
+        <div className={css.image + " " + media.surface} data-media={fault === "load" ? "failed" : painted?.position === position ? "ready" : "pending"}>
+          <canvas className={media.reveal} ref={preview} tabIndex={-1} width={1920} height={1080}
             aria-label={current.finished ? source.title+" · PNG" : current.title + " · " + current.body} role="img" />
           {panel==="type" && !current.finished && <Handles slide={current} edit={edit} layer={layer} choose={choose}/>}
         </div>
@@ -328,7 +419,7 @@ export default function SlideStudio({ demo, day, revision, rows, teamArchive, co
           {fault==="load" && <button type="button" className={ui.textAction} onClick={()=>setRetry(n=>n+1)}>{ko?"다시 시도":"Retry"}</button>}
         </div>}
         <div className={css.actions}>
-          <button type="button" className={ui.textAction} disabled={!!fault} onClick={()=>{
+          <button type="button" className={ui.textAction} disabled={!!fault || painted?.slide !== current || painted.sanctuary !== sanctuary} onClick={()=>{
             const source=preview.current;
             if(!source)return;
             setEnlarged(true);
@@ -339,6 +430,8 @@ export default function SlideStudio({ demo, day, revision, rows, teamArchive, co
             });
           }}>{t("uiStudioPreview")}</button>
           <span>{current.finished?"PNG":current.frame?ko?"자유 배치":"Free layout":art ? artNumber(art.id)+" · "+(ko ? art.name : art.caption) : menu[current.theme][ko?0:1]}</span>
+          {demo && art && art.id <= 84 && !current.finished && !current.photo &&
+            <ArtworkProof key={position+"-"+art.id} slide={current} sanctuary={sanctuary} ko={ko} />}
           {undo?.index===position && <button type="button" className={ui.textAction} onClick={()=>{
             setApproved(false);setUndo(undefined);setStatus("");
             setSlides(slides.map((s,i)=>i===position?{...undo.slide,checked:false}:s));
@@ -441,21 +534,27 @@ export default function SlideStudio({ demo, day, revision, rows, teamArchive, co
     </fieldset>
     {!demo && <div className={css.handoff}>
       <strong>{ko ? "저장 및 내보내기" : "Save and export"}</strong>
-      <p>{ko ? "문구와 사진이 포함됩니다. 운영팀 안에서만 보관하세요." : "Keep this file and its photos within the service team."}</p>
+      <p>{ko ? "문구와 사진이 포함됩니다. 운영팀 안에서만 보관하세요. 파일을 다시 열면 검수는 다시 진행합니다." : "Keep this file and its photos within the service team. Review is required again when reopening."}</p>
       <button type="button" className={ui.compactAction} disabled={locked} onClick={saveDraft}>
-        {ko ? "이 기기에 초안 저장" : "Save draft to device"}
+        {ko ? "초안 파일 다운로드" : "Download draft file"}
       </button>
       {confirmed && <>
 
-      <p>{ko ? "모든 장을 검수하면 최종 승인본을 이 기기에 저장할 수 있어요." :
-        "Review every slide before saving the approved project."}</p>
+      <p>{ko ? "모든 장을 검수하면 승인본 파일을 다운로드할 수 있어요. 팀 보관함 저장이나 주보 게시는 별도입니다." :
+        "Review every slide to download the approved file. Team archiving and bulletin publishing are separate."}</p>
       <div className={css.actions}>
         <button type="button" className={ui.compactAction} disabled={locked} onClick={() => download(true, true)}>
-          {approved ? (ko ? "승인본 다시 저장" : "Save again") : (ko ? "최종 승인 · 저장" : "Approve and save")}
+          {approved ? (ko ? "승인본 다시 받기" : "Download again") : (ko ? "최종 검수 · 승인본 받기" : "Review & download approved file")}
         </button>
         <button type="button" className={ui.action} disabled={locked} onClick={() => download(true)}>{!approved && (ko ? "검토용 · " : "Proof · ")}{t("slideZip")}</button>
       </div>
       </>}
+      {localRequested && <div>
+        <p role="status">{ko ? "다운로드 폴더에서 파일을 확인하세요. 확인 전까지 작업을 보호합니다." : "Check the file in Downloads. Your work stays protected until you confirm."}</p>
+        <button type="button" className={ui.compactAction} disabled={locked} onClick={()=>markSaved("local")}>
+          {ko ? "다운로드 파일 저장 확인" : "Confirm file saved"}
+        </button>
+      </div>}
       <details className={css.source}>
         <summary>{ko ? "저장한 프로젝트 열기" : "Open saved project"}</summary>
         <p>{ko ? "현재 작업을 교체합니다. 같은 주일의 이전 작업은 예배 순서 구분과 제목이 일치하는 광고에 연결됩니다. 구형 파일은 같은 버전에서만 열립니다." : "Replaces current edits. Earlier projects for this Sunday match by section and title. Legacy files require the same revision."}</p>
@@ -465,7 +564,7 @@ export default function SlideStudio({ demo, day, revision, rows, teamArchive, co
         }} />
       </details>
       {confirmed && teamArchive && <TeamArchive key={revision} day={day} revision={revision} approved={approved} disabled={locked}
-        onBusy={setBusy} onStatus={setStatus} onOpen={file => importFile(file, false)}
+        onBusy={setBusy} onStatus={setStatus} onOpen={file => importFile(file, false, true)} onSaved={teamSaved}
         serialize={() => projectFile(day, revision, slides, sanctuary)} />}
 
     </div>}

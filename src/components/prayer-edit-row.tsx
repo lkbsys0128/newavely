@@ -1,5 +1,6 @@
 "use client";
 
+import { newUuid } from "@/lib/browser-compat";
 import { MemberName } from "@/components/member-name";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -114,7 +115,7 @@ export function PrayerEditRow({ entry, index, pending, onlyRow, onChange, onDele
       })}
       {entry.kind === "찬양" || entry.kind === "묵상/나눔" || entry.sourceUrl || entry.additionalSourceUrls?.length ?
         <button type="button" className="secondary-button prayer-add-link" disabled={pending || (entry.additionalSourceUrls?.length ?? 0) >= 9}
-          onClick={() => onChange({ ...entry, additionalSourceUrls: [...(entry.additionalSourceUrls ?? []), ""], linkKeys: [...(entry.linkKeys ?? []), crypto.randomUUID()] })}><Plus size={16} />링크 추가</button> : null}
+          onClick={() => onChange({ ...entry, additionalSourceUrls: [...(entry.additionalSourceUrls ?? []), ""], linkKeys: [...(entry.linkKeys ?? []), newUuid()] })}><Plus size={16} />링크 추가</button> : null}
     </div>
     <div className="prayer-row-tools"><button className="prayer-icon-button" type="button" title={t("uiPrayerDelete")} aria-label={`${index + 1} · ${t("uiPrayerDelete")}`}
       disabled={pending || onlyRow} onClick={onDelete}><Trash2 size={17} /></button></div>

@@ -12,6 +12,7 @@ const row = (title, body) => ({ id: title, title, body, person: "", url: "", ima
 const section = (title, ...rows) => ({ title, visible: true, rows });
 
 // Only public snapshots. No credentials, account cookies or writes to a real database.
+const expiredScore = "https://blog.kakaocdn.net/dna/mock/btsKVRKQrno/mock/img.png?expires=123&signature=fixture";
 const replies = {
   get_seasonal_setting: { preference: "off", version: 1 },
   get_public_important_links: [{ id: "test-link", title: "Fixture", url: "https://example.org/", icon_key: "website" }],
@@ -21,7 +22,8 @@ const replies = {
       time: "14:00", englishSermon: { title: "Routing sermon", text: "Introduction\n\nA test message." },
       sections: [
         section("예배 순서", row("말씀", "Routing sermon")),
-        section("광고", row("소식", "Test news")),
+        section("광고", row("소식", "Test news"),
+          { ...row("사진", "Photo"), image: "https://example.org/poster.jpg" }),
         section("말씀노트", row("적용하기", "1. Test question?")),
         section("캘린더"), section("섬기는 사람들"),
       ],
@@ -30,7 +32,10 @@ const replies = {
   get_latest_prayer_meeting: {
     id: "11111111-1111-4111-8111-111111111111", event_date: date, version: 1,
     created_at: date + "T18:00:00Z", updated_at: date + "T18:00:00Z",
-    entries: [{ title: "묵상/나눔", detail: "Routing reflection" }],
+    entries: [{ title: "묵상/나눔", detail: "Routing reflection" }, {
+      title: "찬양", detail: "정직한 예배", sourceUrl: "https://music.bugs.co.kr/track/32985502",
+      additionalSourceUrls: [expiredScore], sourceModes: { [expiredScore]: "image" },
+    }],
   },
 };
 

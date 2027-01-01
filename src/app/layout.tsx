@@ -24,6 +24,7 @@ import "./mobile-first.css";
 import "./mobile-menu.css";
 import "./collections.css";
 import "./p1-ui.css";
+import "./p2-ui.css";
 import { SeasonalTheme } from "@/components/seasonal-theme";
 import { themeBootstrapScript } from "@/lib/theme-preference";
 import { seasonalBootstrapScript } from "@/lib/seasonal-theme";

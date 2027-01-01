@@ -1,5 +1,7 @@
+import { checkColdPhoto, checkMediaLoading } from "./check-media-loading.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
+import { checkLegacyPwa } from "./check-legacy-pwa.mjs";
 import { checkProfileNames } from "./check-profile-names.mjs";
 import { base, withRoutingServer } from "./routing-server.mjs";
 import { publicPages, spacePages, gatedPages, redirects, notFoundPages } from "./routing-cases.mjs";
@@ -182,6 +184,72 @@ async function checkMyCues(page) {
   assert.equal(await page.locator('a[href="#worship-cuePrayer"]').count(), 1);
 }
 
+async function checkSavedRosterProposal(page, mobile) {
+  const path = "/worship/preview?task=script&first=1&pending=1&view=editor";
+  const generate = page.getByRole("button", { name: mobile ? "AI로 대본 만들기" : "Write script with AI", exact: true });
+  await visit(page, path, "main");
+  await generate.click();
+  const proposal = page.getByRole("dialog", { name: mobile ? "새 대본 검토" : "Review new script" });
+  await proposal.waitFor();
+  await proposal.locator('[data-script-phase="end"]').click();
+  const text = await proposal.innerText();
+  assert.match(text, /최가명, 박예시/);
+  assert.match(text, /오예시, 안가명/);
+  assert.match(text, /목사님께서 이번 달 생일자, 새가족 분들을 위하여 기도해주시겠습니다/);
+  assert.doesNotMatch(text, /확인 필요: 광고 명단/);
+  const cancel = proposal.getByRole("button", { name: mobile ? "닫기" : "Close", exact: true });
+  const use = proposal.getByRole("button", { name: mobile ? "새 대본 사용" : "Use new script", exact: true });
+  const verify = async () => {
+    const a = await cancel.boundingBox(), b = await use.boundingBox();
+    assert.ok(a && b && a.width >= 44 && b.width >= 44 && a.height >= 48 && b.height >= 48,
+      `Footer touch targets: ${JSON.stringify({a,b})}`);
+    assert.ok(b.x - (a.x+a.width) >= 8, "Footer controls need independent spacing");
+    assert.ok(Math.abs(a.y-b.y) <= 2 && b.y+b.height <= page.viewportSize().height &&
+      a.x >= 0 && b.x+b.width <= page.viewportSize().width, `Footer viewport bounds: ${JSON.stringify({a,b})}`);
+    if (mobile) assert.ok(a.width >= 88 && b.width > a.width, "Mobile footer controls must fill their grid tracks");
+    return b;
+  };
+  const before = await verify();
+  await proposal.evaluate(node => {
+    const scroll = [...node.querySelectorAll("div")].find(el => el.scrollHeight > el.clientHeight + 20 && getComputedStyle(el).overflowY === "auto");
+    if (!scroll) throw new Error("Expected independently scrolling script content");
+    scroll.scrollTop = scroll.scrollHeight;
+  });
+  const after = await verify();
+  assert.ok(Math.abs(before.y-after.y) <= 2, "Footer must remain visible when reading the final announcement");
+  await cancel.click();
+  await proposal.waitFor({state:"hidden"});
+}
+
+async function checkGreetingDraft(page) {
+  const path="/worship/preview?task=script&view=editor&greeting=1";
+  await visit(page,path,"main");
+  await page.getByRole("button",{name:/^(대본 수정하기|대본 편집|Edit script)$/}).first().click();
+  const raw=page.getByRole("textbox",{name:/대본 전체 직접 편집|Edit full script/});
+  const original=await raw.inputValue();
+  const generate=page.getByRole("button",{name:/인사말만 AI로|AI로 인사말만|Write greeting only with AI/});
+  await generate.click();
+  await raw.fill(original+"\n수동 시작 편집");
+  await page.locator('button[data-script-phase="end"]').click();
+  const end=await raw.inputValue();
+  await raw.fill(end+"\n수동 종료 편집");
+  const proposal=page.getByRole("dialog",{name:/회중 인사말만|Update congregation greeting only/});
+  await proposal.waitFor();
+  const lines=await proposal.locator("p[lang=ko]").allTextContents();
+  assert.equal(lines.length,2);
+  await proposal.getByRole("button",{name:/인사말 적용|Apply greeting/}).click();
+  assert.equal(await raw.inputValue(),end+"\n수동 종료 편집");
+  await page.locator('button[data-script-phase="start"]').click();
+  assert.equal(await raw.inputValue(),(original+"\n수동 시작 편집").replace(lines[0],lines[1]));
+  await generate.click();
+  await raw.fill((await raw.inputValue()).replace(lines[1],"직접 수정한 인사말"));
+  await proposal.waitFor();
+  assert.ok(await proposal.getByRole("alert").count());
+  assert.equal(await proposal.getByRole("button",{name:/인사말 적용|Apply greeting/}).isDisabled(),true);
+  await proposal.getByRole("button",{name:/^(닫기|Close)$/}).click();
+  assert.match(await raw.inputValue(),/직접 수정한 인사말/);
+}
+
 async function checkCueDraftPreview(page, mobile) {
   const path = "/worship/preview?cue=1&ready=1&first=1&assignee=1";
   await visit(page, path, "#worship-cueWelcome");
@@ -229,6 +297,53 @@ async function checkCueDraftPreview(page, mobile) {
   }
 }
 
+async function checkCompactFilters(browser) {
+  const context = await browser.newContext({
+    viewport: { width: 320, height: 568 }, reducedMotion: "reduce", serviceWorkers: "block",
+  });
+  try {
+    await context.addCookies([
+      { url: base, name: "newavely-locale", value: "en" },
+      { url: base, name: "newavely-text-size", value: "large" },
+    ]);
+    await context.route("**/*", route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
+    const page = await context.newPage();
+    const fits = async locator => assert.ok(await locator.evaluate(el =>
+      document.documentElement.scrollWidth <= document.documentElement.clientWidth &&
+      el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1));
+
+    await visit(page, "/design-preview?view=new-family", ".new-family-stage-hint");
+    assert.equal(await page.locator("main h1").innerText(), "Newcomers");
+    await fits(page.locator(".new-family-stage-hint"));
+    await page.getByRole("button", { name: "More filters" }).click();
+    await page.locator(".new-family-filter-options select").first().selectOption("archived");
+    await page.keyboard.press("Escape");
+    const archived = page.locator('[data-stage="archived"][aria-pressed="true"]');
+    await archived.waitFor();
+    assert.ok(await archived.evaluate(el => el.getBoundingClientRect().right <= el.parentElement.getBoundingClientRect().right + 1));
+
+    await visit(page, "/worship/preview/announcements?view=studio", "#approved-slides");
+    const trigger = page.getByRole("button", { name: /^Select announcement/ });
+    const picker = page.getByRole("dialog", { name: "Select announcement" });
+    await trigger.click();
+    await picker.waitFor();
+    await page.keyboard.press("Escape");
+    await picker.waitFor({ state: "hidden" });
+    assert.ok(await trigger.evaluate(el => document.activeElement === el));
+    await trigger.press("Enter");
+    const choice = picker.getByRole("button", { name: /newcomer welcome gathering/ });
+    await choice.waitFor();
+    await fits(choice);
+    await choice.click();
+    await picker.waitFor({ state: "hidden" });
+    assert.match(await trigger.innerText(), /newcomer welcome gathering/);
+    await fits(trigger);
+    assert.equal(await page.locator('#approved-slides [data-pwa-blocked="true"]').count(), 0);
+  } finally {
+    await context.close();
+  }
+}
+
 async function checkWorkspaceTabs(page) {
   for (const [view, first, last] of [
     ["calendar", "calendar-month", "calendar-list"],
@@ -254,6 +369,39 @@ async function checkWorkspaceTabs(page) {
     await page.reload();
     await at(page, path + first, firstActive);
   }
+}
+
+async function checkGraduationDraft(page) {
+  const path = "/design-preview?view=new-family&state=graduation-draft";
+  const tabs = page.locator(".page-view-tabs");
+  const grad = tabs.getByRole("button",{name:/이번달 수료자|Monthly graduates/});
+  const stats = tabs.getByRole("button",{name:/^통계$|^Statistics$/});
+  const roster = tabs.getByRole("button",{name:/전체 새가족 명단|All newcomers/});
+  await visit(page,path,".page-view-tabs");
+  assert.equal(await page.locator("#monthly-graduates-title").count(),0,"No eager graduation read");
+  await grad.click();
+  const panel = page.locator("section[aria-labelledby=monthly-graduates-title]");
+  const month = panel.locator("input[type=month]");
+  const initialMonth = await month.inputValue();
+  const add = panel.getByRole("button",{name:/^(추가|Add) 가상 새가족/});
+  const save = panel.getByRole("button",{name:/명단 저장|Save list/});
+  for (let i=0;i<3;i++) await add.first().click();
+  assert.equal(await panel.getByText(/3 명 · 저장되지 않은 변경|3 people · Unsaved changes/).count(),1);
+  await save.click();
+  await panel.getByRole("alert").waitFor();
+  await stats.click();
+  await roster.click();
+  await grad.click();
+  assert.equal(await month.inputValue(),initialMonth);
+  assert.equal(await panel.getByText(/3 명 · 저장되지 않은 변경|3 people · Unsaved changes/).count(),1);
+  await page.goBack();
+  await tabs.locator('button[aria-pressed="true"]').filter({hasText:/전체 새가족 명단|All newcomers/}).waitFor();
+  await page.goForward();
+  await panel.getByRole("alert").waitFor();
+  assert.equal(await panel.getByText(/3 명 · 저장되지 않은 변경|3 people · Unsaved changes/).count(),1);
+  await save.click();
+  await panel.getByText(/수료자 명단을 저장했습니다|Graduation list saved/).waitFor();
+  assert.equal(await panel.getAttribute("data-pwa-blocked"),"false");
 }
 
 async function checkAttendanceDeleteVisibility(page) {
@@ -375,6 +523,19 @@ async function checkSlideDrag(page) {
     await page.mouse.up();
   }
   await check(17, 9);
+  assert.equal(await studio.locator('[data-pwa-blocked="true"]').count(),1);
+  await studio.getByText(/저장하지 않은 작업이 있습니다|Unsaved work/).waitFor();
+  const scenarios=page.locator('aside details:has(nav[aria-label="Preview scenarios"])');
+  await scenarios.locator("summary").click();
+  const exit=page.locator('nav[aria-label="Preview scenarios"] a[href="/worship/preview/announcements"]');
+  let warned=false;
+  page.once("dialog",async dialog=>{warned=true;await dialog.dismiss();});
+  await exit.click();
+  assert.ok(warned,"Dirty studio must warn before leaving");
+  assert.equal(await studio.locator('[data-pwa-blocked="true"]').count(),1);
+  page.once("dialog",dialog=>dialog.accept());
+  await exit.click();
+  await page.waitForURL(base+"/worship/preview/announcements");
 }
 
 // Hit-test both edges. A visible bounding box can still sit under the header or dock.
@@ -405,6 +566,9 @@ async function checkAnnouncementOrder(page) {
   // Wait for the drag sensor to measure the list and announce each target.
   const live = panel.locator("[aria-live]");
   await live.filter({ hasText: before[0] }).waitFor({ state: "attached" });
+  // dnd-kit installs its keyboard listener in a separate task after announcing pickup.
+  await panel.locator("li[data-dragging]").waitFor();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await page.keyboard.press("ArrowDown");
   await live.filter({ hasText: before[1] }).waitFor({ state: "attached" });
   await page.keyboard.press("Space");
@@ -565,6 +729,8 @@ async function checkRotation(page) {
 
   try {
     await rotate(portrait);
+    await checkColdPhoto(page, rotate, reachable);
+    await rotate(portrait);
     for (const [view, trigger, panel] of [
       ["members", ".member-list-table .table-action", "#member-detail"],
       ["new-family", "button.new-family-open-applicant", ".new-family-management-modal"],
@@ -616,6 +782,32 @@ async function checkRotation(page) {
     }
     await dismiss.click();
     await menu.waitFor({ state: "hidden" });
+
+    await rotate(portrait);
+    await visit(page, "/design-preview?view=prayer-reader&edit=1&state=edit", ".prayer-save-bar");
+    const save = page.locator(".prayer-save-bar button[type=submit]");
+    const cancel = page.locator(".prayer-save-bar button[type=button]");
+    const field = page.locator(".prayer-edit-row textarea:visible").first();
+    // A click or scrollIntoView on Save would hide a regression to normal document flow.
+    for (const size of [portrait, landscape, [568, 320], [600, 290], landscape, portrait]) {
+      await rotate(size);
+      for (const fraction of [0, 0.5, 1]) {
+        await page.evaluate(f => window.scrollTo({ top: (document.documentElement.scrollHeight - innerHeight) * f, behavior: "instant" }), fraction);
+        await reachable(save, size);
+        await reachable(cancel, size);
+        if (fraction < 1) {
+          const gap = await save.evaluate(el => innerHeight - el.getBoundingClientRect().bottom);
+          assert.ok(gap <= Math.max(12, size[2]?.bottom || 0) + 1, "Save moved away from the bottom");
+        }
+      }
+      await reachable(page.locator(".prayer-add-row"), size);
+    }
+    await rotate(landscape);
+    for (const overlay of [false, true]) {
+      await checkKeyboardWindow(page, field, save, landscape[0], 180, overlay);
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+      await reachable(save, landscape);
+    }
 
     const reason = 'button[data-attendance-status="excused"]';
     await visit(page, "/design-preview?view=attendance&eventId=worship-0", reason);
@@ -921,6 +1113,107 @@ async function checkHomeGreeting(page, mobile) {
     mobile ? ["12.31", "목요일"] : ["01.01", "Friday"]);
 }
 
+async function checkGuestPreferences(page) {
+  for (const size of ["small", "default", "large"]) {
+    await page.locator("#header-menu-button").click();
+    await page.locator(".nav-preferences-toggle").click();
+    await page.locator(`.nav-text-size button[data-size="${size}"]`).click();
+    const language = page.locator(".nav-tool-language");
+    const previous = await language.getAttribute("lang");
+    await language.click();
+    await page.locator(`.nav-preferences[lang="${previous === "ko" ? "en" : "ko"}"]`).waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator("#navigation-panel").waitFor({ state: "hidden" });
+    await page.evaluate(() => document.fonts.ready);
+    // innerWidth includes the scrollbar. A 307px page can overflow a 320px window.
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    assert.equal(overflow, 0, `Guest home after switching from ${previous}, ${size} text`);
+  }
+}
+
+async function checkCompactEnglish(page) {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.context().addCookies([
+    { url: base, name: "newavely-locale", value: "en" },
+    { url: base, name: "newavely-text-size", value: "large" },
+  ]);
+  const checkWidth = async () => {
+    await page.evaluate(() => document.fonts.ready);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, page.url());
+  };
+  // Native controls can crop the displayed value even when the document fits.
+  const checkLabel = async field => {
+    const fits = await field.evaluate(el => {
+      const style = getComputedStyle(el);
+      const canvas = document.createElement("canvas").getContext("2d");
+      canvas.font = [style.fontWeight, style.fontSize, style.fontFamily].join(" ");
+      const text = el instanceof HTMLSelectElement ? el.selectedOptions[0].text : el.placeholder;
+      const arrow = el instanceof HTMLSelectElement && style.appearance !== "none" ? 16 : 0;
+      return text.length > 0 && canvas.measureText(text).width + arrow +
+        parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) <= el.clientWidth;
+    });
+    assert.ok(fits, String(field));
+  };
+  const attendance = "/design-preview?view=attendance";
+  await visit(page, attendance + "&eventId=worship-0", ".attendance-check-toolbar input[aria-label]");
+  await checkWidth();
+  const toolbar = page.locator(".attendance-check-toolbar").filter({ has: page.getByRole("searchbox", { name: "Find members" }) });
+  await checkLabel(toolbar.locator("select"));
+  await checkLabel(toolbar.locator("input"));
+  await visit(page, attendance + "#attendance-stats", "#attendance-stats + section summary");
+  await page.locator("summary").filter({ hasText: /Filters/ }).first().click();
+  await checkWidth();
+  await checkLabel(page.getByRole("combobox", { name: "Show members" }));
+
+  await visit(page, "/design-preview?view=public-links&state=admin", ".collection-heading button.action-icon");
+  await checkWidth();
+  await visit(page, "/worship/preview?team=music&view=team", "#worship-music-heading");
+  await page.getByRole("button", { name: /Edit confirmed setlist/ }).click();
+  await page.locator(".christmas-foreground").waitFor();
+  await page.evaluate(() => window.scrollTo({ top: 930, behavior: "instant" }));
+  await checkWidth();
+  const confirm = page.getByRole("button", { name: "Confirm setlist" });
+  await confirm.waitFor();
+  const clearance = await confirm.evaluate(button => {
+    const box = button.getBoundingClientRect();
+    return box.top >= 0 && box.bottom <= document.querySelector(".christmas-foreground").getBoundingClientRect().top;
+  });
+  assert.ok(clearance, "Seasonal art must clear the entire setlist button");
+}
+
+async function checkCompactHome(page) {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.clock.setFixedTime(new Date("2026-12-31T12:00:00Z"));
+  await page.evaluate(() => localStorage.setItem("newavely-seasonal-personal-v1", "on"));
+  await page.context().addCookies([{ url: base, name: "newavely-text-size", value: "large" }]);
+  for (const path of ["/", "/design-preview?view=member-home"]) {
+    const link = 'main a[href="/bulletin"][data-month="12"]';
+    await visit(page, path, link);
+    await page.locator(".christmas-foreground").waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    // Measure before focusing the link. Browser auto-scroll would mask a collision.
+    const clearance = await page.locator(link).evaluate(el =>
+      document.querySelector(".christmas-foreground").getBoundingClientRect().top - el.getBoundingClientRect().bottom);
+    assert.equal(await page.evaluate(() => scrollY), 0);
+    assert.ok(clearance >= 8, `${path} has only ${clearance}px above the waterfront`);
+    if (path === "/") await checkGuestPreferences(page);
+  }
+  await page.locator("#header-menu-button").click();
+  await page.locator(".nav-preferences-toggle").click();
+  const language = page.locator(".nav-tool-language");
+  for (let i = 0; i < 2; i++) {
+    await language.click();
+    const fits = await page.locator(".nav-preferences").evaluate(el =>
+      [...el.querySelectorAll("button, select, .nav-preference")].every(control => {
+        const r = control.getBoundingClientRect();
+        return r.width >= 44 && r.height >= 44 && r.left >= 0 && r.right <= innerWidth &&
+          r.bottom <= innerHeight && control.scrollWidth <= control.clientWidth + 1;
+      }));
+    assert.ok(fits, "Preferences must fit after switching languages");
+  }
+  await page.keyboard.press("Escape");
+}
+
 async function checkGuestLandscapeHelp(page) {
   await page.clock.setFixedTime(new Date("2027-12-31T12:00:00Z"));
   const help = page.locator('.mx-guest-title button[aria-controls="page-help"]:enabled');
@@ -953,7 +1246,9 @@ async function checkGuestLandscapeHelp(page) {
 await withRoutingServer(async () => {
   const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE, args: ["--no-sandbox", "--disable-dev-shm-usage"] } : { channel: "chrome" });
   try {
+    await checkCompactFilters(browser);
     await checkProfileNames(browser);
+    await checkLegacyPwa(browser);
     for (const [width, lang] of [[390, "ko"], [1280, "en"]]) {
       const mobile = width === 390;
       const context = await browser.newContext({ viewport: { width, height: 844 }, reducedMotion: "reduce", serviceWorkers: "block" });
@@ -970,10 +1265,14 @@ await withRoutingServer(async () => {
       try {
         if (mobile) await checkDestinations(page);
         await checkReader(page, mobile);
+        await checkMediaLoading(page, mobile);
         if (mobile) await checkDock(page);
         await checkWorkspaceTabs(page);
+        await checkGraduationDraft(page);
         await checkMyCues(page);
         await checkCueDraftPreview(page, mobile);
+        await checkSavedRosterProposal(page, mobile);
+        await checkGreetingDraft(page);
         await checkAnnouncementOrder(page);
         await checkSlideDrag(page);
         await checkPlannerRates(page);
@@ -997,6 +1296,8 @@ await withRoutingServer(async () => {
         await checkHomeLists(page);
         await checkAttendanceHomeWidget(page);
         await checkGuestLandscapeHelp(page);
+        await checkCompactHome(page);
+        if (mobile) await checkCompactEnglish(page);
         assert.deepEqual(errors, []);
         console.log("Routing passed:", width, lang);
       } catch (error) {

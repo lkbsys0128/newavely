@@ -27,17 +27,21 @@ function setup({initial=week,latest=week,data=pending,user={id:"u"}}={}) {
   }});
   const {preparePendingScript}=load("src/app/worship/prepare-script.ts");
   const {scriptSource}=load("src/lib/worship-materials.ts");
-  return {calls,run:()=>preparePendingScript(day,scriptSource(week),"")};
+  const {publicationIssue}=load("src/lib/worship-mc.ts");
+  return {calls,publicationIssue,run:()=>preparePendingScript(day,scriptSource(week),"")};
 }
 
-test("private basic script uses the saved announcement version without publishing or using pending roster names",async()=>{
-  const {calls,run}=setup();
+test("private basic script preserves the saved roster while publication remains blocked",async()=>{
+  const {calls,run,publicationIssue}=setup();
   const result=await run();
   assert.deepEqual(calls,["worship_week","read_weekly_announcements","worship_week"]);
   assert.equal(result.host.source,"draft:5:base");
   assert.match(result.text,/겨울 모임/);
-  assert.match(result.text,/확인/);
-  assert.doesNotMatch(result.text,/김예시|주보에만/);
+  assert.match(result.text,/김예시 형제자매님들입니다/);
+  assert.match(result.text,/목사님께서 이번 달 생일자, 새가족 분들을 위하여 기도해주시겠습니다/);
+  assert.doesNotMatch(result.text,/확인 필요: 광고 명단|주보에만/);
+  assert.equal(publicationIssue(result.host,result.text),"mcWaitReapproval");
+  assert.equal(publicationIssue({...result.host,manual:true},result.text),"mcWaitReapproval");
 });
 
 test("draft script fails closed on missing access, new edits, approval or inaccessible rows",async()=>{

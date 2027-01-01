@@ -5,12 +5,29 @@ import { PGlite } from "@electric-sql/pglite";
 import { loadTsModule } from "./load-ts-module.mjs";
 
 const read = file => readFileSync(new URL("../" + file, import.meta.url), "utf8");
-const { worshipMusicLink, isNativeWorshipMusic } = loadTsModule("../src/lib/worship-music.ts");
+const { worshipMusicLink, isNativeWorshipMusic, copyResponseSong, responseTitleLimit, worshipSongTitle } = loadTsModule("../src/lib/worship-music.ts");
 const { worshipSongTextFile } = loadTsModule("../src/lib/worship-song-export.ts");
 const { needsReview } = loadTsModule("../src/lib/worship-materials.ts");
 const { splitWorshipFlow, joinWorshipFlow, splitWorshipFlowLabel, withWorshipFlowNumber, worshipFlowLimit, worshipPartLyricsTextLimit } =
   loadTsModule("../src/lib/worship-song-flow.ts");
 const song = {title:"Synthetic song A",key:"G",flow:"Intro → Verse → Chorus",scoreUrl:"https://example.com/score",referenceUrl:""};
+
+test("a response song is a separate editable copy with the existing post-sermon marker", () => {
+  const source = { ...song, referenceUrl: "https://example.com/demo", partLyrics: [{ label: "Verse", text: "Original" }] };
+  const copy = copyResponseSong(source);
+  assert.equal(copy.title, "설교 후 찬양: " + song.title);
+  assert.equal(worshipSongTitle(copy.title), song.title);
+  assert.deepEqual(JSON.parse(JSON.stringify(copy)), { ...source, title: copy.title });
+  copy.key = "A";
+  copy.partLyrics[0].text = "Edited";
+  assert.equal(source.key, "G");
+  assert.equal(source.partLyrics[0].text, "Original");
+  assert.equal(copyResponseSong(copy), null);
+  assert.equal(copyResponseSong({ ...song, title: "  설교후찬양：Test" }), null);
+  assert.equal(copyResponseSong({ ...song, title: " " }), null);
+  assert.equal(copyResponseSong({ ...song, title: "a".repeat(responseTitleLimit) }).title.length, 120);
+  assert.equal(copyResponseSong({ ...song, title: "a".repeat(responseTitleLimit + 1) }), null);
+});
 
 test("song text keeps repeated numbered labels, line breaks and song order without exporting unused lyrics", () => {
   const contents = worshipSongTextFile({
@@ -129,12 +146,14 @@ test("setlist permission, revisions, date locks and task state use the same tran
     ]) {
       await assert.rejects(save(day,1,false,[{...second,partLyrics:invalid}]),/invalid_input/);
     }
-    const ready=await save(day,1,true,[second,song]);
+    const setlist=[second,song,copyResponseSong(second)];
+    const ready=await save(day,1,true,setlist);
     assert.equal(ready.task.state,"done");
     assert.equal(ready.version,2);
-    assert.deepEqual((await plan(day)).songs.map(row=>row.title),["Synthetic song B","Synthetic song A"]);
+    assert.deepEqual((await plan(day)).songs.map(row=>row.title),["Synthetic song B","Synthetic song A","설교 후 찬양: Synthetic song B"]);
     assert.deepEqual((await plan(day)).songs[0].partLyrics,[verse,chorus]);
-    assert.equal((await save(day,2,true,[second,song])).version,2);
+    assert.deepEqual((await plan(day)).songs[2].partLyrics,[verse,chorus]);
+    assert.equal((await save(day,2,true,setlist)).version,2);
     const teamWeek=await get("select worship_team_week($1,'music') as value",[day]);
     assert.equal(teamWeek.tasks.music.state,"done");
     assert.doesNotMatch(JSON.stringify(teamWeek),/Synthetic line A|partLyrics/);
@@ -175,9 +194,11 @@ test("setlist permission, revisions, date locks and task state use the same tran
     await login(other);
     assert.deepEqual(await list(day), {
       version:2, ready:true,
-      songs:[{title:"Synthetic song B",downloadable:true},{title:"Synthetic song A",downloadable:false}],
+      songs:[{title:"Synthetic song B",downloadable:true},{title:"Synthetic song A",downloadable:false},
+        {title:"설교 후 찬양: Synthetic song B",downloadable:true}],
     });
     assert.deepEqual(await file(0,2), {title:second.title,flow:second.flow,partLyrics:[verse,chorus]});
+    assert.deepEqual(await file(2,2), {title:setlist[2].title,flow:second.flow,partLyrics:[verse,chorus]});
     assert.equal(await file(3,2),null);
     await assert.rejects(file(0,1),/changed/);
     await assert.rejects(save(day,2,true),/forbidden/);

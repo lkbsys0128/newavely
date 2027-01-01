@@ -41,6 +41,7 @@ export function MemberAttendanceRates({ members, events, groupView = false }: { 
         <label>{t("profileEnd")}<input type="date" value={end} min={start} max={today} onChange={(event) => setEnd(event.target.value)} /></label></> : null}
     </div>
     <p className="member-rate-date">{start || t("atAll")} ~ {end}</p>
+    <p className="p2-rate-method">{locale === "ko" ? "예배와 순모임 출석률을 각각 계산합니다." : "Worship and group attendance rates are calculated separately."}</p>
     {invalid ? <p role="alert">{t("profileInvalidPeriod")}</p> : <div className="member-rate-table-wrap"><table className="member-rate-table">
       <thead><tr><th scope="col">{t("rateMember")}</th><th scope="col">{t("atWorshipShort")}</th><th scope="col">{t("atGroup")}</th></tr></thead>
       <tbody>{visible.map((member) => {

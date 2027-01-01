@@ -9,6 +9,6 @@ export async function paintBulletin(canvas: HTMLCanvasElement, subject: string, 
     // Keep the selected artwork and its original typography on published designs.
     typography: plan ? undefined : "bulletin",
     photo: plan?.background, url: "", posterDay: day, phase: "start", review: false, checked: false };
-  if (await render(canvas, slide, false)) return true;
-  return render(canvas, { ...slide, body: /[가-힣]/.test(title) ? "자세한 내용 보기" : "View details" }, false);
+  if (await render(canvas, slide, false, null, false, "light")) return true;
+  return render(canvas, { ...slide, body: /[가-힣]/.test(title) ? "자세한 내용 보기" : "View details" }, false, null, false, "light");
 }

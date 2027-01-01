@@ -28,7 +28,7 @@
   .grid .open { position: relative; isolation: isolate; cursor: zoom-in; }
   .grid .open:hover { filter: brightness(1.06); }
   .grid .art, .grid .upload { border-radius: 0; }
-  .grid .scene { display: block; overflow: hidden; width: 100%; }
+  .grid .scene { background: var(--soft); display: block; overflow: hidden; width: 100%; }
   .scene img { display: block; width: 100%; height: 100%; object-fit: cover; }
   /* This split photograph has blank space for slide copy on the right. */
   .scene[data-scene="group"] img { width: 244%; max-width: none; }
@@ -84,10 +84,10 @@
 }
 .list .open:hover strong { color: var(--interaction-ink); }
 .art, .upload { display: grid; width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; }
-.art { place-items: center; position: relative; background: #e7f0f5; color: #173b51; }
+.announcements .art { display: grid; place-items: center; }
 .art span { padding: 12px 9%; font-size: clamp(18px, 5cqi, 28px); font-weight: 700; text-align: center; text-wrap: balance; }
 .art canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.upload { object-fit: contain; background: var(--interaction-hover); }
+.grid .upload > img { height: 100%; aspect-ratio: 16 / 9; }
 .caption { gap: 14px; padding-top: 10px; }
 .caption > svg { color: var(--secondary-ink); flex: none; }
 .copy { display: grid; gap: 8px; }
@@ -98,9 +98,15 @@
 .list .item + .item { border-top: 1px solid var(--line); }
 .detail {
   padding: 0; margin: auto; width: min(95vw, 1024px); max-width: 100vw;
-  max-height: 90vh; max-height: 96dvh; overflow: auto; overscroll-behavior: contain;
+  max-height: min(96dvh, calc(100dvh - env(safe-area-inset-top) - 8px)); overflow: auto; overscroll-behavior: contain;
   color: var(--ink); background: var(--surface); border: 1px solid var(--line);
   border-radius: 16px; overflow-wrap: anywhere;
+}
+/* In Chrome 91, env() defers validation of dvh, so a preceding vh declaration is lost. */
+@supports not (height: 100dvh) {
+  .detail { max-height: min(90vh, calc(100% - 16px)); }
+  /* Chrome 91 can shrink the frame to its capped height times the aspect ratio. */
+  .picture .upload { min-width: 100%; }
 }
 .detail::backdrop { background: rgb(4 19 33 / .69); }
 .frame { overflow-x: auto; overscroll-behavior-x: contain; }
@@ -110,10 +116,24 @@
 }
 .picture[data-zoom="true"] { width: 200%; cursor: zoom-out; }
 .picture .art, .picture .upload { border-radius: 0; }
-.picture .upload { aspect-ratio: auto; }
+/* Reserve the same frame through loading, decode and failure, even on a direct link. */
+.picture .upload {
+  display: block;
+  aspect-ratio: var(--card-ratio, 4 / 5);
+  max-height: 56vh; max-height: 56dvh;
+}
+.picture[data-zoom="true"] .upload { max-height: 112vh; max-height: 112dvh; }
+.picture .upload > img { position: absolute; inset: 0; height: 100%; object-fit: contain; }
+.picture :is(.upload, .art) { background: #14161a; color: #f4f3ef; }
 .tools span { margin-right: auto; }
 .tools button { font-weight: var(--font-weight-ui); color: var(--ink); }
 .tools { padding: 6px 10px 6px 20px; position: sticky; top: 0; background: var(--surface); color: var(--secondary-ink); font-size: 14px; z-index: 1; }
+@media (orientation: landscape) {
+  .tools {
+    padding-left: max(20px, calc(env(safe-area-inset-left) + 8px));
+    padding-right: max(10px, calc(env(safe-area-inset-right) + 8px));
+  }
+}
 .content { max-width: 780px; margin: auto; padding: 22px clamp(18px, 5vw, 38px) max(18px, env(safe-area-inset-bottom)); word-break: keep-all; }
 .content h4 { margin: 4px 0 12px; font-size: clamp(22px, 3vw, 28px); letter-spacing: -.03em; line-height: 1.38; color: var(--ink); }
 .body, .person { margin: 8px 0 0; white-space: pre-line; line-height: 1.75; font-size: 16px; }

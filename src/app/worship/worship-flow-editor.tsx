@@ -1,5 +1,6 @@
 "use client";
 
+import { newUuid } from "@/lib/browser-compat";
 import {
   DndContext, DragOverlay, KeyboardSensor, MouseSensor, pointerWithin, TouchSensor,
   useDraggable, useDroppable, useSensor, useSensors, type Active, type CollisionDetection, type DragEndEvent,
@@ -142,7 +143,7 @@ export function WorshipFlowEditor({
   }
 
   function insert(label: string, index = parts.length) {
-    const part = { id: crypto.randomUUID(), label };
+    const part = { id: newUuid(), label };
     commit([...parts.slice(0, index), part, ...parts.slice(index)]);
   }
 

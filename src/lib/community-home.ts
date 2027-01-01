@@ -7,7 +7,9 @@ import {
 } from "./community-calendar";
 import { announcementStatus, validAnnouncementDate } from "./bulletin-announcement-priority";
 import { translatedBulletinRow, translatedText } from "./bulletin-translation";
-import type { BulletinRow } from "./bulletin-content";
+import { bulletinReaderSections, type BulletinRow } from "./bulletin-content";
+import { bulletinApplications, hasBulletinSongs } from "./bulletin-week";
+import type { RecommendationSource } from "./home-recommendation";
 import { validPlan } from "./poster-plan";
 import { suggest, type Theme } from "../app/worship/announcements/slide-design";
 import type { Locale } from "./i18n";
@@ -25,6 +27,7 @@ export type HomeBulletin = {
   title: LocalizedTitle;
   calendar: BulletinCalendarSource | null;
   announcements: PublishedAnnouncement[];
+  recommendation: RecommendationSource | null;
 };
 
 export type HomeEvent = { id: string; date: string; title: LocalizedTitle; time: string; allDay: boolean; location?: LocalizedTitle };
@@ -61,12 +64,22 @@ export function projectHomeBulletin(value: unknown): HomeBulletin | null {
   const date = snapshot.event_date;
   const title = typeof snapshot.title === "string" ? snapshot.title.trim().slice(0, 120) : "";
   const content = publicBulletinContent(snapshot.content);
-  const sermon = content?.sections.find(section => section.title === "예배 순서" && section.visible)?.rows.find(row => row.title === "말씀");
+  const sections = content ? bulletinReaderSections(content) : [];
+  const worship = sections.find(section => section.title === "예배 순서")?.rows ?? [];
+  const sharing = sections.find(section => section.title === "말씀노트")?.rows ?? [];
+  const sermon = worship.find(row => row.title === "말씀");
   const calendar = content ? { date, rows: bulletinCalendarRows(content, date) } : null;
   const announcements = content?.sections.find(section => section.title === "광고" && section.visible)?.rows ?? [];
   return {
     date,
     time: content?.time ?? "",
+    recommendation: content ? {
+      date,
+      sharing: sharing.some(row => row.body.trim()),
+      songs: worship.some(hasBulletinSongs),
+      apply: sharing.some(row => bulletinApplications(row).length > 0),
+      reflect: sharing.some(row => row.title === "묵상하기" && row.body.trim()),
+    } : null,
     title: {
       ko: sermon?.body.trim().slice(0, 120) || title,
       en: (sermon && translatedBulletinRow(sermon, "en").body.trim().slice(0, 120)) || translatedText(title, content?.titleEn, "en"),
