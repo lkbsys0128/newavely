@@ -79,7 +79,7 @@ test("local pipeline renders each original once, encodes all 18000 frames, and n
   const { runInNewContext } = await import("node:vm");
   const code = ts.transpileModule(readFileSync(new URL(base + "pre-service-video.ts", import.meta.url), "utf8"),
     { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const module = { exports: {} }, drawn = [], frames = [], progress = [], originals = [];
+  const loaded = { exports: {} }, drawn = [], frames = [], progress = [], originals = [];
   class FakeVideoFrame {
     constructor(source, {timestamp}) { this.timestamp = timestamp; }
     close() {}
@@ -100,7 +100,7 @@ test("local pipeline renders each original once, encodes all 18000 frames, and n
     close() { this.state = "closed"; }
   }
   const context = {
-    module, exports: module.exports, require: () => ({avcMp4Parts}),
+    module: loaded, exports: loaded.exports, require: () => ({avcMp4Parts}),
     VideoEncoder: FakeEncoder, VideoFrame: FakeVideoFrame, Blob, Uint8Array, ArrayBuffer, DOMException,
     createImageBitmap: async () => ({ close() {} }),
     setTimeout: fn => queueMicrotask(fn),
@@ -111,7 +111,7 @@ test("local pipeline renders each original once, encodes all 18000 frames, and n
     }) },
   };
   runInNewContext(code, context);
-  const make = module.exports.makePreServiceVideo;
+  const make = loaded.exports.makePreServiceVideo;
   const blob = await make({ count: 7, signal: new AbortController().signal,
     drawSlide: async (_canvas, i) => { originals.push(i); return true; },
     progress: n => progress.push(n) });
