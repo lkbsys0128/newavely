@@ -134,7 +134,8 @@ test("setlist permission, revisions, date locks and task state use the same tran
     await db.exec("reset role");
     await db.exec(lyricsMigration);
     const presenceMigration = read("db/162_worship_music_editors.sql");
-    assert.ok(schema.includes(presenceMigration.slice(presenceMigration.indexOf("-- A short lease")).trim()));
+    const presenceBody = schema.split("-- 162_worship_music_editors.sql\n")[1];
+    assert.equal(presenceBody.split(/^-- \d{3}_\w+\.sql$/m)[0].trim(),presenceMigration.split("end $newavely_once$;")[1].trim());
     await db.exec("create schema supabase_migrations; create table supabase_migrations.schema_migrations (name text,version text,statements text[])");
     await db.exec(presenceMigration);
     const first = crypto.randomUUID(), secondTab = crypto.randomUUID(), manager = crypto.randomUUID();

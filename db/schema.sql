@@ -15049,6 +15049,7 @@ $$;
 revoke all on function public.member_profile_card(uuid,text) from public,anon,authenticated,service_role;
 grant execute on function public.member_profile_card(uuid,text) to authenticated;
 
+-- 162_worship_music_editors.sql
 -- A short lease, never a lock. Only the signed-in editor can announce themselves.
 create table app_private.worship_music_editors (
   sunday date not null,
