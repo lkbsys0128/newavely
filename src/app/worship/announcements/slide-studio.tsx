@@ -31,7 +31,7 @@ import { PosterStage } from "./poster-stage";
 import { TeamArchive } from "./team-archive";
 import { posterNames } from "./slide-posters";
 import { summarizeSlide } from "./slide-summary";
-import { pngZip } from "./slide-files";
+import { storedZip } from "@/lib/stored-zip";
 import ui from "./announcement-ui.module.css";
 import css from "./slide-output.module.css";
 import { useUnsavedDraftGuard } from "@/components/use-unsaved-draft-guard";
@@ -332,7 +332,7 @@ export default function SlideStudio({ demo, idea, day, revision, rows, teamArchi
         setStatus(ko ? "검수 완료 · 승인본 파일 다운로드를 요청했습니다. PNG 전체 받기와 주보 대조가 가능합니다." : "Review complete. Approved file download requested. Export PNGs or compare bulletin posters.");
         return;
       }
-      if (all) save(pngZip(files), prefix + ".zip");
+      if (all) save(storedZip(files), prefix + ".zip");
       else save(new Blob([files[0].data], { type: "image/png" }), prefix + "-" + files[0].name);
       setStatus(ko ? "다운로드를 요청했어요." : "Download requested.");
     } catch {

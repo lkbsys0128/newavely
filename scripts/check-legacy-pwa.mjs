@@ -157,6 +157,17 @@ export async function checkLegacyPwa(browser, origin = base) {
     await button("항목 추가").tap();
     await addsOne(button("맨 처음"), 'form[aria-labelledby="cue-editor-title"] li[class*="_sortableCue"]');
 
+    await open("/worship/preview?team=service&view=team&date=2026-12-27", "#worship-song-files");
+    await checkWidths("#worship-song-files header button", 120, 80);
+    const files = page.locator("#worship-song-files");
+    assert.equal(await files.getByRole("button", { name: /가사 TXT$/ }).count(), 4);
+    const [zip] = await Promise.all([
+      page.waitForEvent("download"),
+      files.getByRole("button", { name: "전체 다운로드 (ZIP)" }).tap(),
+    ]);
+    assert.equal(zip.suggestedFilename().normalize("NFC"), "2026-12-27_찬양가사.zip");
+    assert.equal(await zip.failure(), null);
+
     await open("/worship/preview?team=music&view=team", "main");
     await button("콘티 다시 편집").tap();
     await button("파트 추가").tap();
