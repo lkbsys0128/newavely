@@ -184,11 +184,29 @@ async function checkPinnedSidebar(page) {
   await panel.locator(".nav-list").waitFor();
   assert.equal(await pin.getAttribute("aria-pressed"), "true");
   assert.equal(await panel.getAttribute("data-pinned"), "true");
-  assert.ok(await panel.evaluate(el => {
-    const rail = el.getBoundingClientRect();
-    const content = document.querySelector(".page-transition").getBoundingClientRect();
-    return rail.x === 0 && rail.width > 200 && content.left >= rail.right - 1;
-  }), "Pin reserves space beside the page");
+  // Streaming can leave hidden copies of the page in the DOM. Measure the
+  // rendered page (and its actual content), rather than the first DOM match.
+  const geometry = () => {
+    const rail = document.querySelector("#navigation-panel[open][data-pinned=true]");
+    const content = [...document.querySelectorAll(".app-shell .page-transition")].find(el =>
+      el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0);
+    const main = content?.querySelector("main");
+    const shell = rail?.closest(".app-shell");
+    const measure = el => {
+      if (!el) return null;
+      const { left, right, top, width } = el.getBoundingClientRect();
+      return { left, right, top, width };
+    };
+    return { rail: measure(rail), content: measure(content), main: measure(main), shell: measure(shell),
+      viewport: document.documentElement.clientWidth, position: rail ? getComputedStyle(rail).position : null };
+  };
+  const measured = await page.evaluate(geometry);
+  assert.ok(measured.rail && measured.content && measured.shell && measured.main &&
+    measured.position === "fixed" && Math.abs(measured.rail.left) <= 1 && Math.abs(measured.rail.top) <= 1 &&
+    measured.rail.width >= 280 && measured.shell.left >= measured.rail.right - 1 &&
+    measured.content.left >= measured.rail.right - 1 && measured.main.left >= measured.rail.right - 1 &&
+    measured.main.width > measured.viewport / 2,
+  `Pin reserves space beside the page: ${JSON.stringify(measured)}`);
   await panel.locator('a[href="/guide"]').click();
   await at(page, "/guide", "main h1");
   assert.equal(await panel.getAttribute("data-pinned"), "true");

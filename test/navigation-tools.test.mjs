@@ -351,7 +351,7 @@ test("wide pin is opt-in, and notification preferences reuse the signed-in inbox
   assert.match(tools, /aria-pressed=\{pinned\}/);
   assert.match(tools, /if \(!pinned\) closeMenu\(\)/);
   assert.match(menu, /@media \(min-width: 1180px\) and \(min-height: 501px\)/);
-  assert.match(menu, /padding-inline-start: var\(--pinned-sidebar-width\)/);
+  assert.match(menu, /margin-inline-start: var\(--pinned-sidebar-width\)/);
   assert.match(tools, /accountSignedIn && inboxMember \? \(\) => notificationSettings.current\?\.openSettings/);
   const notification = read("../src/components/notification-center.tsx");
   assert.match(notification, /openSettings: \(\) => open\(true\)/);
