@@ -149,3 +149,12 @@ test("authorized studio opens for a saved draft but stays off the public demo an
     if(visible) assert.match($("#approved-slides").text(),/광고 초안.*v2/);
   }
 });
+
+test("only editors can import birthdays and a full week can refresh an existing list",()=>{
+  assert.doesNotMatch(render({editor:false})("body").text(),/adsAddBirthdays|adsRefreshBirthdays/);
+  const rows=Array(50).fill(row);
+  const add=render({rows});
+  assert.ok(add('button:contains("adsAddBirthdays")').is(":disabled"));
+  const edit=render({rows:[{...row,title:"12월 생일 축하"},...rows.slice(1)]});
+  assert.ok(edit('button:contains("adsRefreshBirthdays")').is(":enabled"));
+});
