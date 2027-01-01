@@ -618,6 +618,32 @@ async function checkRotation(page) {
     await dismiss.click();
     await menu.waitFor({ state: "hidden" });
 
+    await rotate(portrait);
+    await visit(page, "/design-preview?view=prayer-reader&edit=1&state=edit", ".prayer-save-bar");
+    const save = page.locator(".prayer-save-bar button[type=submit]");
+    const cancel = page.locator(".prayer-save-bar button[type=button]");
+    const field = page.locator(".prayer-edit-row textarea:visible").first();
+    // A click or scrollIntoView on Save would hide a regression to normal document flow.
+    for (const size of [portrait, landscape, [568, 320], [600, 290], landscape, portrait]) {
+      await rotate(size);
+      for (const fraction of [0, 0.5, 1]) {
+        await page.evaluate(f => window.scrollTo({ top: (document.documentElement.scrollHeight - innerHeight) * f, behavior: "instant" }), fraction);
+        await reachable(save, size);
+        await reachable(cancel, size);
+        if (fraction < 1) {
+          const gap = await save.evaluate(el => innerHeight - el.getBoundingClientRect().bottom);
+          assert.ok(gap <= Math.max(12, size[2]?.bottom || 0) + 1, "Save moved away from the bottom");
+        }
+      }
+      await reachable(page.locator(".prayer-add-row"), size);
+    }
+    await rotate(landscape);
+    for (const overlay of [false, true]) {
+      await checkKeyboardWindow(page, field, save, landscape[0], 180, overlay);
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+      await reachable(save, landscape);
+    }
+
     const reason = 'button[data-attendance-status="excused"]';
     await visit(page, "/design-preview?view=attendance&eventId=worship-0", reason);
     for (const width of [390, 460, 461, 568, 667, 760, 761, 844, 390]) {
