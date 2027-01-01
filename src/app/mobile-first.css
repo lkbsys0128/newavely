@@ -50,7 +50,7 @@
       padding-block-start: 10px;
     }
     .weekly-edition-feature [data-month] .edition-heading { grid-area: 1 / 2; }
-    .weekly-edition-feature [data-month] time { margin-inline-start: auto; text-align: end; text-wrap: balance; }
+    .weekly-edition-feature [data-month] time { margin-inline-start: auto; text-align: end; text-wrap: balance; line-height: 1.4; }
     .weekly-edition-feature [data-month] > svg { grid-area: 1 / 3; }
     .weekly-edition-feature [data-month] .weekly-edition-copy strong { font-size: 1rem; }
     .weekly-edition-feature [data-month] .edition-feature-label,
