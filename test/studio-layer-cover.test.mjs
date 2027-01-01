@@ -13,6 +13,13 @@ const day="2027-01-03";
 const seed={title:"모임",body:"예배 후 신청",url:"",theme:"group",phase:"start",checked:true,composition:"print"};
 const edition={drafts:[seed],original:[seed]};
 
+test("the original and extended photo covers remain selectable together", () => {
+  for (const id of ["friends", "lake", "dove", "hands", "bloom", "city", "bow"]) {
+    assert.ok(scenes.includes(id), id);
+    assert.equal(coverFrame(id, false).cover.scene, id);
+  }
+});
+
 test("layered covers travel with the matched slide in drafts and team files without restoring approval",()=>{
   for (const scene of scenes) {
     const frame=coverFrame(scene,false);

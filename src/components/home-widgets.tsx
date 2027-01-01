@@ -10,7 +10,7 @@ import { formatTurn, rotationCaption, rotationLabels, useRotations, type Rotatio
 import { navMessageKeys } from "@/lib/i18n";
 import type { HomeWidgets } from "@/lib/supabase/home-widgets";
 import { labels } from "@/lib/weekly-worship";
-import { tasksForWorshipView, worshipHref, worshipTeamHomeHref, worshipTeams, type WorshipTeam } from "@/lib/worship-workspaces";
+import { ministryTeamHref, tasksForWorshipView, worshipHref, worshipTeamHomeHref, worshipTeams, type WorshipTeam } from "@/lib/worship-workspaces";
 import styles from "./community-home.module.css";
 
 const optional = {
@@ -170,7 +170,7 @@ export function MinistryWidgets({ teams, attendance, rotations = [] }: { rotatio
       const tasks = tasksForWorshipView(team);
       const Icon = widgetIcons[team];
       return <nav key={team} aria-label={title}>
-        <h2><Link href={worshipTeamHomeHref(team)} prefetch={false}>
+        <h2><Link href={team === "music" ? ministryTeamHref(team) : worshipTeamHomeHref(team)} prefetch={false}>
           <Icon size={18} aria-hidden /><span>{title}</span><ChevronRight size={16} aria-hidden />
         </Link></h2>
         {(tasks.length > 0 || shortcuts.length > 0) && <div>
