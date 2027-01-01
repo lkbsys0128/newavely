@@ -2,6 +2,7 @@ import { checkColdPhoto, checkMediaLoading } from "./check-media-loading.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { checkLegacyPwa } from "./check-legacy-pwa.mjs";
+import { checkP3CompactTargets } from "./check-p3-compact-targets.mjs";
 import { checkProfileNames } from "./check-profile-names.mjs";
 import { base, withRoutingServer } from "./routing-server.mjs";
 import { publicPages, spacePages, gatedPages, redirects, notFoundPages } from "./routing-cases.mjs";
@@ -1299,6 +1300,7 @@ await withRoutingServer(async () => {
   const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE, args: ["--no-sandbox", "--disable-dev-shm-usage"] } : { channel: "chrome" });
   try {
     await checkCompactFilters(browser);
+    await checkP3CompactTargets(browser);
     await checkProfileNames(browser);
     await checkLegacyPwa(browser);
     for (const [width, lang] of [[390, "ko"], [1280, "en"]]) {
