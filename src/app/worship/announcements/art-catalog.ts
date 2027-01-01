@@ -187,7 +187,7 @@ export const catalog = [
   cover(137, 2, "course", "기둥과 간격", "양육강좌 신청", "GROW", "bold", "#381A12", "wine", "b", "split", 82),
   cover(138, 0, "flowers", "나선 계단", "새가족 수료식", "New beginnings", "serif", "#FFF7E5", "cream", "l", "folio", 41),
   cover(139, 2, "scripture", "둥근 창", "오늘의 말씀", "Daily bread", "gowun", "#1E2941", "wine", "r", "script", 42),
-  cover(140, 5, "night", "새벽의 궤적", "송구영신예배", "MIDNIGHT", "bold", "#FFF7E5", "peach", "t", "split", 82),
+  cover(140, 5, "night", "새벽의 궤적", "송구영신예배", "WORSHIP", "bold", "#FFF7E5", "peach", "t", "split", 82),
   cover(141, 4, "group", "스피드 트랙", "러닝 모임", "RUN", "bold", "#102348", "blue", "l", "press", 42),
   cover(142, 0, "sky", "종이 비둘기", "주일예배 환영", "Welcome", "serif", "#FFF7E5", "lime", "r", "script", 42),
   cover(143, 3, "recruit", "핸즈 업", "봉사자 모집", "JOIN US", "dohy", "#141415", "blue", "t", "split", 84),

@@ -3,7 +3,7 @@
 import { newUuid } from "@/lib/browser-compat";
 import { PageShare } from "@/components/prayer-share";
 
-import { ArrowDown, ArrowUp, Check, Copy, ExternalLink, Pencil, Plus, Save, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronDown, Copy, ExternalLink, Music2, Pencil, Plus, Save, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
@@ -255,6 +255,22 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
       save(button instanceof HTMLButtonElement && button.value === "ready");
     }}>
       <fieldset disabled={pending} className={css.fieldset}>
+        <div className={css.responsePicker}>
+          <div className={css.responseControl}>
+            <Music2 size={19} aria-hidden />
+            <select size={1} value="" aria-label={t("worshipMusicPostSermon")} disabled={full}
+              onChange={event => chooseResponse(event.target.value)}>
+              <option value="" disabled>{t(response ? "worshipResponseChange" : "worshipResponsePick")}</option>
+              <option value="new-response">{t("worshipResponseNew")}</option>
+              {candidates.map(({ id, song, index }) => <option key={id} value={id}>
+                {index + 1}. {song.title.trim()}{song.key.trim() && ` (${song.key.trim()})`}
+              </option>)}
+            </select>
+            <ChevronDown size={18} aria-hidden />
+          </div>
+          {response && <strong className={css.responseCurrent}>{worshipSongTitle(response.song.title) || t("worshipMusicUntitled")}</strong>}
+          <span role="status" className={css.responseNotice}>{full ? t("worshipSongArchiveLimit") : responseNotice}</span>
+        </div>
         <WorshipArchivePicker preview={preview} canAdd={rows.length < worshipSongLimit} onPick={appendSong} />
         <ol className={css.songs}>
           {rows.map(({ id, song }, index) => <li key={id}>
@@ -305,16 +321,7 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
         </ol>
         <div className={css.addSongs}>
           <button type="button" className={`secondary-button ${css.textButton}`} disabled={rows.length >= worshipSongLimit} onClick={() => appendSong(emptyWorshipSong())}><Plus size={15} aria-hidden />{t("worshipMusicAdd")}</button>
-          <select value="" aria-label={t("worshipMusicPostSermon")} disabled={full}
-            onChange={event => chooseResponse(event.target.value)}>
-            <option value="" disabled>{t(response ? "worshipResponseChange" : "worshipResponsePick")}</option>
-            <option value="new-response">{t("worshipResponseNew")}</option>
-            {candidates.map(({ id, song, index }) => <option key={id} value={id}>
-              {index + 1}. {song.title.trim()}{song.key.trim() && ` (${song.key.trim()})`}
-            </option>)}
-          </select>
         </div>
-        <span role="status" className={css.responseNotice}>{full ? t("worshipSongArchiveLimit") : responseNotice}</span>
         <label>{t("worshipMusicMemo")}<textarea rows={2} value={memo} maxLength={1000} onChange={event => {
           setMemo(event.target.value); onChange(true, true);
         }} /></label>

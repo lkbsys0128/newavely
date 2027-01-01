@@ -32,11 +32,12 @@ const pending = guide("교적 연결", "Membership",
   ["기다리는 동안", "메뉴에서 주보, 오늘의 기도회, 중보기도 요청을 이용할 수 있어요.", "While you wait", "Open the bulletin, prayer meeting or prayer request from the menu."]);
 const guides = {
   "/": guide("홈", "Home",
-    ["오늘의 제안", "날짜 아래 엽서를 눌러 짧게 적어 보세요. 엽서는 시애틀 자정에 바뀌고 메모는 저장되지 않아요. 연결할 자료가 있으면 엽서 안에 이번 주 바로가기도 보여요.", "For today", "Tap the postcard below the date to write a temporary note. A new card appears at midnight in Seattle. Look inside for this week’s activity when available."],
+    ["오늘의 제안", "날짜 아래 엽서를 눌러 짧게 적어 보세요. 엽서는 시애틀 자정에 바뀌고 메모는 저장되지 않아요. 중보기도 엽서에서는 순원이 공유한 기도제목도 열어 볼 수 있어요.", "For today", "Tap the postcard below the date to write a temporary note. A new card appears at midnight in Seattle. The prayer postcard also lets you read requests shared by your group."],
     ["이번 주 소식", "주보를 열어 예배 순서와 광고를 읽고, 다가오는 일정과 이번 달 생일을 살펴보세요. 일정과 한마디는 제목을 눌러 접을 수 있어요.", "This week", "Open the bulletin for the service order and news. Check events and birthdays. Tap the headings to collapse events and community notes."],
     ["위젯 편집", "날짜 옆의 네 칸 아이콘으로 ‘오늘의 제안’ 등 홈에 표시할 항목을 선택하세요. ‘기본값 복원’으로 처음 구성으로 돌아갈 수 있어요.", "Edit widgets", "Use the grid icon by the date to choose which widgets appear, including For today. Restore defaults returns to the original selection."]),
   "/week-preview": guide("한 주 미리보기", "A week at Newave",
     ["요일 선택", "요일을 바꿔 오늘의 엽서를 열어 보세요. 화요일과 토요일에는 엽서 안의 바로가기로 찬양 목록을 열 수 있어요.", "Choose a day", "Switch days to open a different postcard. On Tuesday and Saturday, the shortcut inside the postcard opens the songs."],
+    ["중보기도 엽서", "예시 주간의 일요일이나 토요일 엽서에서 순 기도제목을 열어 보세요. 엽서로 돌아오면 쓰던 메모가 그대로 남아요.", "Prayer postcard", "Open Sunday’s or Saturday’s postcard to read fictional group requests. Return to the postcard to continue your draft."],
     ["적용 질문", "목요일을 눌러 답변을 연습해 보세요. 예시 화면에서 입력한 내용은 새로고침하면 사라져요.", "Try a response", "Select Thursday to try an application question. Reloading the example clears your answer."]),
   "/guide": guide("처음 이용 안내", "Getting started",
     ["주제별로 보기", "궁금한 항목을 펼쳐 설명과 예시 화면을 확인하세요.", "Browse topics", "Expand a topic for instructions and examples."],
