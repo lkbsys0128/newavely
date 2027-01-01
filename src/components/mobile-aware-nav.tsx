@@ -88,7 +88,7 @@ function NavigationList({ items, onNavigate, date, task }: NavProps & { date?: s
   const showWeeklyPrep = canViewWorshipOverview || weeklyTeams.length > 0 || hostDuties.length > 0;
   // Music shares its existing workspace. Only the weekly entry marks that route as current.
   const spaceTeams = visibleTeams.filter(team => team === "music" || tasksForWorshipView(team).length === 0);
-  const inMinistryTeam = spaceTeams.some(team => pathname === ministryTeamHref(team));
+  const inMinistryTeam = !activeTeam && spaceTeams.some(team => pathname === ministryTeamHref(team));
   const worshipDay = activeHref === "/worship" || inMinistryTeam || activeHref === "/sermons" ? date : undefined;
   const sections = groupNavItems(items);
 
@@ -108,7 +108,7 @@ function NavigationList({ items, onNavigate, date, task }: NavProps & { date?: s
     const title = t(worshipTeams[team].title);
     const prep = destination === "prep";
     const href = worshipTeamHomeHref(team, worshipDay);
-    const current = prep ? activeTeam === team : pathname === ministryTeamHref(team);
+    const current = prep ? activeTeam === team : !activeTeam && pathname === ministryTeamHref(team);
     return (
       <Link key={team} href={href} aria-current={current ? "page" : undefined}
         aria-label={prep ? t("wwTeamPrepLink").replace("{team}", title) : undefined}
@@ -142,7 +142,7 @@ function NavigationList({ items, onNavigate, date, task }: NavProps & { date?: s
           {section.id === "ministry" && (showWeeklyPrep || spaceTeams.length > 0) && (
             <div key={pathname}>
               {showWeeklyPrep && <MinistryDisclosure className="nav-worship-teams" icon={ListChecks}
-                label={t("wwWeeklyPrep")} active={activeHref === "/worship"}>
+                label={t("wwWeeklyPrep")} active={activeHref === "/worship" && !inMinistryTeam}>
                 <div className="nav-worship-team-links">
                   {canViewWorshipOverview && <Link className="nav-worship-overview"
                     href={worshipHref({}, worshipDay)} aria-current={activeHref === "/worship" && !activeTeam && !activeHost && pathname !== "/worship/cue" ? "page" : undefined}

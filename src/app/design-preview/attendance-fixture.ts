@@ -19,7 +19,7 @@ export function makeAttendanceDesignFixture(state?: string, eventId?: string): A
     baptismStatus: "", present: index !== 1, careFollowups: [],
     attendanceHistory: attendanceEvents.filter((_, eventIndex) => (index + eventIndex) % 3 !== 2).map((event, eventIndex) => ({
       eventId: event.id, eventDate: event.eventDate, title: event.title,
-      status: index === 1 && eventIndex === 0 ? "excused" : "present",
+      status: index === 1 && eventIndex === 0 ? "excused" : index === 0 && event.id === "group-0" ? "absent" : "present",
       note: index === 1 && eventIndex === 0 ? "합성 데이터 · 가족 일정" : "",
       excuseStartDate: "", excuseEndDate: "",
     })),

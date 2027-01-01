@@ -99,6 +99,8 @@ export function CommunityHome({
 
         {edition && announcements.length > 0 && <WeeklyWave day={edition.date} items={announcements} bulletinHref={bulletinHref} />}
 
+        <MinistryWidgets rotations={settings.activeRotations} teams={activeTeams} attendance={activeAttendance} />
+
         {(showAgenda || showBirthdays) && <div className={styles.dates} data-pair={showAgenda && showBirthdays}>
           {showAgenda && <section className={styles.agenda} aria-labelledby="home-agenda-title">
             <h2 id="home-agenda-title" className={styles.sectionHeading}>
@@ -137,7 +139,6 @@ export function CommunityHome({
         </nav>}
       </div>
 
-      <MinistryWidgets rotations={settings.activeRotations} teams={activeTeams} attendance={activeAttendance} />
 
       {visible("notes") && <div className={styles.notes}>
         <MemberStatusBoard messages={notes} recent readOnly />

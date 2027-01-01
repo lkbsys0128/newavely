@@ -276,7 +276,7 @@ test("menu keeps the current account and preference controls", () => {
   for (const tag of ["LanguageToggle", "ThemeToggle", "PersonalSeasonalControl", "SeasonalThemeControl"]) {
     assert.match(tools, new RegExp(`<${tag} compact`));
   }
-  assert.match(tools, /canManageSeasonal && <SeasonalThemeControl/);
+  assert.match(tools, /canManageSeasonal && <div className="nav-preference nav-site-season"[\s\S]*?<SeasonalThemeControl compact/);
   assert.match(tools, /signedIn \? <SignOutButton enabled=\{authEnabled\} compact/);
   assert.match(tools, /href="\/#sign-in"/);
   assert.match(tools, /<PageHelp items=\{visibleItems\} signedIn=\{accountSignedIn\} closeMenu=\{closeMenu\}/);

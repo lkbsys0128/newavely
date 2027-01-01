@@ -137,7 +137,7 @@ type AppDataProps = {
   globalStats?: GlobalAppStats;
 };
 
-type AttendanceFilter = "all" | "present" | "absent" | "excused";
+type AttendanceFilter = "all" | "present" | "absent" | "excused" | "unrecorded";
 
 const communityLeaderRoleLabels = {
   clergy: "교역자",
@@ -2272,7 +2272,7 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
       <ActionMessage state={syncState} />
 
       <PageViews defaultView="new-family-roster" views={[
-        { id: "new-family-roster", label: "viewApplications" },
+        { id: "new-family-roster", label: "uiFamilyRoster" },
         ...(canManageNewFamily ? [{ id: "new-family-graduates", label: "viewGraduates" as const }] : []),
         { id: "new-family-insights", label: "viewStatistics" },
         { id: "new-family-sync", label: "viewSync", navigation: false },
@@ -2343,31 +2343,7 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
       </PageView>
 
       <PageView view="new-family-roster">
-      <section className="panel new-family-stage-panel" aria-label={t("newFamilyStage")} lang={locale}>
-        <button
-          data-stage="all"
-          className={`new-family-stage-chip ${statusFilter === "all" ? "is-active" : ""}`}
-          aria-pressed={statusFilter === "all"}
-          type="button"
-          onClick={() => filterByStatus("all")}
-        >
-          <span>{t("newFamilyAll")}</span>
-          <strong>{newFamilyApplicants.length}</strong>
-        </button>
-        {newFamilyStatusOrder.map((status) => (
-          <button
-            data-stage={status}
-            className={`new-family-stage-chip ${statusFilter === status ? "is-active" : ""} ${status}`}
-            aria-pressed={statusFilter === status}
-            type="button"
-            key={status}
-            onClick={() => filterByStatus(status)}
-          >
-            <span>{t(newFamilyStatusLabels[status])}</span>
-            <strong>{statusCounts[status]}</strong>
-          </button>
-        ))}
-      </section>
+      <div className="p1-new-family-controls">
       <section className="new-family-filter-panel" aria-label={t("newFamilyFilters")} data-filtered={statusFilter !== "all" || sortBy !== "latest"} lang={locale}>
         <label className="new-family-control">
           <span>{t("viewMemberSearch")}</span>
@@ -2411,6 +2387,32 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
         </ActionOptions>
       </section>
 
+      <section className="panel new-family-stage-panel" aria-label={t("newFamilyStage")} lang={locale}>
+        <button
+          data-stage="all"
+          className={`new-family-stage-chip ${statusFilter === "all" ? "is-active" : ""}`}
+          aria-pressed={statusFilter === "all"}
+          type="button"
+          onClick={() => filterByStatus("all")}
+        >
+          <span>{t("newFamilyAll")}</span>
+          <strong>{newFamilyApplicants.length}</strong>
+        </button>
+        {newFamilyStatusOrder.map((status) => (
+          <button
+            data-stage={status}
+            className={`new-family-stage-chip ${statusFilter === status ? "is-active" : ""} ${status}`}
+            aria-pressed={statusFilter === status}
+            type="button"
+            key={status}
+            onClick={() => filterByStatus(status)}
+          >
+            <span>{t(newFamilyStatusLabels[status])}</span>
+            <strong>{statusCounts[status]}</strong>
+          </button>
+        ))}
+      </section>
+      </div>
       <section className="new-family-roster-layout" id="new-family-roster" aria-label={t("viewApplications")} lang={locale}>
         <div className="new-family-roster-bar">
           <span role="status">{statusFilter !== "all" && `${t(newFamilyStatusLabels[statusFilter])} · `}{t("newFamilyResults")} {visibleApplicants.length}</span>
@@ -2426,6 +2428,7 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
             </nav>
           ) : null}
         </div>
+        {latestSync && <p className="meta p1-new-family-sync">{t("uiFamilySync")} · {formatShortDateTime(latestSync)}</p>}
         {pageApplicants.length === 0 ? (
           <div className="empty-table-state">
             <strong>{t(newFamilyApplicants.length === 0 ? "newFamilyEmpty" : "newFamilyNoMatches")}</strong>
@@ -3031,8 +3034,9 @@ export function AttendanceManager({
     const matchesGroup =
       attendanceGroupId === "all" ||
       (attendanceGroupId === "unassigned" ? !member.groupId : member.groupId === attendanceGroupId);
+    if (attendanceFilter === "unrecorded") return matchesQuery && matchesGroup && Boolean(attendanceEventId) && expectsAttendance(member, attendanceDate) && !member.attendanceHistory.some(record => record.eventId === attendanceEventId);
     if (attendanceFilter === "present") return matchesQuery && matchesGroup && status === "present";
-    if (attendanceFilter === "absent") return matchesQuery && matchesGroup && status === "absent" && expectsAttendance(member, attendanceDate);
+    if (attendanceFilter === "absent") return matchesQuery && matchesGroup && status === "absent" && member.attendanceHistory.some(record => record.eventId === attendanceEventId) && expectsAttendance(member, attendanceDate);
     if (attendanceFilter === "excused") return matchesQuery && matchesGroup && status === "excused";
     return matchesQuery && matchesGroup;
   });
@@ -3089,8 +3093,13 @@ export function AttendanceManager({
     const presentCount = statuses.filter((item) => item.status === "present").length;
     return { member, missedCount, presentCount, statuses };
   });
+  const unrecorded = (member: Member, event: AttendanceEvent) => !member.attendanceHistory.some(record => record.eventId === event.id);
+  const unrecordedCount = attendanceOverviewRows.filter(({ member, statuses }) =>
+    statuses.some(({ event }) => unrecorded(member, event) && expectsAttendance(member, event.eventDate))).length;
   const filteredOverviewRows = attendanceOverviewRows.filter(({ member, statuses }) =>
-    attendanceFilter === "all" || statuses.some(({ status, event }) => status === attendanceFilter && (status !== "absent" || expectsAttendance(member, event.eventDate))));
+    attendanceFilter === "all" || statuses.some(({ status, event }) => attendanceFilter === "unrecorded"
+      ? unrecorded(member, event) && expectsAttendance(member, event.eventDate)
+      : status === attendanceFilter && (status !== "absent" || (!unrecorded(member,event) && expectsAttendance(member, event.eventDate)))));
   const memberDate = attendanceMemberModal?.memberDate;
   const modalEvents = memberDate ? attendanceEvents.filter(event => event.eventDate === memberDate &&
     (event.title === "주일 예배" || event.title === "순모임")) : attendanceCheckEvents;
@@ -3543,7 +3552,7 @@ export function AttendanceManager({
         </div>
         {!isWelcomeAttendanceOnly && attendanceEvents.length > 0 && <details className={attendanceCss.dateSearch}
           onToggle={event => setSessionMenuOpen(event.currentTarget.open)}>
-          <summary>{t(hasExplicitAttendanceSelection ? "atSearchOptions" : "atDateSearch")}<ChevronRight size={17} aria-hidden /></summary>
+          <summary>{t(hasExplicitAttendanceSelection ? "uiAtSessionSettings" : "atDateSearch")}<ChevronRight size={17} aria-hidden /></summary>
           <div className={`attendance-check-toolbar ${attendanceCss.checkToolbar}`}>
             <label>{t("atDateSearch")}
               <input type="search" placeholder={today.slice(0, 7)} value={eventSearchQuery} onChange={(event) => setEventSearchQuery(event.target.value)} />
@@ -3573,7 +3582,7 @@ export function AttendanceManager({
         {!isWelcomeAttendanceOnly && hasExplicitAttendanceSelection ? (
           <div className="attendance-check-controls">
             <div className="segmented">
-              {(["all", "present", "absent", "excused"] as const).map((filter) => (
+              {(["all", "unrecorded", "present", "absent", "excused"] as const).map((filter) => (
                 <button
                   className={`segment ${attendanceFilter === filter ? "active" : ""}`}
                   aria-pressed={attendanceFilter === filter}
@@ -3581,11 +3590,12 @@ export function AttendanceManager({
                   onClick={() => setAttendanceFilter(filter)}
                   type="button"
                 >
-                  {t(filter === "all" ? "atAll" : checkStatusLabels[filter])}
+                  {t(filter === "all" ? "atAll" : filter === "unrecorded" ? "uiAtUnrecorded" : checkStatusLabels[filter])}
                 </button>
               ))}
             </div>
             {rosterRefresh}
+            {attendanceOverviewEvents.length > 0 && <p className="attendance-unrecorded-count" role="status">{t("uiAtUnrecordedHint").replace("{count}", String(unrecordedCount))}</p>}
           </div>
         ) : null}
         {!welcomeDesk && attendanceEvents.length === 0 ? (
@@ -3642,7 +3652,7 @@ export function AttendanceManager({
                     onOpen={() => setAttendanceMemberModal({ memberId: member.id, mode: "menu" })} />
                   {statuses.map(({ event, status }) => (
                     <AttendanceStatusButton key={event.id} memberName={member.displayName} event={event} status={status}
-                      className={`snapshot-status snapshot-status-button ${status}`} expected={expectsAttendance(member, event.eventDate)} canChange={canManageAttendance}
+                      className={`snapshot-status snapshot-status-button ${status}`} unrecorded={unrecorded(member,event)} expected={expectsAttendance(member, event.eventDate)} canChange={canManageAttendance}
                       pending={pendingAttendanceMembers.has(member.id) || isRefreshingRoster}
                       onOpenReason={() => setAttendanceMemberModal({ memberId: member.id, mode: "menu", focusEventId: event.id })}
                       onToggle={() => handleToggleAttendanceEvent(member, event, status !== "present")} />
@@ -3967,7 +3977,7 @@ function AttendanceRow({
           return (
             <div className={`attendance-type-action ${eventStatus}`} key={event.id}>
               <div className="attendance-type-action-main">
-                <AttendanceStatusButton memberName={member.displayName} event={event} status={eventStatus} expected={expectsAttendance(member, event.eventDate)} showEvent
+                <AttendanceStatusButton memberName={member.displayName} event={event} status={eventStatus} expected={expectsAttendance(member, event.eventDate)} unrecorded={!member.attendanceHistory.some(record => record.eventId === event.id)} showEvent
                   className={`attendance-toggle ${eventStatus}`} canChange={canManageAttendance} pending={isPending}
                   onOpenReason={() => onOpen(event.id)} onToggle={() => onToggleEvent(event, eventStatus !== "present")} />
               </div>

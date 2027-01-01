@@ -341,7 +341,7 @@ test("attendance home widget uses existing navigation and role grants without fe
     assert.deepEqual(await render(role), { card: 1, toggle: 1, links: checkLinks });
   }
   assert.deepEqual(await render("member", ["attendanceCheck"]), { card: 1, toggle: 1, links: checkLinks });
-  const extras = ["/attendance", "출석", "/attendance#attendance-checklist", "예배 추가 출석", "/attendance#attendance-stats", "통계"];
+  const extras = ["/attendance", "출석", "/attendance?focus=extras", "예배 추가 출석", "/attendance#attendance-stats", "통계"];
   assert.deepEqual(await render("welcome"), { card: 1, toggle: 1, links: extras });
   assert.deepEqual(await render("member", ["attendanceManage"]), { card: 1, toggle: 1, links: extras });
   for (const role of [null, "member"]) assert.deepEqual(await render(role), { card: 0, toggle: 0, links: [] });

@@ -401,3 +401,12 @@
 @media (max-width:640px) {
   .carryDialog { margin:auto auto 0; border-radius:18px 18px 0 0; }
 }
+
+
+.note summary { cursor:pointer; display:flex; align-items:center; gap:6px; min-height:44px; color:var(--accent); }
+.note p { margin:0 0 8px; white-space:pre-wrap; }
+.row[data-selected-cue=true] { outline:2px solid var(--accent); outline-offset:-2px; background:var(--interaction-selected); }
+.cueNavigator { display:flex; align-items:end; gap:6px; flex-wrap:wrap; padding:12px 0; border-block:1px solid var(--line); }
+.cueNavigator label { display:grid; gap:6px; flex:1 1 180px; min-width:0; font-size:var(--ui-meta-size); }
+.cueNavigator select { min-height:44px; min-width:0; width:100%; }
+.cueNavigator button { min-width:44px; min-height:44px; display:grid; place-items:center; color:var(--accent); background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-control); }

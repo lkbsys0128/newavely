@@ -59,7 +59,7 @@ test("personal theme choices override defaults without granting global write acc
   }
   const nav = readFileSync(new URL("../src/components/navigation-tools.tsx", import.meta.url), "utf8");
   assert.match(nav, /<PersonalSeasonalControl compact \/>/);
-  assert.match(nav, /canManageSeasonal && <SeasonalThemeControl/);
+  assert.match(nav, /canManageSeasonal && <div className="nav-preference nav-site-season"[\s\S]*?<SeasonalThemeControl compact/);
   const personalControl = component.slice(component.indexOf("export function PersonalSeasonalControl"));
   assert.doesNotMatch(personalControl, /saveSeasonalSetting/);
   assert.match(personalControl, /disabled=\{excluded\}/);

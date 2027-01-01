@@ -247,3 +247,26 @@
 .person strong:has(+ .attendanceMark) { flex-shrink: 0; }
 .groupAverage { margin-top: 3px; }
 .groupAverage strong { color: var(--accent); font-variant-numeric: tabular-nums; }
+
+
+.attendanceTools > summary { cursor: pointer; color: var(--accent); font-weight: var(--font-weight-ui); min-height: 44px; align-content: center; overflow-wrap: anywhere; }
+.attendanceTools[open] > summary { margin-bottom: 12px; }
+.groupSlot { min-width: 0; }
+.mobileGroupSelect { display: none; }
+@container (max-width: 740px) {
+  .mobileGroupSelect { display: grid; gap: 6px; margin-bottom: 16px; font-size: var(--ui-meta-size); }
+  .groupSlot[data-mobile-hidden=true] { display: none; }
+  .page .save { position: sticky; bottom: 0; z-index: 4; flex-wrap: wrap; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  .page .save small { max-width: none; }
+  .save .tools { flex-wrap: wrap; flex-shrink: 1; margin-inline-start: auto; }
+}
+@media (max-height: 480px) { .page .save { position: static; } }
+:global(html[data-keyboard]) .page .save { position: static; }
+/* The narrow selector also works in the legacy viewport fallback. Keep the
+   existing non-sticky save bar on browsers without container queries. */
+@supports not (container-type: inline-size) {
+  @media (max-width: 740px) {
+    .mobileGroupSelect { display: grid; gap: 6px; margin-bottom: 16px; font-size: var(--ui-meta-size); }
+    .groupSlot[data-mobile-hidden=true] { display: none; }
+  }
+}
