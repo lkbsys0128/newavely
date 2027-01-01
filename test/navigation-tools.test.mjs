@@ -113,8 +113,8 @@ test("home is first and ministry links and weekly disclosure follow current acce
   const { MobileAwareNav } = appModuleLoader({ mocks: {
     "next/navigation": { usePathname: () => pathname, useSearchParams: () => new URLSearchParams(search) },
   } })("src/components/mobile-aware-nav.tsx");
-  const menuFor = (role, access = [], teams = [], duties = []) => load(renderToStaticMarkup(createElement(MobileAwareNav, {
-    items: getVisibleNavItems(role, access, false, teams, duties), onNavigate() {},
+  const menuFor = (role, access = [], teams = [], duties = [], shared = false) => load(renderToStaticMarkup(createElement(MobileAwareNav, {
+    items: getVisibleNavItems(role, access, false, teams, duties, shared), onNavigate() {},
   })));
   const hrefs = (menu, selector) => menu(selector).map((_, link) => menu(link).attr("href")).get();
   const weeklyTeams = ["music", "service"];
@@ -169,7 +169,10 @@ test("home is first and ministry links and weekly disclosure follow current acce
   assert.deepEqual(hrefs(menuFor("member", [], ["music"]), ".nav-ministry-teams a"), ["/worship/teams/music"]);
   assert.deepEqual(hrefs(menuFor("member", [], ["welcome"]), ".nav-ministry-teams a"), ["/ministry/welcome"]);
   assert.deepEqual(hrefs(assigned, ".nav-worship-teams a"), ["/worship", "/worship/cue", "/worship/teams/music"]);
-  assert.equal(menuFor("member", [], ["welcome"])(".nav-worship-teams").length, 0);
+  assert.deepEqual(hrefs(menuFor("member", [], ["welcome"]), ".nav-worship-teams a"), ["/worship", "/worship/cue"]);
+  assert.deepEqual(hrefs(menuFor("member", [], [], [], true), ".nav-worship-teams a"), ["/worship", "/worship/cue"]);
+  assert.deepEqual(hrefs(menuFor("member", ["pastoral"], [], [], true), ".nav-worship-teams a"), ["/worship", "/worship/cue"]);
+  for (const team of ["groups", "admin"]) assert.deepEqual(hrefs(menuFor("member", [], [team]), ".nav-worship-teams a"), ["/worship", "/worship/cue"]);
   const service = menuFor("member", [], ["service"]);
   assert.deepEqual(hrefs(service, ".nav-worship-teams a"), ["/worship", "/worship/cue", "/worship/teams/service"]);
   assert.equal(service(".nav-ministry-pages").length, 0);

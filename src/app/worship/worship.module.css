@@ -958,3 +958,19 @@ a.workspaceLink:hover { background: var(--interaction-hover); }
     word-break: normal;
   }
 }
+
+/* Shared worship dashboard: static status rows, not inaccessible task links. */
+.sharedTask {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 50px;
+  padding: 7px 4px;
+  border-block-end: 1px solid var(--line);
+  color: var(--ink);
+}
+.sharedTask > small { flex-shrink: 0; text-align: end; }
+.sharedTask > strong { font-weight: var(--font-weight-ui); }
+a.sharedTask:hover { background: var(--interaction-hover); }
+.progressCard progress { width: 100%; accent-color: var(--accent); }

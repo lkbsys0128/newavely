@@ -147,6 +147,40 @@ async function checkDock(page) {
   }
 }
 
+async function checkSharedWorshipPreview(page, mobile) {
+  const path = "/worship/preview?view=shared&first=1";
+  await visit(page, path, "main progress");
+  const dashboard = page.getByRole("heading", { name: mobile ? "예배 준비 대시보드" : "Worship prep dashboard", exact: true });
+  await dashboard.waitFor();
+  const main = page.locator("main");
+  await main.getByText(mobile ? "열람 전용" : "View only", { exact: true }).waitFor();
+  const progress = main.getByRole("progressbar");
+  assert.equal(await progress.getAttribute("max"), "7");
+  assert.equal(await progress.getAttribute("value"), "3");
+  const cue = main.getByRole("link", { name: mobile ? "예배 큐시트" : "Service cue sheet", exact: true });
+  const cuePath = await cue.getAttribute("href");
+  assert.match(cuePath, /^\/worship\/preview\?.*view=shared.*cue=1.*date=/);
+  if (mobile) {
+    const box = await cue.boundingBox();
+    assert.ok(box && box.height >= 44 && box.x >= 0 && box.x + box.width <= page.viewportSize().width,
+      "Shared dashboard cue link must be a reachable touch target");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "Shared dashboard must not overflow horizontally");
+  }
+  await cue.click();
+  await at(page, cuePath, "main #worship-cueClosing");
+  const closing = main.getByRole("heading", { name: mobile ? "예배 후 광고 및 공동체 모임" : "Closing announcements & gathering", exact: true });
+  await closing.waitFor();
+  assert.equal(await main.getByRole("button", { name: /^(큐시트 편집|Edit cue sheet|담당자별 보기 편집|Edit assignment views)$/ }).count(), 0);
+  assert.equal(await main.getByRole("link", { name: /^(지난 주일|Previous Sunday|다음 주일|Next Sunday)$/ }).count(), 0);
+  if (mobile) assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "Shared cue sheet must not overflow horizontally");
+  await main.getByRole("button", { name: mobile ? "다음 순서" : "Next cue", exact: true }).click();
+  await main.locator("li[data-selected-cue=true]").waitFor();
+  assert.equal(await main.locator("li[data-selected-cue=true]").getAttribute("id"), "worship-cuePrepare");
+  await main.getByRole("link", { name: mobile ? "전체 진행상황" : "All progress", exact: true }).click();
+  await at(page, path, "main progress");
+  console.log("Shared worship preview passed:", page.viewportSize().width, mobile ? "ko" : "en");
+}
+
 async function checkPersistentDock(page) {
   await visit(page, "/guide", "main h1");
   await page.addStyleTag({ content: "nextjs-portal { display: none !important }" });
@@ -1501,6 +1535,7 @@ await withRoutingServer(async () => {
         await checkGroupListReturn(page);
         await checkWorkspaceTabs(page);
         await checkGraduationDraft(page);
+        await checkSharedWorshipPreview(page, mobile);
         await checkMyCues(page);
         await checkCueDraftPreview(page, mobile);
         await checkSavedRosterProposal(page, mobile);
