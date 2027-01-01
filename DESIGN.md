@@ -585,6 +585,14 @@ Sections 1-16 preserve the adopted source guide. This section records how it map
 - Unsaved editors use the shared draft-navigation guard for internal links, browser history and reload/close. Do not store private drafts for this guard. In-place tabs, same-page anchors and explicit editor save/discard actions retain their own behavior.
 - Apple HIG is a design reference for the web/PWA, not a claim of native Dynamic Type or VoiceOver certification.
 
+### Navigation continuity (P6)
+
+- Primary mobile destinations remain visible while scrolling on ordinary screens. Keep the established exclusions for a keyboard, short landscape, open dialog or active editor; match the dock clearance and seasonal scene offset to its actual text-size tier.
+- Preserve directory filters, selected group and scroll when a user follows a member detail link and returns in the same tab. New-family in-place details already keep their roster controls mounted. Keep return state short-lived, scoped to the account and role, and only in tab memory; never send search text to the URL, browser storage, server or logs. Deep links and reloads retain their existing default behavior.
+- Use the permitted menu registry for a concise current-location line on operations and ministry pages and reveal the active item when the menu opens. Existing server-side access checks still decide which pages are available.
+- The environment settings disclosure includes a direct notification-settings action for registered users, reusing the existing inbox and push controls. Language, appearance and text-size choices keep their existing preference scope.
+- On tablets the menu uses 44px touch rows. On windows at least 1180 × 501 CSS px, users may explicitly pin a 288px leading sidebar for the current session. Content reflows next to it. Closing, resizing below the threshold or signing out removes the pin. Narrower and legacy browsers retain the existing overlay. No new prefetch or data requests are introduced by pinning.
+
 ### Required regression checks
 
 Use `npm run typecheck`, `npm test`, scoped ESLint (or `npm run lint:changed` after commit), and `npm run build`. `test/quiet-wave.test.mjs` checks date boundaries, public-only projection, empty/error states, signatures and document ownership. `test/christmas-theme.test.mjs` retains seasonal timing, settings, assets, motion and contrast coverage.

@@ -1102,7 +1102,9 @@ html:has(.mx-notes[open]) { overflow: hidden; }
     overflow-wrap: anywhere;
   }
   .mx-bottom [aria-current] {
-    color: var(--accent);
+    color: var(--interaction-ink);
+    font-weight: var(--font-weight-ui);
+    box-shadow: inset 0 3px var(--interaction-border);
   }
   body:has(
       [data-editor-active="true"],
