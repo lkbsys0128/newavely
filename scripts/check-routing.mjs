@@ -184,7 +184,7 @@ async function checkMyCues(page) {
 }
 
 async function checkSavedRosterProposal(page, mobile) {
-  const path = "/worship/preview?first=1&pending=1&view=editor&task=script";
+  const path = "/worship/preview?task=script&first=1&pending=1&view=editor";
   const generate = page.getByRole("button", { name: mobile ? "AI로 대본 만들기" : "Write script with AI", exact: true });
   await visit(page, path, "main");
   await generate.click();
