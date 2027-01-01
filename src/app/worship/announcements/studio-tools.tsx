@@ -5,6 +5,7 @@ import { ExternalLink, Sparkles } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import type { Slide } from "./slide-design";
 import { frameWidth, initialFrame, layers, typefaces, type Frame, type Layer, type TextBlock } from "./free-layout";
+import { coverFrame } from "./layer-cover";
 import { miriLink, miriStart } from "./miri-link";
 import { PosterPreview } from "./poster-preview";
 import { suggestSlideCopy } from "./slide-copy-action";
@@ -61,7 +62,8 @@ export function Handles({slide,edit,layer,choose}:Tools) {
 }
 
 export function TypeTools({slide,edit,layer,choose,large}:Tools & {large:boolean}) {
-  const ko=useLanguage().locale==="ko";
+  const {locale,t}=useLanguage();
+  const ko=locale==="ko";
   const frame=slide.frame;
   if (!frame) return <div className={css.tool}>
     <p>{ko?"현재는 서식에 맞춰 자동 배치합니다. 자유 배치에서는 제목과 본문을 각각 움직이고 글꼴을 바꿀 수 있어요.":
@@ -99,8 +101,8 @@ export function TypeTools({slide,edit,layer,choose,large}:Tools & {large:boolean
     <label className={css.check}><input type="checkbox" checked={block.centered}
       onChange={e=>patch({centered:e.target.checked})}/>{ko?"가운데 정렬":"Centre text"}</label>
     <div className={css.actions}>
-      <button type="button" className={ui.textAction} onClick={()=>patch(initialFrame(slide,large)[layer])}>{ko?"이 영역 초기화":"Reset block"}</button>
-      <button type="button" className={ui.textAction} onClick={()=>edit({frame:undefined})}>{ko?"서식 자동 배치로 복귀":"Restore template layout"}</button>
+      <button type="button" className={ui.textAction} onClick={()=>patch((frame.cover ? coverFrame(frame.cover.scene,!!slide.url) : initialFrame(slide,large))[layer])}>{ko?"이 영역 초기화":"Reset block"}</button>
+      <button type="button" className={ui.textAction} onClick={()=>edit({frame:undefined})}>{frame.cover?t("layerRestore"):ko?"서식 자동 배치로 복귀":"Restore template layout"}</button>
     </div>
   </div>;
 }

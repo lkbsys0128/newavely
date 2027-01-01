@@ -5,6 +5,9 @@ import "./slide-fonts.module.css";
 
 import { useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
+import { CoverTools } from "./cover-tools";
+import { DesignChooser } from "./design-chooser";
+import { coverFrame, type Scene } from "./layer-cover";
 import { ArtPicker } from "./art-picker";
 import { ArtworkProof } from "./artwork-proof";
 import { artNumber, getArt } from "./art-catalog";
@@ -76,6 +79,10 @@ function prepareEdition(rows: SlideProps["rows"], day: string, revision: number,
   const orders = original.map(s => recommended(day, s.theme));
   const drafts: Slide[] = original.map(screenSlide).map(summarizeSlide)
     .map((s, i) => {
+      if (demo === "layers") {
+        const scenes: Scene[] = ["lake","dove","friends"];
+        return { ...s, composition:"print", artId:[107,108,102][i], frame:coverFrame(scenes[i] ?? "friends",!!s.url) };
+      }
       const demoArt = demo && getArt((demo === "abstract" ? [113,145,102] : [54,37,49])[i]);
       return demoArt ? { ...s, theme:demoArt.theme, artId:demoArt.id, composition:"print" }
         : { ...s, composition: orders[i][0] };
@@ -83,15 +90,15 @@ function prepareEdition(rows: SlideProps["rows"], day: string, revision: number,
   return { original, drafts, orders, revision };
 }
 
-export default function SlideStudio({ demo, day, revision, rows, teamArchive, confirmed, refreshing }: SlideProps) {
+export default function SlideStudio({ demo, idea, day, revision, rows, teamArchive, confirmed, refreshing }: SlideProps) {
   const { t, locale } = useLanguage();
   const ko = locale === "ko";
   const [edition, setEdition] = useState(() => prepareEdition(rows, day, revision, demo));
   const { original, drafts, orders } = edition;
-  const [slides, setSlides] = useState<Slide[]>(drafts);
+  const [slides, setSlides] = useState<Slide[]>(() => demo==="ideas" && idea ? [idea.slide] : drafts);
   const [changes, setChanges] = useState<{ affected: number[]; conflicts: number[]; unmatched: number }>();
   const [backups, setBackups] = useState<{revision:number;file:string}[]>([]);
-  const [savedWork, setSavedWork] = useState({slides:drafts, large:false, revision, kind:"initial" as "initial"|"local"|"team"|"opened"});
+  const [savedWork, setSavedWork] = useState({slides, large:false, revision, kind:"initial" as "initial"|"local"|"team"|"opened"});
   const [downloaded, setDownloaded] = useState<{slides:Slide[];large:boolean;revision:number}>();
   const [archived, setArchived] = useState<{slides:Slide[];large:boolean;revision:number}>();
   const [approved, setApproved] = useState(false);
@@ -378,7 +385,7 @@ export default function SlideStudio({ demo, day, revision, rows, teamArchive, co
       <div className={css.preview}>
         <div className={css.image + " " + media.surface} data-media={fault === "load" ? "failed" : painted?.position === position ? "ready" : "pending"}>
           <canvas className={media.reveal} ref={preview} tabIndex={-1} width={1920} height={1080}
-            aria-label={current.finished ? source.title+" · PNG" : current.title + " · " + current.body} role="img" />
+            aria-label={current.finished ? source.title+" · PNG" : [current.frame?.cover?.text,current.title,current.body].filter(Boolean).join(" · ")} role="img" />
           {panel==="type" && !current.finished && <Handles slide={current} edit={edit} layer={layer} choose={choose}/>}
         </div>
         {fault && <div className={css.alert} role="alert">
@@ -397,8 +404,8 @@ export default function SlideStudio({ demo, day, revision, rows, teamArchive, co
               if(canvas){canvas.getContext("2d")?.drawImage(source,0,0);modal?.showModal();}
             });
           }}>{t("uiStudioPreview")}</button>
-          <span>{current.finished?"PNG":current.frame?ko?"자유 배치":"Free layout":art ? artNumber(art.id)+" · "+(ko ? art.name : art.caption) : menu[current.theme][ko?0:1]}</span>
-          {demo && art && art.id <= 84 && !current.finished && !current.photo &&
+          <span>{current.finished?"PNG":current.frame?.cover?t("layerHead"):current.frame?ko?"자유 배치":"Free layout":art ? artNumber(art.id)+" · "+(ko ? art.name : art.caption) : menu[current.theme][ko?0:1]}</span>
+          {demo && !current.frame?.cover && art && art.id <= 84 && !current.finished && !current.photo &&
             <ArtworkProof key={position+"-"+art.id} slide={current} sanctuary={sanctuary} ko={ko} />}
           {undo?.index===position && <button type="button" className={ui.textAction} onClick={()=>{
             setApproved(false);setUndo(undefined);setStatus("");
@@ -438,6 +445,10 @@ export default function SlideStudio({ demo, day, revision, rows, teamArchive, co
       </div>}
       {panel==="type" && <TypeTools slide={current} edit={edit} large={sanctuary} layer={layer} choose={choose}/>}
       {panel==="design" && <div className={css.tool}>
+        <DesignChooser key={[day,revision,position,confirmed,sanctuary].join("-")} slide={current} theme={idea?.theme ?? source.theme} initial={idea?.plan} day={day}
+          revision={revision} index={position} large={sanctuary} live={!demo && confirmed} edit={edit}/>
+        <CoverTools slide={current} edit={edit}/>
+        {!current.frame?.cover && <>
         {current.frame && <small>{ko?"새 서식을 고르면 자유 배치가 기본 배치로 바뀝니다.":"Choosing a template resets custom text placement."}</small>}
         <div className={css.designs} role="group" aria-label={ko ? "디자인 시안" : "Design options"}>
           {styles.map((composition, i) => {
@@ -454,6 +465,7 @@ export default function SlideStudio({ demo, day, revision, rows, teamArchive, co
           preview.current?.focus({preventScroll:true});
           preview.current?.scrollIntoView({block:"center"});
         }}/>
+        </>}
       <div className={css.files}>
         <label>{ko ? "내 배경 사진 · JPG, PNG, WebP" : "Background · JPG, PNG, WebP"}
           <input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => {
@@ -463,14 +475,14 @@ export default function SlideStudio({ demo, day, revision, rows, teamArchive, co
         </label>
         {current.photo && <button type="button" className={ui.textAction} onClick={() => edit({ photo: undefined })}>{ko ? "사진 제거" : "Remove photo"}</button>}
       </div>
-      <label className={css.wide + " " + css.check}>
+      {!current.frame?.cover && <label className={css.wide + " " + css.check}>
         <input type="checkbox" checked={sanctuary} onChange={event => {
           setSanctuary(event.target.checked); setApproved(false);
           setSlides(deck => deck.map(s => s.frame || s.finished ? s : ({ ...s, checked: false })));
           setStatus("");
         }} />
         {ko ? "모든 기본 서식의 글자 확대 · 자유 배치와 PNG 제외" : "Enlarge all template text · Excludes free layouts and PNGs"}
-      </label>
+      </label>}
       </div>}
       {panel==="miri" && <MiriTools key={revision+"-"+position+"-"+current.miri} slide={current} edit={edit} upload={uploadFinished}/>}
       <div className={css.wide}>

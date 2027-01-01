@@ -1,3 +1,4 @@
+import { paintCoverLayers } from "./layer-cover";
 import { getArt } from "./art-catalog";
 import { artRegions, artContrast } from "./art-layout";
 import { freeRegions, type Frame } from "./free-layout";
@@ -404,14 +405,16 @@ function wave(ctx: Context) {
 }
 
 // The preview and PNG share this exact 1920 × 1080 drawing pass.
-export function drawSlide(ctx: Context, slide: Slide, art?: HTMLImageElement, qr?: CanvasImageSource, sanctuary = false, preview = false) {
+export function drawSlide(ctx: Context, slide: Slide, art?: HTMLImageElement, qr?: CanvasImageSource, sanctuary = false, preview = false, foreground?: HTMLImageElement) {
   const block = layout(ctx, slide, sanctuary);
   if (!block && !preview) return false;
   const design = slide.artId && getArt(slide.artId);
-  if ((!art && (design ? design.id !== 100 : needsArt(slide.theme))) || (slide.url && !qr)) throw Error("asset");
+  const cover = slide.frame?.cover;
+  if ((cover ? !foreground : !art && (design ? design.id !== 100 : needsArt(slide.theme))) || (slide.url && !qr)) throw Error("asset");
   ctx.save();
   const alternate = slide.composition && slide.composition !== "print";
-  if (alternate) paintAlternate(ctx, slide, art);
+  if (cover && foreground) paintCoverLayers(ctx,cover,foreground,font(cover.face,400),art);
+  else if (alternate) paintAlternate(ctx, slide, art);
   else if (design) {
     if (art) {
       ctx.imageSmoothingQuality = "high";
