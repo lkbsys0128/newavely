@@ -274,7 +274,7 @@ function Exchange({ list, mine, others, start, run, close, busy }: {
   const other = list.people[others.find(o => o.day === second)!.pos-1];
   const partner = other.name && <MemberName id={other.id} name={other.name} />;
   const options = (turns: Turn[]) => turns.map(turn => <option key={turn.day} value={turn.day}>
-    {turn.day.slice(0,4)} · {formatTurn(turn.day, locale)} · {list.people[turn.pos-1].name}
+    {ko ? turn.day.slice(0,4) + " · " + formatTurn(turn.day, locale) : turn.day} · {list.people[turn.pos-1].name}
   </option>);
   return <Confirm title={t(rotationLabels[list.kind]) + (ko ? " 변경 요청" : " · Request change")} busy={busy} close={close}
     action={ko ? "동의 확인 · 요청" : "Agreed, request"} submit={() => run("request_rotation_exchange", { p_mine: first, p_other: second, p_consent: true })}>

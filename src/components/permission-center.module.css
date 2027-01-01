@@ -49,6 +49,7 @@
 .granted small { display: block; text-align: end; }
 .row > :first-child { min-width: 0; }
 .row > button.action { flex-shrink: 1; max-width: 48%; justify-content: flex-end; }
+.row > button.action:has(svg) { flex-shrink: 0; }
 .body section .row { min-height: 44px; border-bottom: 1px solid var(--line); }
 .history summary { cursor: pointer; font-size: .9rem; line-height: 2; }
 .filters { border-block: 1px solid var(--line); gap: 4px; padding: 4px 0; }

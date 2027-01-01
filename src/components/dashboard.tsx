@@ -2348,7 +2348,8 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
               setQuery(event.target.value);
               setPage(0);
             }}
-            placeholder={t("newFamilySearch")}
+            title={t("newFamilySearch")}
+            placeholder={locale === "en" ? "Find newcomers" : t("newFamilySearch")}
           />
         </label>
         <ActionOptions label={t("viewFilters")} icon={<Settings2 size={20} aria-hidden="true" />}>
