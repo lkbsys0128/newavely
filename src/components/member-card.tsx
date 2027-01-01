@@ -78,6 +78,8 @@ function PageCards() {
       const fromTab = tabbing;
       tabbing = false;
       if (!(event.target instanceof HTMLElement) || event.target.closest(panel)) return;
+      // Native dialog cleanup (including Strict Mode replay) restores the enclosing row button.
+      if (current?.pinned && event.target === current.anchor.closest("button,a,summary")) return;
       if (!fromTab || mobile.matches) return outside(event);
       const anchor = trigger(event.target) ?? (event.target.matches("button,a,summary")
         ? event.target.querySelector<HTMLElement>(selector) : null);
