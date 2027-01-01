@@ -106,3 +106,7 @@
   .audit-results .compact-page-pagination { gap: 4px; font-size: .87rem; }
   .audit-results button { padding: 0; }
 }
+
+.audit-view .audit-details summary { min-height:44px; align-content:center; }
+.audit-change .audit-field-name { grid-column:1/-1; }
+.audit-change :is(del,ins) { white-space:pre-wrap; overflow-wrap:anywhere; text-decoration:none; }

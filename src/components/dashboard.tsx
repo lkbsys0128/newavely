@@ -229,7 +229,7 @@ export function DashboardOverview({
       {shortcuts.length > 0 && (
         <section className="panel">
           <div className="panel-heading"><h2>{t("communityReviewTitle")}</h2></div>
-          <div className="group-summary">
+          <div className="group-summary p2-overview-shortcuts">
             {shortcuts.map(({ href, label, detail }) => (
               <Link key={href} className="summary-row" href={href} prefetch={false}>
                 <div className="person-block">
@@ -1279,7 +1279,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
       </PageView>
 
       <PageView view="member-list">
-      <section className="panel filter-panel" id="member-filters">
+      <section className="panel filter-panel p2-directory-filters" id="member-filters">
         <label className="search-field member-filter-search" lang={locale}>
           <span>{t("viewMemberSearch")}</span>
           <Search className="directory-search-icon" size={18} aria-hidden="true" />
@@ -1351,14 +1351,16 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
           </button>
         </div>
         </details>
+        <div className="p2-roster-actions" lang={locale}>
+          <label className="toggle-field roster-inactive-filter"><input type="checkbox" checked={showInactive} onChange={(event) => setShowInactive(event.target.checked)} />{t("memberIncludeInactive")}</label>
+          {canManageRoles && <MemberBulkEdit members={filteredMembers} groups={groups} />}
+        </div>
       </section>
 
       <section className="content-grid member-list-layout">
         <section className="panel wide" id="member-list">
         <div className="panel-heading roster-heading" lang={locale}>
           <h2>{t("viewRoster")} <span>{filteredMembers.length}{locale === "ko" ? "명" : ""}</span></h2>
-          {canManageRoles && <MemberBulkEdit members={filteredMembers} groups={groups} />}
-          <label className="toggle-field roster-inactive-filter"><input type="checkbox" checked={showInactive} onChange={(event) => setShowInactive(event.target.checked)} />{t("memberIncludeInactive")}</label>
         </div>
         <div className="table-wrap">
           <table className="member-list-table">
@@ -1779,6 +1781,10 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
           </IconAction>
         )}
       </header>
+      {currentMember?.groupId && visibleGroups.some(group => group.id === currentMember.groupId) && <div className="p2-own-group" lang={locale}>
+        <span>{t("mxMyGroup")}</span>
+        <a href="#group-detail" onClick={() => setSelectedGroupId(currentMember.groupId!)}>{visibleGroups.find(group => group.id === currentMember.groupId)?.name}<ChevronRight size={16} aria-hidden /></a>
+      </div>}
       {selectedGroup ? (
         <GroupWorkspace
           groups={visibleGroups}
@@ -2280,21 +2286,6 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [] }:
 
       {canManageNewFamily && <PageView view="new-family-graduates" activeOnly><NewFamilyGraduates applicants={newFamilyApplicants} /></PageView>}
       <PageView view="new-family-insights">
-      <section className="panel new-family-quick-summary" aria-label="새가족 신청 핵심 요약">
-        <span>
-          전체 <strong>{newFamilyApplicants.length}</strong>
-        </span>
-        <span>
-          진행 <strong>{activeCount}</strong>
-        </span>
-        <span>
-          수료예정 <strong>{readyCount}</strong>
-        </span>
-        <span>
-          등록 <strong>{completedCount}</strong>
-        </span>
-      </section>
-
       <section className="new-family-metrics" aria-label="새가족 신청 요약">
         <article className="metric-card">
           <span>전체 신청</span>
@@ -2613,22 +2604,12 @@ function NewFamilyBreakdownCard({
   items: { label: string; count: number }[];
   total: number;
 }) {
-  const topItem = items[0];
-  const topPercentage = topItem && total > 0 ? Math.round((topItem.count / total) * 100) : 0;
-
   return (
     <article className="panel new-family-breakdown-card">
       <div className="mini-roster-heading">
         <strong>{title}</strong>
-        <span>{items.reduce((sum, item) => sum + item.count, 0)}명</span>
+        <span>전체 {total}명 기준</span>
       </div>
-      {topItem ? (
-        <div className="new-family-breakdown-feature">
-          <span>{formatNewFamilyBreakdownLabel(topItem.label)}</span>
-          <strong>{topItem.count}명</strong>
-          <small>{topPercentage}%</small>
-        </div>
-      ) : null}
       <div className="new-family-breakdown-list">
         {items.length > 0 ? (
           items.map((item) => {
@@ -2642,7 +2623,7 @@ function NewFamilyBreakdownCard({
                 <div className="new-family-breakdown-bar" aria-hidden="true">
                   <span style={{ width: `${percentage}%` }} />
                 </div>
-                <strong>{item.count}</strong>
+                <strong>{item.count}명</strong>
               </div>
             );
           })
@@ -4297,7 +4278,7 @@ export function PermissionAccounts({ user, members, groups, memberLinkRequests =
                     : "삭제 전 교적 스냅샷이 없어 차단 해제만 가능합니다."}
                 </span>
               </div>
-              <form action={restoreAction}>
+              <form action={restoreAction} onSubmit={event => { if (!window.confirm(`${deletedUser.deletedMemberName} · ${deletedUser.deletedMemberEmail || "이메일 없음"}\n이 계정을 복구할까요?`)) event.preventDefault(); }}>
                 <input name="authUserId" type="hidden" value={deletedUser.authUserId} />
                 <button className="secondary-button" type="submit" disabled={!canManageRoles || isRestoringDeletedUser}>
                   복구

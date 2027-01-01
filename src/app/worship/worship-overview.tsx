@@ -95,8 +95,8 @@ const teamShortcuts = {
     { path: "/attendance", label: "wwWelcomeAttendance", icon: ClipboardCheck },
   ],
   groups: [
-    { path: "/calendar", label: "calendar", icon: CalendarDays },
     { path: "/groups", label: "groups", icon: UsersRound },
+    { path: "/calendar", label: "calendar", icon: CalendarDays },
     { path: "/attendance", label: "wwGroupAttendance", icon: ClipboardCheck },
   ],
 } satisfies Record<string, { path: string; label: MessageKey; icon: LucideIcon }[]>;
@@ -108,11 +108,11 @@ export function WorshipTeamShortcuts({ team, shortcuts, day, preview = false, be
   preview?: boolean;
   beforeNavigate?: LinkProps["beforeNavigate"];
 }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   if (team !== "welcome" && team !== "groups" && team !== "admin") return null;
   const links = teamShortcuts[team].filter(item => preview || shortcuts.includes(item.path.split("#")[0]));
-  return <section className={`${css.workspaceSection} ${css.shortcutSection}`}>
-    <h2>{t("wwTeamResources")}</h2>
+  return <section lang={locale} className={`${css.workspaceSection} ${css.shortcutSection}`} data-team-shortcuts={team}>
+    <h2>{t("wwTeamResources")}{day && <small><time dateTime={day}>{day.replaceAll("-", ".")}</time></small>}</h2>
     {preview && <p className={css.empty}>{t("wwPreviewShortcut")}</p>}
     {!preview && links.length === 0 && <p className={css.empty}>{t("wwTeamNoLinks")}</p>}
     {links.map(({ path, label, icon: Icon }) => preview

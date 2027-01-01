@@ -131,3 +131,7 @@
 
 .reviewCheck { display: flex; align-items: center; gap: 10px; min-height: 48px; border-block-start: 1px solid var(--line); padding-block: 10px; line-height: 1.5; }
 .reviewCheck input[type=checkbox] { flex: none; width: 20px; height: 20px; }
+
+.activitySection { padding-block:14px; border-top:1px solid var(--line); }
+.activitySection h3 { margin-block:0 8px; }
+.activitySection button { min-height:44px; }
