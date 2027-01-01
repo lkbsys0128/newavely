@@ -1,5 +1,6 @@
 "use client";
 
+import { newUuid } from "@/lib/browser-compat";
 import { useId, useRef, useState, useTransition, type KeyboardEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/components/language-provider";
@@ -55,7 +56,7 @@ export function PrayerRequestChannels({ personal, canReadInbox }: { personal: Re
       field.setCustomValidity(field.value.trim() ? "" : t("pastoralPrayerRequired"));
       if (!field.reportValidity()) return;
     }
-    const id = requestId.current ??= crypto.randomUUID();
+    const id = requestId.current ??= newUuid();
     const message = messageField.value.trim();
     const input = named ? { id, named: true, name: nameInput.current?.value.trim(), message } : { id, named: false, message };
     startTransition(async () => {

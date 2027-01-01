@@ -1,5 +1,6 @@
 "use client";
 
+import { newUuid } from "@/lib/browser-compat";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronRight, Music2, Pencil, Plus, Trash2, RefreshCw, X } from "lucide-react";
@@ -190,7 +191,7 @@ export function PrayerGenerationPanel({ today, generationEnabled, open, onClose,
   async function generate(retryJob?: GenerationJob) {
     if (!generationEnabled || mutationPending.current || loading) return;
     const attempt = retryJob ? { requestId: retryJob.id, ...jobDraft(retryJob), reuse: retryJob.reuse } : submission.current ?? {
-      requestId: crypto.randomUUID(), eventDate: draft.eventDate,
+      requestId: newUuid(), eventDate: draft.eventDate,
       ...(hasPicks ? { reuse } : {}),
       beforeSongs: draft.beforeSongs.map((song) => song.trim()),
       afterSongs: draft.afterSongs.map((song) => song.trim()),

@@ -1,5 +1,6 @@
 "use client";
 
+import { cloneBulletinData } from "@/lib/browser-compat";
 import { TitleHelp } from "@/components/page-help-button";
 import { useEffect, useState, useTransition } from "react";
 import { DndContext, closestCenter, PointerSensor, KeyboardSensor, useSensor, useSensors } from "@dnd-kit/core";
@@ -41,7 +42,7 @@ export function WebBulletinEditor({ manager = true, publishable = manager, sync 
   const [title, setTitle] = useState(bulletin?.draft_title || bulletin?.title || "뉴웨이브 주일 주보");
   const [date, setDate] = useState(copy ? upcomingSunday(today) : bulletin?.event_date || upcomingSunday(today));
   const [content, setContent] = useState<BulletinContent>(() => {
-    const next = structuredClone(bulletin?.draft_content || bulletin?.content || emptyBulletinContent());
+    const next = cloneBulletinData(bulletin?.draft_content || bulletin?.content || emptyBulletinContent());
     next.sections[0].rows = next.sections[0].rows.map(row => prayerSlot(0, row) ? row : withCongregationLabel(row));
     if (copy || !bulletin) next.sections[4].rows = bulletinStaffForDate(next.sections[4].rows, date, true);
     if (copy) {
@@ -87,7 +88,7 @@ export function WebBulletinEditor({ manager = true, publishable = manager, sync 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const update = (fn: (next: BulletinContent) => void) => {
     setModified(true);
-    setContent(old => { const next = structuredClone(old); fn(next); return next; });
+    setContent(old => { const next = cloneBulletinData(old); fn(next); return next; });
   };
   const save = (publish: boolean, goToPrayer = false) => startTransition(async () => {
     if (generating) return;
@@ -125,7 +126,7 @@ export function WebBulletinEditor({ manager = true, publishable = manager, sync 
       <div className="bulletin-upload-fields"><label>주보 제목<input value={title} maxLength={120} onChange={e => { setModified(true); setTitle(e.target.value); }} /></label>
         <label>날짜<input type="date" value={date} disabled={generating} readOnly={Boolean(bulletin) && !copy} onChange={e => { setModified(true); const day = e.target.value;
           setContent(old => {
-            const next = roster?.names.length ? applyPrayerRoster(old, day, roster, date) : structuredClone(old);
+            const next = roster?.names.length ? applyPrayerRoster(old, day, roster, date) : cloneBulletinData(old);
             if (day && day.slice(0, 4) !== date.slice(0, 4)) {
               next.sections[4].rows = bulletinStaffForDate(next.sections[4].rows, day, true);
             }

@@ -589,6 +589,13 @@
   .notes :global(.member-status-card time) { grid-row: 3; grid-column: 1; justify-self: start; white-space: normal; }
 }
 
+/* Keep the schedule heading and its link together without container queries. */
+@supports not (container-type: inline-size) {
+  @media (max-width: 700px) {
+    .dates[data-pair="true"] { grid-template-columns: minmax(0, 1fr); }
+  }
+}
+
 @media (max-width: 374px) {
   .home .shortcuts:lang(en) { grid-auto-flow: row; padding: 0 12px; }
   .shortcuts:lang(en) a { flex-direction: row; justify-content: flex-start; gap: 8px; }

@@ -496,13 +496,13 @@ details.mx-prayer-records {
 .mx-prayer-records li svg {
   color: var(--accent);
 }
-:root .prayer-worship-list .prayer-worship-row:has(> .prayer-sharing-bar) {
+:root .prayer-worship-list .prayer-worship-row[data-sharing="true"] {
   display: block;
   --sharing-offset: 61px;
   scroll-margin-block-start: var(--sharing-offset);
 }
 @media (max-width: 760px) {
-  :root .prayer-worship-list .prayer-worship-row:has(> .prayer-sharing-bar) {
+  :root .prayer-worship-list .prayer-worship-row[data-sharing="true"] {
     --sharing-offset: calc(var(--mobile-app-bar-height) + env(safe-area-inset-top));
     scroll-margin-block-start: 0;
   }

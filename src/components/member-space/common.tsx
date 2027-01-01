@@ -1,5 +1,6 @@
 "use client";
 
+import { timeoutSignal } from "@/lib/browser-compat";
 import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { useEffect, useState, useRef, type ReactNode } from "react";
@@ -22,7 +23,7 @@ const messages: Record<string, MessageKey> = {
   unavailable: "mxUnavailable",
 };
 
-export async function invoke<T>(actor: Actor, op: string, args: object = {}, keepalive = false, signal = AbortSignal.timeout(15000)): Promise<T> {
+export async function invoke<T>(actor: Actor, op: string, args: object = {}, keepalive = false, signal = timeoutSignal(15000)): Promise<T> {
   const body = JSON.stringify({ ...actor, op, args });
   const response = await fetch("/api/member-space", {
     method: "POST",

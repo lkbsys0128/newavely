@@ -189,7 +189,7 @@ export function PrayerProgram({ meeting, leaders = [], viewer, sharingRef }: {
       });
       const detail = entry.detail ? <EntryDetail entry={entry} registered={typeof viewer === "object"} leaders={leaders} publicPresets={publicPresets} /> : null;
       const sequence = <span className="web-bulletin-sequence" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>;
-      return <li className="prayer-worship-row" data-kind={kind} key={sharing ? meeting.id : index}>
+      return <li className="prayer-worship-row" data-kind={kind} data-sharing={sharing ? "true" : undefined} key={sharing ? meeting.id : index}>
         {sharing ? <SharingStep meeting={meeting} viewer={sharing} entry={entry} sequence={sequence} detail={detail} sharingRef={sharingRef} /> : <>
         {sequence}
         {kind && !labeledPrayer && entry.detail && <h2 className="prayer-worship-kind">{t(kind)}</h2>}
