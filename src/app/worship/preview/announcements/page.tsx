@@ -1,3 +1,4 @@
+import { StudioDemo } from "./studio-demo";
 import { HomeDemo } from "./home-demo";
 import { notFound } from "next/navigation";
 import { isSunday, shiftWeek } from "@/lib/weekly-worship";
@@ -9,6 +10,7 @@ export const metadata={robots:{index:false,follow:false}};
 export default async function Page({searchParams}:{searchParams:Promise<{date?:string;role?:string;view?:string;first?:string;teamOnly?:string}>}) {
   if (process.env.NODE_ENV!=="development" && process.env.VERCEL_ENV!=="preview") notFound();
   const {date,role,view,first,teamOnly}=await searchParams;
+  if (view === "studio") return <StudioDemo />;
   if (view === "home" || view === "reader") return <HomeDemo reader={view === "reader"} />;
   const current = first === "1" ? "2027-01-03" : "2026-12-27";
   const day = typeof date === "string" && isSunday(date) && date <= shiftWeek(current, 1) ? date : current;

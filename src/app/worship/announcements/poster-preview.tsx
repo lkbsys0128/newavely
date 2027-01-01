@@ -14,7 +14,7 @@ export function PosterPreview({ slide, large = false, onFit }: {
   const node = useRef<HTMLCanvasElement>(null);
   const symbol = useRef<HTMLSpanElement>(null);
   const [error, setError] = useState(false);
-  const { theme, composition, photo, body, title, posterDay, phase, url } = slide;
+  const { theme, artId, composition, photo, body, title, posterDay, phase, url, frame } = slide;
   useEffect(() => {
     const target = node.current;
     if (!target) return;
@@ -22,7 +22,7 @@ export function PosterPreview({ slide, large = false, onFit }: {
     const buffer = document.createElement("canvas");
     // Measure at full size, downsample only the finished thumbnail.
     buffer.width = 1920; buffer.height = 1080;
-    const slide: Slide = { theme, composition, photo, body, title, posterDay, phase, url, checked: false, review: false };
+    const slide: Slide = { theme, artId, composition, photo, body, title, posterDay, phase, url, frame, checked: false, review: false };
     render(buffer, slide, large, symbol.current?.querySelector("svg")).catch(() => false).then(ok => {
       if (!stale) {
         const ctx = target.getContext("2d");
@@ -34,7 +34,7 @@ export function PosterPreview({ slide, large = false, onFit }: {
       buffer.width = 0;
     });
     return () => { stale = true; };
-  }, [theme, composition, photo, body, title, posterDay, phase, url, large, onFit]);
+  }, [theme, artId, composition, photo, body, title, posterDay, phase, url, frame, large, onFit]);
   return <span className={css.thumb}>
     {url && <span hidden ref={symbol}><QRCodeSVG value={url} size={320} level="M" marginSize={4} /></span>}
     <canvas ref={node} width={640} height={360} aria-hidden />
