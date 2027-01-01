@@ -10,7 +10,8 @@ export function CoverTools({ slide, edit }: { slide: Slide; edit: (patch: Partia
   const {t} = useLanguage();
   const frame = slide.frame;
   const cover = frame?.cover;
-  const labels = { hands:t("layerHands"), bloom:t("layerBloom"), city:t("layerCity"), bow:t("layerBow"), friends: t("layerFriends"), lake: t("layerLake"), dove: t("layerDove") };
+  const labels = { friends: t("layerFriends"), lake: t("layerLake"), dove: t("layerDove"),
+    hands:t("layerHands"), bloom:t("layerBloom"), city:t("layerCity"), bow:t("layerBow") };
   function update(changes: Partial<Cover>) {
     if (cover && frame) edit({frame:{...frame,cover:{...cover,...changes}}});
   }
