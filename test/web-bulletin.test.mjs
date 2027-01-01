@@ -11,7 +11,7 @@ const sql = readFileSync(new URL("../db/065_web_bulletins.sql", import.meta.url)
 
 test("each printed bulletin month has a self-contained 10:3 cover including the January original", () => {
   const reader = readFileSync(new URL("../src/components/web-bulletin.tsx", import.meta.url), "utf8");
-  const styles = readFileSync(new URL("../src/components/bulletin-booklet.module.css", import.meta.url), "utf8");
+  const styles = readFileSync(new URL("../src/components/bulletin-art.module.css", import.meta.url), "utf8");
   assert.match(reader, /data-month=\{date\.slice\(5, 7\)\}/);
   const months = "january february march april may june july august september october november december".split(" ");
   for (const [i, name] of months.entries()) {

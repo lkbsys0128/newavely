@@ -109,7 +109,8 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
   </main>;
   const viewer = state === "guest" || state === "pending" ? state : {account:"preview",member:"synthetic"};
   if (view === "member-home") {
-    if (viewer === "guest") return <main className="main-content"><GuestCover edition={<WeeklyEditionLink date="2026-12-13" />} /></main>;
+    const editionDate = date && validBulletinDate(date) ? date : undefined;
+    if (viewer === "guest") return <main className="main-content"><GuestCover edition={<WeeklyEditionLink date={editionDate ?? "2026-12-13"} />} /></main>;
     if (viewer === "pending") return <OnboardingPanel user={{ id: "preview", name: "미리보기", email: "", role: "member" }} memberLinkRequests={[]} />;
     return <CommunityHome
       widgets={{ memberId: "demo-home", attendance: state === "attendance" ? { canCheck: true, canManageExtraCounts: true }
@@ -119,7 +120,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
         { team: "music", assigned: false, shortcuts: [] },
       ] : [] }}
       today="2026-12-25"
-      edition={state === "empty" ? null : { date: "2026-12-27", title: { ko: "우리 가운데 거하시는 빛", en: "The Light That Dwells Among Us" } }}
+      edition={state === "empty" ? null : { date: editionDate ?? "2026-12-27", title: { ko: "우리 가운데 거하시는 빛", en: "The Light That Dwells Among Us" } }}
       editionState={state === "empty" ? "empty" : "ready"}
       events={state === "empty" ? [] : [
         { id: "worship", date: "2026-12-27", title: { ko: "뉴웨이브 주일예배", en: "Newave Sunday Worship" }, time: "14:00", allDay: false },
