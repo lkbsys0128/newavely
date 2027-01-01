@@ -4,19 +4,21 @@ import { PageShare } from "@/components/prayer-share";
 
 import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
-import { ArrowDownUp, ArrowLeft, ArrowUpRight, CalendarCheck, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Clock3, ExternalLink, Files, PencilLine, Plus, X } from "lucide-react";
+import { ArrowDownUp, ArrowLeft, ArrowUpRight, Cake, CalendarCheck, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Clock3, ExternalLink, Files, PencilLine, Plus, X } from "lucide-react";
 import { useRef, useState, useTransition } from "react";
 import type { AnnouncementRow, AnnouncementTemplate, ArchivedAnnouncement, WeekAnnouncements } from "@/lib/announcements";
 import { mergeAnnouncementTemplates, type AnnouncementArchive } from "@/lib/announcement-template-library";
 import { approvedAnnouncementShareText } from "@/lib/content-share-text";
 import { announcementAudio } from "@/lib/announcement-audio";
-import { announcementRow, announcementPhases, announcementPositions, announcementWorkspaceHref, placeAnnouncement } from "@/lib/announcements";
+import { announcementRows, announcementPhases, announcementPositions, announcementWorkspaceHref, placeAnnouncement } from "@/lib/announcements";
 import { announcementSourceUrl } from "@/lib/bulletin-announcements";
 import { isSunday, shiftWeek } from "@/lib/weekly-worship";
 import type { MessageKey } from "@/lib/i18n";
 import { useLanguage } from "@/components/language-provider";
 import { editWeeklyAnnouncements, searchAnnouncementTemplates } from "./actions";
 import { isGraduationTitle, withGraduationNames } from "@/lib/new-family-graduates";
+import { isBirthdayTitle, withBirthdayNames } from "@/lib/announcement-birthdays";
+import { readAnnouncementBirthdays } from "./birthday-action";
 import { readAnnouncementGraduates } from "./graduation-action";
 import { AnnouncementFields, emptyAnnouncement, phaseLabels } from "./announcement-fields";
 import { notifyAnnouncementUpdate, useAnnouncementUpdate } from "../announcement-updates";
@@ -36,6 +38,7 @@ type Props = {
   initial: WeekAnnouncements; maxDay: string; currentDay: string;
   back?: { href: string; label: MessageKey };
   preview?: {
+    birthdays: typeof readAnnouncementBirthdays;
     run: typeof editWeeklyAnnouncements;
     search: typeof searchAnnouncementTemplates;
     href: (day:string)=>string;
@@ -66,7 +69,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
   const [archiveError,setArchiveError]=useState(false);
   const [selectedArchive,setSelectedArchive]=useState<ArchivedAnnouncement>();
   const [archiveReviewed,setArchiveReviewed]=useState(false);
-  const [graduatesLoaded,setGraduatesLoaded]=useState(false);
+  const [imported,setImported]=useState<"graduates"|number>();
   const [index,setIndex]=useState(0);
   const [row,setRow]=useState<AnnouncementRow>(emptyAnnouncement);
   const [order,setOrder]=useState<number[]>([]);
@@ -95,6 +98,8 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
   const date=new Intl.DateTimeFormat(locale,{year:"numeric",month:"long",day:"numeric",weekday:locale==="ko"?undefined:"short",timeZone:"UTC"}).format(new Date(day+"T12:00:00Z"))+(locale==="ko"?" 주일":"");
   const adding=index===rows.length;
   const graduationIndex=rows.findIndex(item=>isGraduationTitle(item.title));
+  const birthdayIndex=rows.findIndex(item=>isBirthdayTitle(item.title,day));
+  const month=new Intl.DateTimeFormat(locale,{month:"long",timeZone:"UTC"}).format(new Date(day+"T12:00:00Z"));
   const choices=mergeAnnouncementTemplates(templates ?? [], editor ? archive : undefined, appliedQuery);
   const converted=week.source!=="app";
   const changed=panel==="edit" && (adding || converted || position!==index || JSON.stringify(row)!==JSON.stringify(rows[index]));
@@ -112,7 +117,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
     setMessage(undefined); setError(undefined);
     setIndex(at); setSelectedPosition(undefined); setRow(rows[at] ?? (phase ? {...emptyAnnouncement, phase} : emptyAnnouncement));
     setQuery(""); setAppliedQuery(""); setTemplates(undefined);
-    setSelectedArchive(undefined); setArchiveReviewed(false); setGraduatesLoaded(false);
+    setSelectedArchive(undefined); setArchiveReviewed(false); setImported(undefined);
     if (next==="order") setOrder(announcementPositions(rows,at,rows[at].phase));
     setPanel(next);
     dialog.current?.showModal();
@@ -149,26 +154,31 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
     });
   }
 
-  function loadGraduates(draft: AnnouncementRow) {
-    if (running.current || !editor || preview || (draft.title.trim() && !isGraduationTitle(draft.title))) return;
-    running.current=true; setError(undefined); setGraduatesLoaded(false);
+  function loadRoster(kind:"birthdays"|"graduates", draft:AnnouncementRow) {
+    const birthday=kind==="birthdays";
+    if (running.current || !editor || (!birthday && preview)) return;
+    if (draft.title.trim() && !(birthday ? isBirthdayTitle(draft.title,day) : isGraduationTitle(draft.title))) return;
+    running.current=true; setError(undefined); setImported(undefined);
     start(async()=>{
       try {
-        const result=await readAnnouncementGraduates(day);
+        const result=birthday ? await (preview?.birthdays ?? readAnnouncementBirthdays)(day) : await readAnnouncementGraduates(day);
         if ("error" in result) {handleError(result.error);return;}
-        if (!result.names.length) {handleError("adsGraduatesEmpty");return;}
-        const next=announcementRow.safeParse(withGraduationNames(draft,result.names));
+        if (!result.names.length) {handleError(birthday?"adsBirthdaysEmpty":"adsGraduatesEmpty");return;}
+        const updated=birthday ? withBirthdayNames(draft,day,result.names) : withGraduationNames(draft,result.names);
+        if (birthday && updated.body.length>10000) {handleError("adsBirthdaysTooLong");return;}
+        const next=announcementRows.element.safeParse(updated);
         if (!next.success) {handleError("adsInvalid");return;}
-        setRow(next.data); setSelectedPosition(undefined); setGraduatesLoaded(true);
+        changeRow(next.data);
+        setImported(birthday ? result.names.length : "graduates");
       } catch {handleError("adsOperationFailed");}
       finally {running.current=false;}
     });
   }
 
-  function openGraduates() {
-    const at=graduationIndex<0?rows.length:graduationIndex;
-    open("edit",at);
-    loadGraduates(rows[at]??emptyAnnouncement);
+  function openRoster(kind:"birthdays"|"graduates") {
+    const existing=kind==="birthdays" ? birthdayIndex : graduationIndex;
+    open("edit",existing<0 ? rows.length : existing,"end");
+    loadRoster(kind,rows[existing] ?? {...emptyAnnouncement,phase:"end"});
   }
 
   function loadTemplates() {
@@ -302,8 +312,12 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
       </div>
       <div className={css.toolbar}>
         <span className={css.meta}>{t("adsSource")} · {t(source)}</span>
+        {editor && <button type="button" className={ui.textAction} aria-haspopup="dialog"
+          disabled={pending || (birthdayIndex<0 && rows.length>=50)} onClick={()=>openRoster("birthdays")}>
+          <Cake size={17} aria-hidden />{t(birthdayIndex<0?"adsAddBirthdays":"adsRefreshBirthdays").replace("{month}",month)}
+        </button>}
         {editor && !preview && <button type="button" className={ui.textAction}
-          disabled={graduationIndex<0 && rows.length>=50} onClick={openGraduates}>
+          disabled={pending || (graduationIndex<0 && rows.length>=50)} onClick={()=>openRoster("graduates")}>
           {t("adsImportGraduates")}
         </button>}
         {(!preview || (canImport && rows.length > 0) || (editor && week.source === "sheet")) && <details className={css.tools}>
@@ -412,7 +426,7 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
                 {templates && choices.length===0 && <p>{t("adsNoTemplates")}</p>}
                 <div className={css.pickerList}>
                   {templates && choices.map(choice=><button type="button" className={`${ui.textAction} ${css.templateChoice}`} key={choice.key} disabled={pending} onClick={e=>{
-                    changeRow({...choice.row}); setGraduatesLoaded(false); setSelectedArchive(choice.source==="archive" ? choice.original : undefined); setArchiveReviewed(false);
+                    changeRow({...choice.row}); setImported(undefined); setSelectedArchive(choice.source==="archive" ? choice.original : undefined); setArchiveReviewed(false);
                     const picker=e.currentTarget.closest("details");
                     picker?.removeAttribute("open"); picker?.querySelector("summary")?.focus();
                   }}><span>{choice.row.title}</span><small>{[t(choice.source==="saved" ? "adsSavedTemplates" : "adsHistory"), choice.row.category,
@@ -424,11 +438,19 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
                   <p>{t("adsArchiveHint")}</p>
                   {(selectedArchive.dates.some(Boolean) || selectedArchive.originalLink) && <p>{t("adsArchiveOriginal")} · {[...selectedArchive.dates, selectedArchive.originalLink].filter(Boolean).join(" · ")}</p>}
                 </div>}
+                {editor && (isBirthdayTitle(row.title,day) || (!row.title.trim() && birthdayIndex<0)) && <div>
+                  <button type="button" className={ui.textAction} disabled={pending} onClick={()=>loadRoster("birthdays",row)}>
+                    <Cake size={17} aria-hidden />{t("adsImportBirthdays").replace("{month}",month)}
+                  </button>
+                  {typeof imported==="number" && <p className={css.meta} role="status">
+                    {t("adsBirthdaysReview").replace("{count}",String(imported))}
+                  </p>}
+                </div>}
                 {!preview && editor && (!row.title.trim() || isGraduationTitle(row.title)) && <div>
-                  <button type="button" className={ui.textAction} disabled={pending} onClick={()=>loadGraduates(row)}>
+                  <button type="button" className={ui.textAction} disabled={pending} onClick={()=>loadRoster("graduates",row)}>
                     {t("adsImportGraduates")} · {day.slice(0,7)}
                   </button>
-                  {graduatesLoaded && <p className={css.meta} role="status">{t("adsGraduatesReview")}</p>}
+                  {imported==="graduates" && <p className={css.meta} role="status">{t("adsGraduatesReview")}</p>}
                 </div>}
                 <AnnouncementFields row={row} disabled={pending} change={changeRow}/>
                 {selectedArchive && <label className={css.archiveReviewed}>

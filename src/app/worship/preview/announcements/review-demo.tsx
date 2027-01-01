@@ -47,6 +47,7 @@ export function ReviewDemo({ day, current, view, templateView, teamOnly }: {
       back={{ href: `/worship/preview?${new URLSearchParams({ date: day, team: "service", view: teamOnly ? "team" : view === "reader" ? "read" : "editor", ...first })}`, label: "wwOps" }}
       preview={{
         href: weeklyHref,
+        birthdays: async date => ({ names: date.slice(5,7)==="01" ? ["박하늘", "김봄"] : ["이새빛", "한소망", "강기쁨"] }),
         templatesHref: `${weeklyHref(day)}&view=templates`,
         search,
         run: async input => {

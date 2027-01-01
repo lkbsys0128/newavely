@@ -556,6 +556,36 @@ async function checkSlideDrag(page) {
   await page.waitForURL(base+"/worship/preview/announcements");
 }
 
+async function checkBirthdayDraft(page) {
+  const path = "/worship/preview/announcements?role=editor&date=";
+  const form = page.locator("#ads-item-form");
+  const add = page.getByRole("button", { name: /생일 축하 추가|Add .* birthdays/ });
+  const after = page.locator('[aria-labelledby="ads-phase-end"] summary strong');
+  await visit(page, path + "2026-12-27", "#ads-list-title");
+  await add.click();
+  await form.getByRole("status").waitFor();
+  assert.equal(await form.locator("textarea").inputValue(), "생일자: 이새빛, 한소망, 강기쁨");
+  await page.getByRole("button", { name: /^(취소|Cancel)$/ }).click();
+  await form.waitFor({ state: "hidden" });
+  assert.deepEqual(await after.allTextContents(), ["순모임"]);
+
+  await visit(page, path + "2027-01-03", "#ads-list-title");
+  await add.click();
+  await form.getByRole("status").waitFor();
+  assert.equal(await form.locator("input").first().inputValue(), "1월 생일 축하");
+  assert.equal(await form.locator("select").first().inputValue(), "end");
+  assert.equal(await form.locator("textarea").inputValue(), "생일자: 박하늘, 김봄");
+  await form.locator("textarea").fill("축하합니다!\n생일자: 예전명단");
+  await page.locator('button[form="ads-item-form"]').click();
+  await form.waitFor({ state: "hidden" });
+  await page.getByRole("button", { name: /생일자 갱신|Refresh .* birthdays/ }).click();
+  await form.getByRole("status").waitFor();
+  assert.equal(await form.locator("textarea").inputValue(), "축하합니다!\n생일자: 박하늘, 김봄");
+  await page.locator('button[form="ads-item-form"]').click();
+  await form.waitFor({ state: "hidden" });
+  assert.deepEqual(await after.allTextContents(), ["1월 생일 축하"]);
+}
+
 // Hit-test both edges. A visible bounding box can still sit under the header or dock.
 async function checkAnnouncementOrder(page) {
   const start = '[aria-labelledby="ads-phase-start"]';
@@ -1357,6 +1387,7 @@ await withRoutingServer(async () => {
         await checkSavedRosterProposal(page, mobile);
         await checkGreetingDraft(page);
         await checkAnnouncementOrder(page);
+        await checkBirthdayDraft(page);
         await checkSlideDrag(page);
         await checkPlannerRates(page);
         await checkAttendanceDeleteVisibility(page);

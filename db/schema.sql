@@ -15578,3 +15578,32 @@ begin
 end $$;
 revoke all on function public.worship_music_editors(date,uuid,boolean) from public,anon,authenticated,service_role;
 grant execute on function public.worship_music_editors(date,uuid,boolean) to authenticated;
+
+-- 165_announcement_birthdays.sql
+-- Reuse the weekly editor gate (including early openings). Never return dates or IDs.
+create function public.read_announcement_birthdays(p_day date)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare
+  week jsonb := public.read_weekly_announcements(p_day);
+  names jsonb;
+begin
+  if coalesce((week->>'editor')::boolean,false) is not true then
+    raise exception 'forbidden' using errcode='42501';
+  end if;
+
+  select jsonb_agg(btrim(regexp_replace(m.name,'[[:space:]]+',' ','g'))
+    order by split_part(b.birthdate,'-',3)::integer,m.name,m.id) into names
+  from public.members m
+  cross join lateral (values (btrim(m.custom_fields->>'birthdate'))) b(birthdate)
+  where m.status='active' and m.name ~ '[^[:space:]]'
+    and coalesce(m.email,'') not ilike '%@merged.local'
+    and not (coalesce(m.custom_fields,'{}'::jsonb) @> '{"test_account":true}')
+    and not exists (select from public.deleted_auth_users d where d.auth_user_id=m.auth_user_id)
+    and b.birthdate ~ '^[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}$'
+    and pg_input_is_valid(b.birthdate,'date')
+    and lpad(split_part(b.birthdate,'-',2),2,'0')=to_char(p_day,'MM');
+
+  return jsonb_build_object('month',to_char(p_day,'YYYY-MM'),'names',coalesce(names,'[]'::jsonb));
+end $$;
+revoke all on function public.read_announcement_birthdays(date) from public,anon,authenticated,service_role;
+grant execute on function public.read_announcement_birthdays(date) to authenticated;
