@@ -5418,7 +5418,7 @@ button.prayer-source-link::after { display: none; }
 }
 
 .snapshot-member-row > .snapshot-member-name,
-.snapshot-member-row > .snapshot-status {
+.snapshot-member-row .snapshot-status {
   min-height: 34px;
   border: 1px solid rgba(47, 145, 181, 0.13);
   background: rgba(255, 255, 255, 0.9);
@@ -6557,18 +6557,6 @@ button.prayer-source-link::after { display: none; }
     font-size: 0.98rem;
   }
 
-  .group-attendance-snapshot-grid.two-events .snapshot-grid-row {
-    grid-template-columns: minmax(94px, 1fr) repeat(2, minmax(64px, 0.46fr));
-  }
-
-  .group-attendance-snapshot-grid.single-event .snapshot-grid-row {
-    grid-template-columns: minmax(94px, 1fr) minmax(70px, 0.46fr);
-  }
-
-  .group-attendance-snapshot-grid.combined-events .snapshot-grid-row {
-    grid-template-columns: minmax(0, 1fr) 44px repeat(2, minmax(0, 0.62fr));
-  }
-
   .snapshot-member-row > .snapshot-member-name {
     padding: 7px 8px;
     font-size: 0.82rem;
@@ -7127,7 +7115,7 @@ button.prayer-source-link::after { display: none; }
 
 :root[data-theme="dark"] .statistics-table-row,
 :root[data-theme="dark"] .snapshot-member-row > .snapshot-member-name,
-:root[data-theme="dark"] .snapshot-member-row > .snapshot-status {
+:root[data-theme="dark"] .snapshot-member-row .snapshot-status {
   background: var(--surface);
   color: var(--ink);
 }
@@ -7256,7 +7244,7 @@ button.prayer-source-link::after { display: none; }
 :root[data-theme="dark"] .attendance-type-action,
 :root[data-theme="dark"] .attendance-toggle,
 :root[data-theme="dark"] .snapshot-member-row > .snapshot-member-name,
-:root[data-theme="dark"] .snapshot-member-row > .snapshot-status,
+:root[data-theme="dark"] .snapshot-member-row .snapshot-status,
 :root[data-theme="dark"] .reason-details,
 :root[data-theme="dark"] .snapshot-empty-row {
   background: var(--surface);

@@ -3654,12 +3654,14 @@ export function AttendanceManager({
             >
               <div className="snapshot-grid-row snapshot-grid-header">
                 <div className="snapshot-grid-head member-name">{t("atName")}</div>
-                {attendanceOverviewEvents.map((event) => (
-                  <div className="snapshot-grid-head" key={event.id}>
-                    {event.title === "주일 예배" ? t("atWorshipShort") : attendanceEventLabel(event.title, t)}
-                  </div>
-                ))}
-                {hasCombinedAttendance && <div className="snapshot-grid-head">{t("atBoth")}</div>}
+                <div className={attendanceCss.statusColumns}>
+                  {attendanceOverviewEvents.map((event) => (
+                    <div className="snapshot-grid-head" key={event.id}>
+                      {event.title === "주일 예배" ? t("atWorshipShort") : attendanceEventLabel(event.title, t)}
+                    </div>
+                  ))}
+                  {hasCombinedAttendance && <div className="snapshot-grid-head">{t("atBoth")}</div>}
+                </div>
               </div>
               {filteredOverviewRows.map(({ member, missedCount, presentCount, statuses }) => (
                 <div
@@ -3669,25 +3671,27 @@ export function AttendanceManager({
                   <AttendanceMemberTrigger className="snapshot-member-name" member={member} events={attendanceEvents}
                     selected={attendanceOverviewEvents} end={recentThrough}
                     onOpen={() => setAttendanceMemberModal({ memberId: member.id, mode: "menu" })} />
-                  {statuses.map(({ event, status }) => (
-                    <AttendanceStatusButton key={event.id} memberName={member.displayName} event={event} status={status}
-                      className={`snapshot-status snapshot-status-button ${status}`} unrecorded={unrecorded(member,event)} expected={expectsAttendance(member, event.eventDate)} canChange={canManageAttendance}
-                      pending={pendingAttendanceMembers.has(member.id) || isRefreshingRoster}
-                      onOpenReason={() => setAttendanceMemberModal({ memberId: member.id, mode: "menu", focusEventId: event.id })}
-                      onToggle={() => handleToggleAttendanceEvent(member, event, status !== "present")} />
-                  ))}
-                  {hasCombinedAttendance && (
-                    <button type="button"
-                      className={`snapshot-status snapshot-status-button ${attendanceCss.statusButton} ${presentCount === statuses.length ? "present" : "absent"}`}
-                      data-attendance-status={presentCount === statuses.length ? "present" : undefined}
-                      aria-label={member.displayName + " · " + t(presentCount === statuses.length ? "atUnmarkBoth" : "atMarkBoth")}
-                      aria-pressed={presentCount === statuses.length}
-                      disabled={!canManageAttendance || pendingAttendanceMembers.has(member.id) || isRefreshingRoster}
-                      aria-busy={pendingAttendanceMembers.has(member.id)}
-                      onClick={() => handleToggleBothAttendance(member, presentCount !== statuses.length)}>
-                      {t(presentCount === statuses.length ? "atUnmarkBoth" : "atMarkBoth")}
-                    </button>
-                  )}
+                  <div className={attendanceCss.statusColumns}>
+                    {statuses.map(({ event, status }) => (
+                      <AttendanceStatusButton key={event.id} memberName={member.displayName} event={event} status={status}
+                        className={`snapshot-status snapshot-status-button ${status}`} unrecorded={unrecorded(member,event)} expected={expectsAttendance(member, event.eventDate)} canChange={canManageAttendance}
+                        pending={pendingAttendanceMembers.has(member.id) || isRefreshingRoster}
+                        onOpenReason={() => setAttendanceMemberModal({ memberId: member.id, mode: "menu", focusEventId: event.id })}
+                        onToggle={() => handleToggleAttendanceEvent(member, event, status !== "present")} />
+                    ))}
+                    {hasCombinedAttendance && (
+                      <button type="button"
+                        className={`snapshot-status snapshot-status-button ${attendanceCss.statusButton} ${presentCount === statuses.length ? "present" : "absent"}`}
+                        data-attendance-status={presentCount === statuses.length ? "present" : undefined}
+                        aria-label={member.displayName + " · " + t(presentCount === statuses.length ? "atUnmarkBoth" : "atMarkBoth")}
+                        aria-pressed={presentCount === statuses.length}
+                        disabled={!canManageAttendance || pendingAttendanceMembers.has(member.id) || isRefreshingRoster}
+                        aria-busy={pendingAttendanceMembers.has(member.id)}
+                        onClick={() => handleToggleBothAttendance(member, presentCount !== statuses.length)}>
+                        {t(presentCount === statuses.length ? "atUnmarkBoth" : "atMarkBoth")}
+                      </button>
+                    )}
+                  </div>
                 </div>
               ))}
               {filteredOverviewRows.length === 0 ? (
