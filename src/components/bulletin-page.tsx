@@ -1,5 +1,7 @@
 "use client";
 
+import { actionNotice } from "@/lib/interface-messages";
+
 import { MediaImage } from "./media-image";
 
 import { TitleHelp } from "@/components/page-help-button";
@@ -111,7 +113,7 @@ export function BulletinPage({ viewer, bulletin, imageUrl, canEdit: manager, acc
     {!webReader && management}
     {manager && bulletin && deleting ? <BulletinDeleteDialog bulletin={bulletin} latest={bulletin.event_date === latestDate}
       onClose={() => setDeleting(false)} onDeleted={() => { setDeleting(false); setMessage(t("bulletinDeleted")); router.replace("/bulletin"); router.refresh(); }} /> : null}
-    {error || message ? <p className="prayer-message" role="status">{error || message}</p> : null}
+    {error || message ? <p className="prayer-message" role="status">{actionNotice(error || message, t)}</p> : null}
     {review && <div className="bulletin-heading">
       <strong>{t("bulletinDraft")} · {review.event_date}</strong>
       <button type="button" className="primary-button" disabled={pending} onClick={() => {
@@ -127,7 +129,7 @@ export function BulletinPage({ viewer, bulletin, imageUrl, canEdit: manager, acc
     {canEdit && webEdit ? <WebBulletinEditor manager={manager} publishable={publishable} sync={sync} sermons={manager || access.includes("sermons")} key={`${webEdit}-${bulletin?.event_date}`} bulletin={webEdit === "new" ? null : bulletin} currentSunday={sunday} today={syncDate ?? today} copy={webEdit === "copy"} onClose={() => setWebEdit(null)} links={links} linksError={linksError} /> : null}
     {manager && editing ? <form key={replacing ? bulletin?.event_date : "new"} className="management-form bulletin-upload" ref={formRef} onSubmit={(event) => {
       event.preventDefault();
-      if (!file) { setMessage("주보 이미지를 선택해주세요."); return; }
+      if (!file) { setMessage(t("uiSelectImage")); return; }
       const data = new FormData(event.currentTarget);
       data.set("image", file);
       data.set("version", String(replacing ? bulletin?.version ?? 0 : 0));
@@ -138,23 +140,23 @@ export function BulletinPage({ viewer, bulletin, imageUrl, canEdit: manager, acc
         if (result.ok) { setEditing(false); setFile(null); formRef.current?.reset(); router.push(`/bulletin?date=${data.get("date")}`); router.refresh(); }
       });
     }}>
-      <h2>{replacing ? "주보 수정" : "새 주보 저장"}</h2>
+      <h2>{replacing ? t("uiEditBulletin") : t("uiNewBulletin")}</h2>
       <p className="editor-notice" lang={locale}>{t("bulletinImageEditorNotice")}</p>
-      <div className="bulletin-upload-fields"><label>주보 제목<input name="title" defaultValue={replacing ? bulletin?.title : "뉴웨이브 주일 주보"} required maxLength={120} disabled={pending} /></label>
-        <label>주보 날짜<input type="date" name="date" defaultValue={replacing ? bulletin?.event_date : today} readOnly={replacing} required disabled={pending} /></label></div>
-      <label><span className="bulletin-file-label">주보 이미지 <span>JPEG / PNG · 최대 3MB</span></span><input type="file" name="image" accept="image/jpeg,image/png" required disabled={pending} onChange={(event) => {
+      <div className="bulletin-upload-fields"><label>{t("uiBulletinTitle")}<input name="title" defaultValue={replacing ? bulletin?.title : "뉴웨이브 주일 주보"} required maxLength={120} disabled={pending} /></label>
+        <label>{t("uiBulletinDate")}<input type="date" name="date" defaultValue={replacing ? bulletin?.event_date : today} readOnly={replacing} required disabled={pending} /></label></div>
+      <label><span className="bulletin-file-label">{t("uiBulletinImage")} <span>{t("uiImageLimit")}</span></span><input type="file" name="image" accept="image/jpeg,image/png" required disabled={pending} onChange={(event) => {
         const selected = event.target.files?.[0] ?? null;
         if (selected && (!['image/jpeg', 'image/png'].includes(selected.type) || selected.size > bulletinMaxBytes)) {
-          setMessage("3MB 이하의 JPEG 또는 PNG 파일을 선택해주세요."); setFile(null); event.target.value = ""; return;
+          setMessage(t("uiImageHelp")); setFile(null); event.target.value = ""; return;
         }
         setMessage(""); setFile(selected);
       }} /></label>
-      {preview ? <MediaImage eager className="bulletin-upload-preview" src={preview} alt="게시할 주보 미리보기" /> : null}
-      <div className="bulletin-actions"><button type="button" className="secondary-button" disabled={pending} onClick={() => { setEditing(false); setFile(null); }}><X size={16} />취소</button>
-        <button type="submit" className="primary-button" disabled={pending || !file}><Upload size={16} />{pending ? "저장 중..." : "주보 저장"}</button></div>
+      {preview ? <MediaImage eager className="bulletin-upload-preview" src={preview} alt={t("uiImagePreview")} /> : null}
+      <div className="bulletin-actions"><button type="button" className="secondary-button" disabled={pending} onClick={() => { setEditing(false); setFile(null); }}><X size={16} />{t("uiCancel")}</button>
+        <button type="submit" className="primary-button" disabled={pending || !file}><Upload size={16} />{pending ? t("uiSaving") : t("uiSaveBulletin")}</button></div>
     </form> : null}
-    {review?.draft_content ? <WebBulletinDocument title={review.draft_title || review.title} date={review.event_date} content={review.draft_content} links={links} linksError={linksError} /> : !webEdit && bulletin?.content ? <WebBulletinDocument canEditPrayer={canEditPrayer} today={today} mainTitle={webReader} shareAction={webReader ? share : null} sharePublished={!!share} management={webReader ? management : null} viewer={bulletin.event_date===latestDate ? viewer : undefined} title={bulletin.title} date={bulletin.event_date} content={bulletin.content} links={links} linksError={linksError} /> : !webEdit && bulletin?.draft_content && bulletin.published === false ? <><p className="meta">아직 게시하지 않은 초안입니다.</p><WebBulletinDocument canEditPrayer={canEditPrayer} title={bulletin.draft_title || bulletin.title} date={bulletin.event_date} content={bulletin.draft_content} links={links} linksError={linksError} /></> : !webEdit && bulletin && imageUrl ? <article className="bulletin-document"><div className="bulletin-caption"><h2>{bulletin.title}</h2><time dateTime={bulletin.event_date}>{formatPrayerDate(bulletin.event_date)}</time></div>
-      <a href={imageUrl} target="_blank" rel="noopener noreferrer" aria-label="주보 원본 크게 보기"><MediaImage eager src={imageUrl} alt={`${bulletin.event_date} ${bulletin.title}`} className="bulletin-image" /></a>
+    {review?.draft_content ? <WebBulletinDocument title={review.draft_title || review.title} date={review.event_date} content={review.draft_content} links={links} linksError={linksError} /> : !webEdit && bulletin?.content ? <WebBulletinDocument canEditPrayer={canEditPrayer} today={today} mainTitle={webReader} shareAction={webReader ? share : null} sharePublished={!!share} management={webReader ? management : null} viewer={bulletin.event_date===latestDate ? viewer : undefined} title={bulletin.title} date={bulletin.event_date} content={bulletin.content} links={links} linksError={linksError} /> : !webEdit && bulletin?.draft_content && bulletin.published === false ? <><p className="meta">{t("uiUnpublished")}</p><WebBulletinDocument canEditPrayer={canEditPrayer} title={bulletin.draft_title || bulletin.title} date={bulletin.event_date} content={bulletin.draft_content} links={links} linksError={linksError} /></> : !webEdit && bulletin && imageUrl ? <article className="bulletin-document"><div className="bulletin-caption"><h2>{bulletin.title}</h2><time dateTime={bulletin.event_date}>{formatPrayerDate(bulletin.event_date, locale)}</time></div>
+      <a href={imageUrl} target="_blank" rel="noopener noreferrer" aria-label={t("uiZoomBulletin")}><MediaImage eager src={imageUrl} alt={`${bulletin.event_date} ${bulletin.title}`} className="bulletin-image" /></a>
     </article> : !error && !webEdit ? <section className="prayer-empty"><Newspaper size={32} /><h2>{t("bulletinEmpty")}</h2></section> : null}
   </>;
 }

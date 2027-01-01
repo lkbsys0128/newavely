@@ -29,7 +29,7 @@ export default async function Page({ params }: { params: Promise<{ date: string 
 
   const dateLabel = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" }).format(new Date(date));
   return <main className={`main-content ${styles.page}`} lang="en" data-sermon-reader><article className={styles.article} id="sermon-top">
-    <Link className={styles.back} href="/bulletin" prefetch={false}><ArrowLeft size={16} aria-hidden />Bulletin / 주보</Link>
+    <Link className={styles.back} href="/bulletin" prefetch={false}><ArrowLeft size={16} aria-hidden /><LocalizedText id="uiSermonBack" /></Link>
     <header className={styles.header}><p><time dateTime={date}>{dateLabel}</time> · English Sermon</p><h1>{sermon.title}<TitleHelp /></h1></header>
     {niv && <p className={styles.scripture}><a href={niv.href} target="_blank" rel="noopener noreferrer">Read {niv.reference} (NIV) on Bible Gateway</a></p>}
     {sections.size > 1 && <details className={styles.contents}>

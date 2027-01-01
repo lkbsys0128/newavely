@@ -120,6 +120,7 @@ export type StatisticsSummary = {
 };
 
 export type InsightMember = {
+  age?: number;
   id: string;
   name: string;
   meta?: string;
@@ -130,6 +131,7 @@ export type BirthdayInsightMember = InsightMember & {
 };
 
 export type InsightBucket = {
+  unassigned?: boolean;
   label: string;
   members: InsightMember[];
 };
@@ -520,7 +522,7 @@ function buildGroupRosters(members: Member[], groups: Group[]): InsightBucket[] 
     .filter((member) => !member.groupId)
     .map((member) => ({ id: member.id, name: member.displayName, meta: "미배정" }));
 
-  return [...groupBuckets, { label: "미배정", members: unassignedMembers }];
+  return [...groupBuckets, { label: "미배정", unassigned: true, members: unassignedMembers }];
 }
 
 function buildMinistryRosters(members: Member[]): InsightBucket[] {
@@ -574,7 +576,8 @@ function buildAgeDistribution(members: Member[]): InsightBucket[] {
     buckets.get(label)?.push({
       id: member.id,
       name: member.displayName,
-      meta: label === "미입력" ? member.groupName || undefined : `만 ${age}세`,
+      meta: label === "미입력" ? member.groupName || undefined : undefined,
+      age: label === "미입력" ? undefined : age,
     });
   }
 
@@ -914,7 +917,7 @@ export function buildOperationsOverview({
     const worship = !shared ? buildGroupAttendanceRates(scoped, attendanceEvents.filter(event => event.title === "주일 예배")) : undefined;
     const meeting = !shared ? buildGroupAttendanceRates(scoped, attendanceEvents.filter(event => event.title === "순모임")) : undefined;
     return {
-      id: group.id, name: group.name, leaderName: group.leaderName, memberCount: counts.get(group.id) ?? 0,
+      id: group.id, name: group.name, leaderName: group.leaderName, hasLeader: Boolean(group.leaderMemberId), memberCount: counts.get(group.id) ?? 0,
       latestWorshipRate: shared ? shared.latestWorshipRate : worship?.latestRate ?? null,
       averageWorshipRate: shared ? shared.averageWorshipRate : worship?.averageRate ?? null,
       latestGroupMeetingRate: shared ? shared.latestGroupMeetingRate : meeting?.latestRate ?? null,

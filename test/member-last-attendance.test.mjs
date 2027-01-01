@@ -24,5 +24,5 @@ test("both member detail views include summary and masked history stays private"
   assert.match(read("../src/components/member-detail.tsx"), /<MemberLastAttendance member=\{member\}/);
   assert.match(read("../src/components/dashboard.tsx"), /<MemberLastAttendance member=\{selectedMember\}/);
   assert.match(read("../src/lib/member-visibility.ts"), /attendanceHistoryHidden: true/);
-  assert.match(read("../src/components/member-last-attendance.tsx"), /member.attendanceHistoryHidden \? "비공개"/);
+  assert.match(read("../src/components/member-last-attendance.tsx"), /member.attendanceHistoryHidden \? t\("uiHidden"\)/);
 });

@@ -1,3 +1,4 @@
+import { LocalizedText } from "@/components/language-provider";
 import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { AppPageGate } from "@/components/app-page-gate";
@@ -24,11 +25,11 @@ export default async function MemberDetailPage({ params }: { params: Promise<{ i
             <section className="panel">
               <div className="panel-heading">
                 <div>
-                  <p className="eyebrow">멤버 상세</p>
-                  <h1>멤버를 찾을 수 없습니다<TitleHelp /></h1>
+                  <p className="eyebrow"><LocalizedText id="uiMemberDetail" /></p>
+                  <h1><LocalizedText id="uiMemberMissing" /><TitleHelp /></h1>
                 </div>
                 <Link className="secondary-button" href="/members">
-                  목록
+                  <LocalizedText id="uiList" />
                 </Link>
               </div>
             </section>

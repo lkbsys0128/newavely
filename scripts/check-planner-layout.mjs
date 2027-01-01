@@ -27,6 +27,7 @@ export async function checkLegacyPlanner(page, profile) {
   await applyLegacyLayout(page);
 
   async function checkRows(rows) {
+    await rows.first().waitFor({ state: "visible" });
     const broken = await rows.evaluateAll(elements => elements.filter(row => {
       const box = row.getBoundingClientRect();
       return box.left < -1 || box.right > document.documentElement.clientWidth + 1 ||

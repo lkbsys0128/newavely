@@ -222,6 +222,7 @@ async function linksPageFixture(role, status, { signedIn = true, missing = false
     "@/lib/supabase/individual-access": { renderAccess: async () => [] },
     "@/lib/supabase/request-auth": auth,
     "@/lib/supabase/env": { hasSupabaseEnv: () => true },
+    "@/components/language-provider": { LocalizedText: "localized-text" },
     "@/components/page-help-button": { TitleHelp: "title-help" },
     "@/components/dashboard": { LinksPageContent: "links-view" },
     "@/lib/supabase/cached-public-read": {

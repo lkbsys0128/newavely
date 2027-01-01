@@ -1,5 +1,7 @@
 "use client";
 
+import { actionNotice } from "@/lib/interface-messages";
+
 
 import { MemberName } from "@/components/member-name";
 import { TitleHelp } from "@/components/page-help-button";
@@ -14,6 +16,8 @@ import { MemberAvatar, ProfileAvatarEditor } from "@/components/member-avatar";
 import type { AttendanceEvent } from "@/lib/types";
 import { DisclosurePanel } from "@/components/disclosure-panel";
 import { EditableForm } from "@/components/editable-form";
+import { memberCategory } from "@/lib/member-interface";
+import { roleViewLabels } from "@/lib/role-view";
 import { useLanguage } from "@/components/language-provider";
 import { Trash2 } from "lucide-react";
 import { MemberStatusComposer } from "@/components/member-status-composer";
@@ -70,11 +74,11 @@ export function MemberDetailPageContent({
   customFieldDefinitions,
   memberLinkRequests = [],
   memberStatusMessages = [],
-  eyebrow = "멤버 상세",
+  eyebrow,
   personalProfile = false,
   personalAttendanceEnabled = false,
   backHref = "/members",
-  backLabel = "목록",
+  backLabel,
   showLinkRequest = false,
   prayerHistory,
   withdrawalPanel,
@@ -232,11 +236,11 @@ export function MemberDetailPageContent({
         <div className="topbar-title-group">
           {member.authUserId === user.id ? <ProfileAvatarEditor value={member.customFields.profile_avatar} /> : <MemberAvatar value={member.customFields.profile_avatar} size="large" />}
           <div>
-            <p className="eyebrow">{personalProfile ? t("profile") : eyebrow}</p>
+            <p className="eyebrow">{personalProfile ? t("profile") : eyebrow ?? t("uiMemberDetail")}</p>
             <h1><MemberName id={member.id} name={member.displayName} /><TitleHelp /></h1>
             <p className="meta">
-              {member.groupName || t("atUnassigned")} · {statusLabels[member.status]}
-              {googleAccountName ? ` · Google 이름 ${googleAccountName}` : ""}
+              {member.groupName || t("atUnassigned")} · {memberCategory(statusLabels[member.status], t)}
+              {googleAccountName ? t("uiGoogleName") + googleAccountName : ""}
             </p>
             <MemberMinistrySummary ministries={selectedMinistries} />
             <MemberLastAttendance member={member} />
@@ -246,7 +250,7 @@ export function MemberDetailPageContent({
           {currentMember && <DeputyRoleControl key={member.id}
             me={{ id: currentMember.id, role: user.role, name: user.name }} member={member} groups={groups}/>}
           <Link className="secondary-button" href={backHref}>
-            {backLabel}
+            {backLabel ?? t("uiList")}
           </Link>
         </div> : null}
       </header>
@@ -272,47 +276,47 @@ export function MemberDetailPageContent({
         <section className="panel form-panel" id="account-link">
           <div className="panel-heading">
             <div>
-              <h2>기존 교적 멤버와 연결</h2>
-              <p className="meta">CSV로 이미 등록된 내 교적 정보가 있으면 관리자에게 연결을 요청하세요.</p>
+              <h2>{t("uiLinkProfile")}</h2>
+              <p className="meta">{t("uiLinkHint")}</p>
             </div>
-            <span>{pendingLinkRequest ? "승인 대기 중" : "첫 로그인 설정"}</span>
+            <span>{pendingLinkRequest ? t("uiAwaiting") : t("uiFirstLogin")}</span>
           </div>
           {pendingLinkRequest ? (
             <article className="detail-row">
               <div className="person-block">
                 <strong>{pendingLinkRequest.targetMemberId ? <MemberName id={pendingLinkRequest.targetMemberId} name={pendingLinkRequest.targetName} /> : pendingLinkRequest.targetName}</strong>
-                <span>관리자 승인 후 이 프로필로 교적 정보가 병합됩니다.</span>
+                <span>{t("uiMergeHelp")}</span>
               </div>
-              <span className="status-pill">대기</span>
+              <span className="status-pill">{t("uiPending")}</span>
             </article>
           ) : rejectedLinkRequest ? (
             <article className="detail-row rejected-state">
               <div className="person-block">
-                <strong>교적 연결 요청이 거절되었습니다</strong>
-                <span>계정 연결이 필요하면 Newave 운영 관리자에게 직접 연락해주세요.</span>
+                <strong>{t("uiDeclined")}</strong>
+                <span>{t("uiContactAdmin")}</span>
               </div>
-              <span className="status-pill">거절</span>
+              <span className="status-pill">{t("uiReject")}</span>
             </article>
           ) : (
             <form action={linkRequestAction} className="member-form account-link-form">
               <label>
-                연결할 교적 멤버
+                {t("uiMemberToLink")}
                 <select name="targetMemberId" disabled={linkableMembers.length === 0}>
                   {linkableMembers.map((candidate) => (
                     <option key={candidate.id} value={candidate.id}>
-                      {candidate.displayName} · {candidate.groupName} · {candidate.email || "이메일 없음"}
+                      {candidate.displayName} · {candidate.groupName} · {candidate.email || t("uiNoEmail")}
                     </option>
                   ))}
                 </select>
               </label>
               <label>
-                메모
-                <input name="note" placeholder="예: 제가 이 멤버입니다" />
+                {t("uiNote")}
+                <input name="note" placeholder={t("uiExampleNote")} />
               </label>
               <div className="form-actions">
                 <ActionMessage state={linkRequestState} />
                 <button className="primary-button" type="submit" disabled={isCreatingLinkRequest || linkableMembers.length === 0}>
-                  연결 요청
+                  {t("uiRequestLink")}
                 </button>
               </div>
             </form>
@@ -324,15 +328,15 @@ export function MemberDetailPageContent({
       <PageView view="basic-info">
         <section className="panel" id="basic-info">
           <div className="panel-heading">
-            <h2>기본 정보</h2>
-            <span>{canEditProfile ? "수정 가능" : "읽기 전용"}</span>
+            <h2>{t("uiBasics")}</h2>
+            <span>{canEditProfile ? t("uiEditable") : t("uiReadOnly")}</span>
           </div>
           <EditableForm key={`profile-${member.id}`} canEdit={canEditProfile} busy={isSavingProfile} action={profileAction} className="management-form">
             {identityFields}
             <label>
-              순
+              {t("uiGroup")}
               <select name="groupId" defaultValue={member.groupId ?? ""} disabled={!canManageMembers}>
-                <option value="">미배정</option>
+                <option value="">{t("uiUnassigned")}</option>
                 {groups.map((group) => (
                   <option key={group.id} value={group.id}>
                     {group.name}
@@ -342,23 +346,23 @@ export function MemberDetailPageContent({
               {!canManageMembers ? <input name="groupId" type="hidden" value={member.groupId ?? ""} /> : null}
             </label>
             <label>
-              역할
+              {t("uiRole")}
               <select name="role" defaultValue={member.role} disabled={!canManageRoles}>
-                {assignableRoleEntries.map(([role, label]) => (
+                {assignableRoleEntries.map(([role]) => (
                   <option key={role} value={role}>
-                    {label}
+                    {t(roleViewLabels[role as Role])}
                   </option>
                 ))}
               </select>
               {!canManageRoles ? <input name="role" type="hidden" value={member.role} /> : null}
             </label>
             <label>
-              상태
+              {t("uiStatus")}
               <select name="status" defaultValue={member.status} disabled={!canManageMembers}>
-                <option value="active">활동</option>
-                <option value="new">새가족</option>
-                <option value="care">돌봄 필요</option>
-                <option value="inactive">비활성화</option>
+                <option value="active">{t("uiActive")}</option>
+                <option value="new">{t("uiNewcomer")}</option>
+                <option value="care">{t("uiCare")}</option>
+                <option value="inactive">{t("uiInactive")}</option>
               </select>
               {!canManageMembers ? <input name="status" type="hidden" value={member.status} /> : null}
             </label>
@@ -366,20 +370,20 @@ export function MemberDetailPageContent({
               <label className="toggle-field full-width">
                 <input name="isTestAccount" type="checkbox" defaultChecked={member.customFields.test_account === true} />
                 <input name="isTestAccount" type="hidden" value="off" />
-                테스트 계정으로 표시하고 모든 통계에서 제외
+                {t("uiExclude")}
               </label>
             ) : null}
             <label>
-              주소
+              {t("uiAddress")}
               <input name="address" defaultValue={member.address} disabled={!canEditProfile} />
             </label>
             <label>
-              공동체 리더 구분
+              {t("uiCommunityRole")}
               <select name="communityLeaderRole" defaultValue={getCommunityLeaderRole(member)} disabled={!canManageMembers}>
-                <option value="">해당 없음</option>
+                <option value="">{t("uiNone")}</option>
                 {Object.entries(communityLeaderRoleLabels).map(([value, label]) => (
                   <option key={value} value={value}>
-                    {label}
+                    {memberCategory(label, t)}
                   </option>
                 ))}
               </select>
@@ -388,7 +392,7 @@ export function MemberDetailPageContent({
             <div className="form-actions full-width">
               <ActionMessage state={profileState} />
               <button className="primary-button" type="submit" disabled={!canEditProfile || isSavingProfile}>
-                저장
+                {t("uiSave")}
               </button>
             </div>
           </EditableForm>
@@ -400,7 +404,7 @@ export function MemberDetailPageContent({
         <section className="panel" id="custom-fields">
           <div className="panel-heading">
             <h2>{locale === "ko" ? "사역팀 및 추가 정보" : "Ministry and additional info"}</h2>
-            <span>사역팀 · {additionalFieldDefinitions.length}개 항목</span>
+            <span>{t("uiTeamsPrefix")} {additionalFieldDefinitions.length}{t("uiFields")}</span>
           </div>
           {teamAssignmentPanel}
           <EditableForm key={`fields-${member.id}`} canEdit={canEditProfile} busy={isSavingCustomFields} action={customFieldsAction} className="management-form">
@@ -409,8 +413,8 @@ export function MemberDetailPageContent({
             {additionalFieldDefinitions.length === 0 ? (
               <article className="care-item full-width">
                 <div className="person-block">
-                  <strong>사역팀 외 추가 정보 항목이 없습니다</strong>
-                  <span>필요하면 아래에서 항목을 만들 수 있습니다.</span>
+                  <strong>{t("uiNoFields")}</strong>
+                  <span>{t("uiFieldHint")}</span>
                 </div>
               </article>
             ) : null}
@@ -421,7 +425,7 @@ export function MemberDetailPageContent({
                 type="submit"
                 disabled={!canEditProfile || isSavingCustomFields}
               >
-                추가 정보 저장
+                {t("uiSaveFields")}
               </button>
             </div>
           </EditableForm>
@@ -436,8 +440,8 @@ export function MemberDetailPageContent({
       <PageView view="care-followups">
       <section className="panel form-panel" id="care-followups">
         <div className="panel-heading">
-          <h2>돌봄 팔로업</h2>
-          <span>{member.careFollowups.length}건</span>
+          <h2>{t("uiFollowUp")}</h2>
+          <span>{t("uiRecordCount").replace("{count}", String(member.careFollowups.length))}</span>
         </div>
         <div className="definition-list">
           {member.careFollowups.map((followup) => (
@@ -446,23 +450,23 @@ export function MemberDetailPageContent({
                 <input name="id" type="hidden" value={followup.id} />
                 <input name="memberId" type="hidden" value={member.id} />
                 <label>
-                  상태
+                  {t("uiStatus")}
                   <select name="status" defaultValue={followup.status} disabled={!canManageMembers}>
                     {Object.entries(careFollowupStatusLabels).map(([status, label]) => (
                       <option key={status} value={status}>
-                        {label}
+                        {memberCategory(label, t)}
                       </option>
                     ))}
                   </select>
                 </label>
                 <label>
-                  담당자
+                  {t("uiAssignee")}
                   <select
                     name="assignedToMemberId"
                     defaultValue={followup.assignedToMemberId ?? ""}
                     disabled={!canManageMembers}
                   >
-                    <option value="">미배정</option>
+                    <option value="">{t("uiUnassigned")}</option>
                     {assignableMembers.map((assignee) => (
                       <option key={assignee.id} value={assignee.id}>
                         {assignee.displayName}
@@ -471,20 +475,20 @@ export function MemberDetailPageContent({
                   </select>
                 </label>
                 <label className="full-width">
-                  메모
+                  {t("uiNote")}
                   <textarea name="note" required defaultValue={followup.note} disabled={!canManageMembers} />
                 </label>
                 <div className="person-block">
-                  <strong>{careFollowupStatusLabels[followup.status]}</strong>
+                  <strong>{memberCategory(careFollowupStatusLabels[followup.status], t)}</strong>
                   <span>
-                    담당 {followup.assignedToMemberId ? <MemberName id={followup.assignedToMemberId} name={followup.assignedToName} /> : followup.assignedToName} · {new Date(followup.createdAt).toLocaleString("ko-KR", { hour12: true })}
-                    {followup.completedAt ? ` · 완료 ${new Date(followup.completedAt).toLocaleString("ko-KR", { hour12: true })}` : ""}
+                    {t("uiAssigned")} {followup.assignedToMemberId ? <MemberName id={followup.assignedToMemberId} name={followup.assignedToName} /> : followup.assignedToName} · {new Date(followup.createdAt).toLocaleString(locale === "en" ? "en-US" : "ko-KR", { hour12: true })}
+                    {followup.completedAt ? t("uiCompletedOn") + new Date(followup.completedAt).toLocaleString(locale === "en" ? "en-US" : "ko-KR", { hour12: true }) : ""}
                   </span>
                 </div>
                 <div className="form-actions">
                   <ActionMessage state={updateFollowupState} />
                   <button className="secondary-button" type="submit" disabled={!canManageMembers || isUpdatingFollowup}>
-                    저장
+                    {t("uiSave")}
                   </button>
                 </div>
               </EditableForm>
@@ -493,31 +497,31 @@ export function MemberDetailPageContent({
           {member.careFollowups.length === 0 ? (
             <article className="care-item">
               <div className="person-block">
-                <strong>아직 팔로업 기록이 없습니다</strong>
-                <span>출석, 사유, 돌봄 대화 후 필요한 액션을 기록해두세요.</span>
+                <strong>{t("uiEmptyFollowUps")}</strong>
+                <span>{t("uiFollowHelp")}</span>
               </div>
             </article>
           ) : null}
         </div>
       </section>
 
-      <DisclosurePanel title="새 팔로업 추가" meta={canManageMembers ? "담당자와 상태를 기록" : "읽기 전용"}>
+      <DisclosurePanel title={t("uiNewFollowUp")} meta={canManageMembers ? t("uiAssignFollowUp") : t("uiReadOnly")}>
         <form action={createFollowupAction} className="management-form">
           <input name="memberId" type="hidden" value={member.id} />
           <label>
-            상태
+            {t("uiStatus")}
             <select name="status" defaultValue="needed" disabled={!canManageMembers}>
               {Object.entries(careFollowupStatusLabels).map(([status, label]) => (
                 <option key={status} value={status}>
-                  {label}
+                  {memberCategory(label, t)}
                 </option>
               ))}
             </select>
           </label>
           <label>
-            담당자
+            {t("uiAssignee")}
             <select name="assignedToMemberId" defaultValue={currentMemberId} disabled={!canManageMembers}>
-              <option value="">미배정</option>
+              <option value="">{t("uiUnassigned")}</option>
               {assignableMembers.map((assignee) => (
                 <option key={assignee.id} value={assignee.id}>
                   {assignee.displayName}
@@ -526,13 +530,13 @@ export function MemberDetailPageContent({
             </select>
           </label>
           <label className="full-width">
-            메모
+            {t("uiNote")}
             <textarea name="note" required disabled={!canManageMembers} />
           </label>
           <div className="form-actions full-width">
             <ActionMessage state={createFollowupState} />
             <button className="primary-button" type="submit" disabled={!canManageMembers || isCreatingFollowup}>
-              팔로업 추가
+              {t("uiAddFollowUp")}
             </button>
           </div>
         </form>
@@ -542,7 +546,7 @@ export function MemberDetailPageContent({
       <PageView view="custom-field-definitions">
       {canManageDefinitions ? (
         <>
-          <DisclosurePanel id="custom-field-definitions" title="정보 항목 관리" meta="항목 이름과 공개 범위 수정">
+          <DisclosurePanel id="custom-field-definitions" title={t("uiManageFields")} meta={t("uiEditField")}>
             <div className="definition-list">
               {customFieldDefinitions.map((field) => (
                 <article className="definition-row" key={field.id}>
@@ -551,17 +555,17 @@ export function MemberDetailPageContent({
                     <input name="id" type="hidden" value={field.id} />
                     <input name="fieldType" type="hidden" value={field.fieldType} />
                     <label>
-                      항목 이름
+                      {t("uiFieldName")}
                       <input name="label" required defaultValue={field.label} />
                     </label>
                     <label className="toggle-field">
                       <input name="isSensitive" type="checkbox" defaultChecked={field.isSensitive} />
-                      관리자만 볼 정보
+                      {t("uiPrivate")}
                     </label>
                     <div className="form-actions full-width">
                       <ActionMessage state={updateDefinitionState} />
                       <button className="secondary-button" type="submit" disabled={isUpdatingDefinition}>
-                        수정
+                        {t("uiEdit")}
                       </button>
                     </div>
                   </EditableForm>
@@ -574,36 +578,36 @@ export function MemberDetailPageContent({
               {customFieldDefinitions.length === 0 ? (
                 <article className="care-item">
                   <div className="person-block">
-                    <strong>아직 관리할 항목이 없습니다</strong>
-                    <span>아래에서 새 정보 항목을 먼저 만들어주세요.</span>
+                    <strong>{t("uiNoCustomFields")}</strong>
+                    <span>{t("uiAddFieldFirst")}</span>
                   </div>
                 </article>
               ) : null}
             </div>
           </DisclosurePanel>
 
-          <DisclosurePanel title="새 정보 항목 만들기" meta="모든 멤버 상세 페이지에 추가됩니다">
+          <DisclosurePanel title={t("uiNewField")} meta={t("uiFieldScope")}>
             <form action={definitionAction} className="member-form compact-form">
               <input name="fieldType" type="hidden" value="text" />
               <label>
-                항목 이름
-                <input name="label" required placeholder="비상 연락처" />
+                {t("uiFieldName")}
+                <input name="label" required placeholder={t("uiEmergency")} />
               </label>
               <label className="toggle-field">
                 <input name="isSensitive" type="checkbox" />
-                관리자만 볼 정보
+                {t("uiPrivate")}
               </label>
               <details className="advanced-field full-width">
-                <summary>고급 설정</summary>
+                <summary>{t("uiAdvanced")}</summary>
                 <label>
-                  식별 키
-                  <input name="key" placeholder="비워두면 항목 이름으로 자동 생성" />
+                  {t("uiId")}
+                  <input name="key" placeholder={t("uiAutoKey")} />
                 </label>
               </details>
               <div className="form-actions full-width">
                 <ActionMessage state={definitionState} />
                 <button className="primary-button" type="submit" disabled={isCreatingDefinition}>
-                항목 만들기
+                {t("uiCreateField")}
               </button>
             </div>
           </form>
@@ -617,15 +621,16 @@ export function MemberDetailPageContent({
 }
 
 function MemberMinistrySummary({ ministries }: { ministries: string[] }) {
+  const { t } = useLanguage();
   if (ministries.length === 0) {
     return null;
   }
 
   return (
-    <div className="member-ministry-labels topbar-ministry-labels" aria-label="사역팀">
+    <div className="member-ministry-labels topbar-ministry-labels" aria-label={t("uiTeam")}>
       {ministries.map((ministry) => (
         <span className="member-ministry-label" key={ministry}>
-          {ministry}
+          {memberCategory(ministry, t)}
         </span>
       ))}
     </div>
@@ -643,6 +648,7 @@ function CustomFieldInput({
   customFields: Record<string, unknown>;
   disabled: boolean;
 }) {
+  const { t } = useLanguage();
   const name = `custom_${field.key}`;
 
   if (field.key === "age") {
@@ -650,7 +656,7 @@ function CustomFieldInput({
     return (
       <>
         <input name={name} type="hidden" value={calculatedAge} />
-        <input type="text" value={calculatedAge ? `만 ${calculatedAge}세` : "생년월일 저장 후 자동 계산"} disabled />
+        <input type="text" value={calculatedAge ? t("uiAge").replace("{age}", () => String(calculatedAge)) : t("uiAgeHint")} disabled />
       </>
     );
   }
@@ -658,10 +664,10 @@ function CustomFieldInput({
   if (field.key === "gender") {
     return (
       <select name={name} defaultValue={typeof value === "string" ? value : ""} disabled={disabled}>
-        <option value="">미입력</option>
+        <option value="">{t("uiUnspecified")}</option>
         {genderOptions.map((option) => (
           <option key={option} value={option}>
-            {option}
+            {memberCategory(option, t)}
           </option>
         ))}
       </select>
@@ -676,10 +682,10 @@ function CustomFieldInput({
     const normalizedValue = normalizeMinistryValue(value);
     return (
       <select name={name} defaultValue={normalizedValue} disabled={disabled}>
-        <option value="">미입력</option>
+        <option value="">{t("uiUnspecified")}</option>
         {appendCurrentOption(ministryOptions, normalizedValue).map((option) => (
           <option key={option} value={option}>
-            {option}
+            {memberCategory(option, t)}
           </option>
         ))}
       </select>
@@ -706,6 +712,7 @@ function CustomFieldInput({
 }
 
 function JobFieldInput({ name, value, disabled }: { name: string; value: unknown; disabled: boolean }) {
+  const { t } = useLanguage();
   const normalizedValue = normalizeJobValue(value);
   const initialChoice = normalizedValue
     ? jobOptions.includes(normalizedValue as (typeof jobOptions)[number])
@@ -720,10 +727,10 @@ function JobFieldInput({ name, value, disabled }: { name: string; value: unknown
     <>
       <input name={name} type="hidden" value={submittedValue} />
       <select value={choice} onChange={(event) => setChoice(event.target.value)} disabled={disabled}>
-        <option value="">미입력</option>
+        <option value="">{t("uiUnspecified")}</option>
         {jobOptions.map((option) => (
           <option key={option} value={option}>
-            {option}
+            {memberCategory(option, t)}
           </option>
         ))}
       </select>
@@ -731,7 +738,7 @@ function JobFieldInput({ name, value, disabled }: { name: string; value: unknown
         <input
           value={otherValue}
           onChange={(event) => setOtherValue(event.target.value)}
-          placeholder="직업 직접 입력"
+          placeholder={t("uiOtherJob")}
           disabled={disabled}
         />
       ) : null}
@@ -748,7 +755,7 @@ function BaptismStatusSelect({ value, disabled }: { value: unknown; disabled: bo
       <option value="">{t("profileEmpty")}</option>
       {appendCurrentOption(baptismStatusOptions, normalizedValue).map((option) => (
         <option key={option} value={option}>
-          {option}
+          {memberCategory(option, t)}
         </option>
       ))}
     </select>
@@ -756,11 +763,12 @@ function BaptismStatusSelect({ value, disabled }: { value: unknown; disabled: bo
 }
 
 function ActionMessage({ state }: { state: ActionState }) {
+  const { t } = useLanguage();
   if (!state.message) return null;
 
   return (
     <p className={`action-message ${state.ok ? "success" : "error"}`} role="status">
-      {state.message}
+      {actionNotice(state.message, t)}
     </p>
   );
 }

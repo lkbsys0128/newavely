@@ -12,10 +12,15 @@ function loadImage(source: string) {
 }
 function background(slide: Slide, print: boolean, resolution: "light" | "hd") {
   if (slide.photo) return loadImage(slide.photo);
+  if (slide.frame?.cover) return;
   const art = getArt(slide.artId);
   const key = art ? artKey(art, resolution) : needsArt(slide.theme)
     ? (print || isEdition(slide.theme) ? "print/" : "") + slide.theme : undefined;
   if (!key) return;
+  return cachedArtwork(key);
+}
+
+function cachedArtwork(key: string) {
   // Reuse in-flight decodes across canvases and retain only four recent originals.
   const cached = artwork.get(key);
   if (cached) {
@@ -51,12 +56,15 @@ export async function render(canvas: HTMLCanvasElement, slide: Slide, sanctuary:
     : slideFonts(slide.theme, print);
   if (art && slide.composition === "arch") faces.push(font(art.face,64));
   else if (slide.composition === "arch" && isEdition(slide.theme)) faces.push(...slideFonts(slide.theme, true));
-  const [sheet, ...fonts] = await Promise.all([background(slide, print, resolution), ...faces.map(face => document.fonts.load(face))]);
+  const cover = slide.frame?.cover;
+  if (cover) faces.push(font(cover.face,400));
+  const [sheet, foreground, ...fonts] = await Promise.all([background(slide, print, resolution),
+    cover ? cachedArtwork("layers/" + cover.scene) : undefined, ...faces.map(face => document.fonts.load(face))]);
   if (fonts.some(f => !f.length)) throw Error("font");
   const code = symbol && slide.url ? await loadImage("data:image/svg+xml;charset=utf-8," +
     encodeURIComponent(new XMLSerializer().serializeToString(symbol))) : undefined;
   ctx.setTransform(canvas.width / 1920, 0, 0, canvas.height / 1080, 0, 0);
-  return drawSlide(ctx, slide, sheet, code, sanctuary, preview);
+  return drawSlide(ctx, slide, sheet, code, sanctuary, preview, foreground);
 }
 
 // Crop to the output frame and re-encode, excluding any camera metadata.
