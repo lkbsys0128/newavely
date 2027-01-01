@@ -16,5 +16,6 @@
 .target { display: grid; gap: 4px; }
 .target time { color: var(--muted); }
 .actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
-.actions button { min-height: 44px; }
+.actions button { min-height: 44px; white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 360px) { .actions > button { flex: 1 1 100%; } }
 @media (max-width: 400px) { .content { padding: 20px; } }

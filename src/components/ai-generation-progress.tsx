@@ -32,7 +32,7 @@ export function AiGenerationProgress({ task, steps, step, state, message, autoOp
   const titleId = useId();
   const progress = milestonePercentage(step, steps.length, state);
   const [current, next] = state === "active"
-    ? [steps[step ?? 0], steps[(step ?? 0) + 1] ?? "aiProgressComplete"] as const
+    ? [step === undefined ? "uiChecking" : steps[step] ?? "uiChecking", step === undefined ? "aiProgressNoNext" : steps[step + 1] ?? "aiProgressComplete"] as const
     : outcomes[state];
 
   useEffect(() => {
@@ -46,8 +46,9 @@ export function AiGenerationProgress({ task, steps, step, state, message, autoOp
     <div className={styles.status} lang={locale}>
       <button type="button" className="secondary-button" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>
         <Clock3 size={16} aria-hidden />{t("aiProgressOpen")}
-        <span>{progress === undefined ? t(current) : `${progress}%`}</span>
+        {progress !== undefined && <span>{progress}%</span>}
       </button>
+      <p className={styles.inlineStage} role="status" aria-atomic="true">{t(current)}</p>
       <dialog ref={dialog} className={styles.dialog} aria-labelledby={titleId}
         onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
         <div className={styles.content}>
@@ -81,8 +82,8 @@ export function AiGenerationProgress({ task, steps, step, state, message, autoOp
           </ol>
           <footer className={styles.actions}>
             {cancel && <button type="button" className="secondary-button" disabled={cancelDisabled} onClick={cancel}>{t(cancelLabel)}</button>}
-            {retry && <button type="button" className="secondary-button" onClick={retry}>{t("aiProgressCheckRequest")}</button>}
-            <button type="button" className="primary-button" onClick={close}>{t("close")}</button>
+            <button type="button" className={retry ? "secondary-button" : "primary-button"} onClick={close}>{t("close")}</button>
+            {retry && <button type="button" className="primary-button" onClick={retry}>{t("aiProgressCheckRequest")}</button>}
           </footer>
         </div>
       </dialog>

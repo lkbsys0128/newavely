@@ -27,7 +27,9 @@ import { DndContext, closestCenter, PointerSensor, KeyboardSensor, useSensor, us
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { PrayerEditRow } from "@/components/prayer-edit-row";
 import { PrayerSongArchive } from "./prayer-song-archive";
-import { toPrayerEditEntry } from "@/lib/prayer-editor";
+import { toPrayerEditEntry, type PrayerEditEntry } from "@/lib/prayer-editor";
+import { restoreRemovedRow } from "@/lib/editor-undo";
+import { EditorFeedback } from "./editor-feedback";
 import type { PrayerLeader } from "@/lib/prayer-leaders";
 import { createPrayerGenerationDraft, mergePrayerRegenerationDraft, prayerRegenerationSongs } from "@/lib/prayer-generation-draft";
 import { prayerDraftIssueText } from "@/lib/prayer-resource-issues";
@@ -53,6 +55,9 @@ export function PrayerMeetingPage({ meeting, shareLatest = false, viewer, isAdmi
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const [message, setMessage] = useState("");
+  const [saveError, setSaveError] = useState(false);
+  const [removed, setRemoved] = useState<{ row: PrayerEditEntry; index: number } | null>(null);
+  const [undoMessage, setUndoMessage] = useState("");
   const [dirty, setDirty] = useState(false);
   const [pending, startTransition] = useTransition();
   const regeneration = regenerating && meeting ? {
@@ -65,6 +70,7 @@ export function PrayerMeetingPage({ meeting, shareLatest = false, viewer, isAdmi
   function cancel() {
     if (dirty && !window.confirm(t("uiDiscard"))) return;
     setDirty(false);
+    setRemoved(null); setUndoMessage(""); setSaveError(false);
     setGenerationDraft(false);
     if (creating) router.push("/prayer");
     else if (regeneration) router.push(`/prayer?id=${encodeURIComponent(regeneration.target.id)}`);
@@ -113,6 +119,7 @@ export function PrayerMeetingPage({ meeting, shareLatest = false, viewer, isAdmi
       if (dirty && !window.confirm(t("songArchiveReplaceDraft"))) return;
       const draft = createPrayerGenerationDraft({ eventDate: input.eventDate, beforeSongs: input.beforeSongs, afterSongs: input.afterSongs }, input.savedDraft);
       setDraftIssues(input.savedDraft?.issues.map((issue) => issue.message) ?? (regeneration ? ["research:save"] : []));
+      setRemoved(null); setUndoMessage(""); setSaveError(false);
       setDate(draft.eventDate);
       setEntries((regeneration && meeting ? mergePrayerRegenerationDraft(meeting.entries, draft.entries) : draft.entries).map((entry, index) => toPrayerEditEntry(entry, `generated-draft-${index}`)));
       setGenerationDraft(true); setCreationMode("manual"); setEditing(true); setDirty(true);
@@ -123,12 +130,15 @@ export function PrayerMeetingPage({ meeting, shareLatest = false, viewer, isAdmi
       event.preventDefault();
       if (replacement && !window.confirm(t(draftIssues.length ? "prayerRegeneratePublishIncomplete" : "prayerRegeneratePublishConfirm"))) return;
       if (!replacement && generationDraft && draftIssues.length && !window.confirm(t("prayerPublishIncomplete"))) return;
-      setMessage("");
+      if (pending) return;
+      setMessage(""); setSaveError(false);
       startTransition(async () => {
+        try {
         const result = await savePrayerMeeting({ id: replacement?.id ?? (generationDraft ? null : meeting?.id ?? null), version: replacement?.version ?? (generationDraft ? 0 : meeting?.version ?? 0), eventDate: date, entries: entries.map(serializePrayerEntry) });
-        if (!result.ok) { setMessage(result.message); return; }
+        if (!result.ok || !result.id) { setSaveError(true); setMessage(result.ok ? t("uiSaveUnconfirmed") : result.message); return; }
         window.dispatchEvent(new Event("newavely:inbox"));
-        setDirty(false); setEditing(false); router.push(`/prayer?id=${result.id}`); router.refresh();
+        setMessage(result.message); setRemoved(null); setUndoMessage(""); setDirty(false); setEditing(false); router.push(`/prayer?id=${result.id}`); router.refresh();
+        } catch { setSaveError(true); setMessage(t("uiSaveUnconfirmed")); }
       });
     }}>
       <p className="editor-notice" lang={locale}>{t(replacement ? "prayerRegenerateDraftNotice" : "prayerEditorNotice")} {replacement && t("prayerRegeneratePrivacy")} {viewer && t("mxAutoSharing")}</p>
@@ -136,6 +146,7 @@ export function PrayerMeetingPage({ meeting, shareLatest = false, viewer, isAdmi
       </div>
       {generationDraft && draftIssues.length ? <div role="status" lang={locale}><strong>{t("prayerResearchDraftIssues")}</strong><ul>{draftIssues.map((issue) => <li key={issue}>{prayerDraftIssueText(issue, t)}</li>)}</ul></div> : null}
       <PrayerTemplateControls entries={entries} disabled={pending} dirty={dirty} onLoad={(loaded) => {
+        setRemoved(null); setUndoMessage("");
         setEntries(loaded.map((entry) => toPrayerEditEntry(entry, `template-${newUuid()}`))); setDirty(true);
       }} />
       <DndContext id="prayer-order-editor" sensors={sensors} collisionDetection={closestCenter} onDragEnd={({ active, over }) => {
@@ -150,11 +161,12 @@ export function PrayerMeetingPage({ meeting, shareLatest = false, viewer, isAdmi
         <SortableContext items={entries.map((entry) => entry.key)} strategy={verticalListSortingStrategy}>
           <div className="prayer-edit-rows">{entries.map((entry, index) => <PrayerEditRow key={entry.key} entry={entry} leaders={leaders} index={index} pending={pending} onlyRow={entries.length === 1}
             onChange={(changed) => { setEntries((current) => current.map((item) => item.key === changed.key ? changed : item)); setDirty(true); }}
-            onDelete={() => { setEntries((current) => current.filter((item) => item.key !== entry.key)); setDirty(true); }} />)}</div>
+            onDelete={() => { setRemoved({ row: entry, index }); setUndoMessage(t("uiRowRemoved")); setEntries((current) => current.filter((item) => item.key !== entry.key)); setDirty(true); }} />)}</div>
         </SortableContext>
       </DndContext>
       <button className="secondary-button prayer-add-row" type="button" disabled={pending || entries.length >= 100} onClick={() => { setEntries([...entries, toPrayerEditEntry({ title: "기도", detail: "" }, `new-${newUuid()}`)]); setDirty(true); }}><Plus size={17} />{t("editorAddRow")}</button>
-      {message ? <p className="prayer-message" role="alert">{actionNotice(message, t)}</p> : null}
+      <div className="full-width"><p role="status" aria-atomic="true">{undoMessage}</p>{removed && <button className="secondary-button" type="button" disabled={pending || entries.length >= 100} onClick={() => { setEntries(current => restoreRemovedRow(current, removed)); setRemoved(null); setUndoMessage(t("uiRowRestored")); setDirty(true); }}>{t("uiUndoRow")}</button>}</div>
+      <EditorFeedback pending={pending} message={actionNotice(message, t)} tone={saveError ? "error" : "info"} />
       <div className="prayer-save-bar"><button className="secondary-button" type="button" disabled={pending} onClick={cancel}><X size={16} />{t("editorCancel")}</button>
         <button className="primary-button" disabled={pending} type="submit"><Save size={16} />{t(pending ? "bulletinEditorSaving" : replacement ? "prayerRegeneratePublish" : "editorSavePublic")}</button></div>
     </form> : null}
