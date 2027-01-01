@@ -1465,6 +1465,9 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
             <div className="member-detail-ministry-summary">
               <span className="field-note">{t("uiTeam")}</span>
               <MemberMinistryLabels member={selectedMember} showEmpty />
+              {canManageRoles && (selectedMember.role !== "owner" || user.role === "owner") &&
+                <Link className="secondary-button" href={`/members/${selectedMember.id}#custom-fields`}
+                  onNavigate={() => remember(`/members/${selectedMember.id}`, { filters, showInactive })}>{t("wwAssignmentTitle")}</Link>}
               <MemberLastAttendance member={selectedMember} />
               <MemberAttendanceRates members={[selectedMember]} events={attendanceEvents} />
               {currentMember && <DeputyRoleControl key={selectedMember.id}
@@ -1572,12 +1575,6 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
                 {t("uiCustomNote")}
                 <textarea name="notes" defaultValue={selectedMember.notes} disabled={!canManageSelectedMember} />
               </label>
-              <div className="full-width">
-                <MemberMinistryLabels member={selectedMember} showEmpty />
-                {hasPermission(user.role, "roles:manage") && (selectedMember.role !== "owner" || user.role === "owner") &&
-                  <Link className="secondary-button" href={`/members/${selectedMember.id}#custom-fields`}
-                    onNavigate={() => remember(`/members/${selectedMember.id}`, { filters, showInactive })}>{t("wwAssignmentTitle")}</Link>}
-              </div>
               <div className="form-actions member-detail-actions full-width">
                 {memberDetailMessageMemberId === selectedMember.id ? <ActionMessage state={updateMemberState} /> : null}
                 <button className="primary-button" type="submit" disabled={!canManageSelectedMember || isUpdatingMember}>

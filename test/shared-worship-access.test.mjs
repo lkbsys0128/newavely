@@ -23,7 +23,7 @@ test("common worship access is current-week, read-only and independent of privat
       create schema supabase_migrations;
       create table supabase_migrations.schema_migrations(version text,name text,statements text[]);`);
     await db.exec(read("test/sql/storage-fixture.sql"));
-    assert.equal(schema.split(marker)[1].trim(),migration.split("end $newavely_once$;")[1].trim());
+    assert.equal(schema.split(marker)[1].split(/^-- \d{3}_/m)[0].trim(),migration.split("end $newavely_once$;")[1].trim());
     await db.exec(schema.split(marker)[0]);
     const accounts=[admin,music,service,welcome,groups,office,outsider,pending,newlyAssigned,deleted,testAccount];
     const teams=[null,"찬양팀","예배 진행팀","웰컴팀","순팀","행정팀",null,"웰컴팀",null,"순팀","웰컴팀"];

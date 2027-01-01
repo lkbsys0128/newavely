@@ -218,6 +218,13 @@ async function checkPinnedSidebar(page) {
   await panel.locator(".nav-list").waitFor();
   assert.equal(await pin.getAttribute("aria-pressed"), "true");
   assert.equal(await panel.getAttribute("data-pinned"), "true");
+  // Chrome may expose the new dialog attributes one frame before the
+  // ancestor :has() styles move the shell and release the fixed rail.
+  await page.waitForFunction(() => {
+    const rail = document.querySelector("#navigation-panel[open][data-pinned=true]");
+    const shell = rail?.closest(".editorial-shell");
+    return shell && shell.getBoundingClientRect().left > 0 && Math.abs(rail.getBoundingClientRect().left) <= 1;
+  }, undefined, { timeout: 3000 });
   // Streaming can leave hidden copies of the page in the DOM. Measure the
   // rendered page (and its actual content), rather than the first DOM match.
   const geometry = () => {

@@ -22,6 +22,8 @@ import { AttendanceManager, CalendarPageContent, DashboardOverview, GroupsPageCo
 import { CommunityHome } from "@/components/community-home";
 import { MemberDetailPageContent } from "@/components/member-detail";
 import { sampleGroups, sampleMembers } from "@/lib/sample-data";
+import { WorshipTeamAssignmentForm } from "@/components/worship-team-assignment-form";
+import { MemberBulkEdit } from "@/components/member-bulk-edit";
 import { MemberStatusBoard } from "@/components/member-status-board";
 import { buildGlobalAppStats, buildOperationsOverview } from "@/lib/app-page-data";
 import { seattleDate } from "@/lib/prayer-meetings";
@@ -259,6 +261,14 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     const edition = view === "web-bulletin" && date && validBulletinDate(date) ? date : "2026-12-06";
     return <main className="main-content bulletin-page"><BulletinPage bulletin={{ title: "뉴웨이브 주일 주보", event_date: edition, image_path: "", version: 1, content }} imageUrl="" canEdit={edit === "1"} today={seattleDate()} error="" links={links} /></main>;
   }
+  if (view === "member-teams" && state === "single") return <main className="main-content management-content">
+    <section className="panel"><WorshipTeamAssignmentForm memberId="m-1" labels={["웰컴팀"]} assigned={["welcome"]} preview /></section>
+  </main>;
+  if (view === "member-teams") return <main className="main-content management-content">
+    <MemberBulkEdit groups={sampleGroups} members={sampleMembers.slice(0, 3)}
+      previewTeams={{ "m-1": { teams: ["welcome"], labels: ["웰컴팀"] }, "m-2": { teams: ["music"], labels: ["찬양팀"] },
+        "m-3": { teams: ["service"], labels: ["예배운영팀"] } }} />
+  </main>;
   if (view === "member-rates") {
     const today = seattleDate();
     const events = Array.from({ length: 4 }, (_, index) => {
