@@ -1,13 +1,48 @@
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { EventEmitter } from "node:events";
 import { readFileSync } from "node:fs";
+import https from "node:https";
 import test from "node:test";
+import url from "node:url";
 import vm from "node:vm";
+import { generateVAPIDKeys, sendNotification } from "web-push";
 import { PGlite } from "@electric-sql/pglite";
 import { appModuleLoader } from "./helpers/load-app-module.mjs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 const read = file => readFileSync(new URL("../" + file, import.meta.url), "utf8");
+
+test("web push preserves the endpoint path and query without deprecated URL parsing", async t => {
+  // Exercise the installed transport, but never open a socket or use a real subscription.
+  const vapidDetails = { ...generateVAPIDKeys(), subject: "https://example.test" };
+  const keys = { p256dh: generateVAPIDKeys().publicKey, auth: randomBytes(16).toString("base64url") };
+  const path = "/send/test:123%2B456?source=test&v=1";
+  const request = t.mock.method(https, "request", (options, respond) => {
+    const req = new EventEmitter();
+    req.write = body => assert.ok(body.length);
+    req.end = () => {
+      const res = Object.assign(new EventEmitter(), { statusCode: 201, headers: {} });
+      respond(res);
+      res.emit("end");
+    };
+    return req;
+  });
+  const legacy = t.mock.method(url, "parse", () => assert.fail("unexpected url.parse()"));
+  const result = await sendNotification({ endpoint: "https://push.invalid" + path, keys },
+    JSON.stringify({ kind: "group", locale: "ko", tag: "fixture" }),
+    { vapidDetails, TTL: 300, timeout: 5000 });
+  assert.equal(result.statusCode, 201);
+  assert.equal(legacy.mock.callCount(), 0);
+  assert.equal(request.mock.callCount(), 1);
+  const [options] = request.mock.calls[0].arguments;
+  assert.equal(options.hostname, "push.invalid");
+  assert.equal(options.path, path);
+  assert.equal(options.timeout, 5000);
+  assert.equal(Number(options.headers.TTL), 300);
+});
+
 test("push delivery rechecks recipients, preferences, sessions, leases and expiry", { timeout: 90000 }, async () => {
   const db = new PGlite();
   try {

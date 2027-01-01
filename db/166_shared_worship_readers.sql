@@ -1,27 +1,27 @@
--- Newavely migration 165: 165_shared_worship_readers.sql
+-- Newavely migration 166: 166_shared_worship_readers.sql
 do $newavely_once$
 begin
   if pg_catalog.current_setting('transaction_isolation') <> 'read committed' then
-    raise exception 'NEWAVELY_MIGRATION_ISOLATION 165';
+    raise exception 'NEWAVELY_MIGRATION_ISOLATION 166';
   end if;
-  if not pg_catalog.pg_try_advisory_xact_lock(1314348374, 165) then
-    raise exception 'NEWAVELY_MIGRATION_BUSY 165';
+  if not pg_catalog.pg_try_advisory_xact_lock(1314348374, 166) then
+    raise exception 'NEWAVELY_MIGRATION_BUSY 166';
   end if;
   if pg_catalog.to_regclass('role_lab_sync.applied') is not null then
-    if exists (select from role_lab_sync.applied a where a.version = 165) then
-      raise exception 'NEWAVELY_MIGRATION_ALREADY_APPLIED 165';
+    if exists (select from role_lab_sync.applied a where a.version = 166) then
+      raise exception 'NEWAVELY_MIGRATION_ALREADY_APPLIED 166';
     end if;
   end if;
   if pg_catalog.row_security_active('supabase_migrations.schema_migrations'::regclass) then
-    raise exception 'NEWAVELY_MIGRATION_HISTORY_RESTRICTED 165';
+    raise exception 'NEWAVELY_MIGRATION_HISTORY_RESTRICTED 166';
   end if;
   if exists (
     select from supabase_migrations.schema_migrations m
-    where pg_catalog.left(m.name, 4) = '165_' or m.version = '165'
+    where pg_catalog.left(m.name, 4) = '166_' or m.version = '166'
       or exists (select from pg_catalog.unnest(m.statements) s(body)
-        where pg_catalog.strpos(s.body, '-- Newavely migration 165: ') > 0)
+        where pg_catalog.strpos(s.body, '-- Newavely migration 166: ') > 0)
   ) then
-    raise exception 'NEWAVELY_MIGRATION_ALREADY_APPLIED 165';
+    raise exception 'NEWAVELY_MIGRATION_ALREADY_APPLIED 166';
   end if;
 end $newavely_once$;
 
@@ -67,7 +67,7 @@ where m.status in ('active','care')
 on conflict do nothing;
 insert into public.audit_logs(action,target_table,after_data,metadata)
 select 'worship.shared_roster.backfill','worship_shared_roster',
-  jsonb_build_object('count',count(*)),jsonb_build_object('migration','165')
+  jsonb_build_object('count',count(*)),jsonb_build_object('migration','166')
 from app_private.worship_shared_roster
 having count(*)>0;
 

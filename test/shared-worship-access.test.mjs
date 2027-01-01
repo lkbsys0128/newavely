@@ -8,8 +8,8 @@ const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8"
 test("common worship access is current-week, read-only and independent of private workspace access", {timeout:120000}, async () => {
   const db = new PGlite();
   const schema=read("db/schema.sql");
-  const migration=read("db/165_shared_worship_readers.sql");
-  const marker="\n-- 165_shared_worship_readers.sql";
+  const migration=read("db/166_shared_worship_readers.sql");
+  const marker="\n-- 166_shared_worship_readers.sql";
   const [admin, music, service, welcome, groups, office, outsider, pending, newlyAssigned, deleted, testAccount] = Array.from({length:11},()=>crypto.randomUUID());
   const get = async (expr,args=[]) => (await db.query("select "+expr+" as value",args)).rows[0].value;
   const login = id => db.exec("reset role; set role authenticated; set request.jwt.claim.sub='"+id+"'");

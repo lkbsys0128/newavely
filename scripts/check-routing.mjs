@@ -1,5 +1,6 @@
 import { checkColdPhoto, checkMediaLoading } from "./check-media-loading.mjs";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { checkLegacyPwa } from "./check-legacy-pwa.mjs";
 import { checkP3CompactTargets } from "./check-p3-compact-targets.mjs";
@@ -39,6 +40,18 @@ async function checkDestinations(page) {
     assert.equal(await page.locator(".next-error-h1").textContent(), "404", path);
   }
   console.log("Public pages, sign-in gates, redirects and invalid routes passed");
+}
+
+async function checkBulletinImagePreview(page, lang) {
+  const expected = existsSync("public/bulletin-preview.jpeg") ? "/bulletin-preview.jpeg" : `/guide/bulletin-${lang}.webp`;
+  for (const edit of ["", "&edit=1"]) {
+    await visit(page, "/design-preview?view=bulletin" + edit, ".bulletin-document");
+    const image = page.locator('.bulletin-image[data-media="ready"] img');
+    await image.waitFor();
+    assert.ok(await image.evaluate(img => img.naturalWidth > 0));
+    assert.equal(await image.getAttribute("src"), expected);
+    assert.equal(await page.locator(".bulletin-document a").getAttribute("href"), expected);
+  }
 }
 
 async function checkReader(page, mobile) {
@@ -588,6 +601,42 @@ async function checkSlideDrag(page) {
   page.once("dialog",dialog=>dialog.accept());
   await exit.click();
   await page.waitForURL(base+"/worship/preview/announcements");
+}
+
+async function checkBirthdayDraft(page) {
+  const path = "/worship/preview/announcements?role=editor&date=";
+  const form = page.locator("#ads-item-form");
+  const add = page.getByRole("button", { name: /생일 축하 추가|Add .* birthdays/ });
+  const after = page.locator('[aria-labelledby="ads-phase-end"] summary strong');
+  await visit(page, path + "2026-12-27", "#ads-list-title");
+  await add.click();
+  await form.getByRole("status").waitFor();
+  assert.equal(await form.locator("textarea").inputValue(), "생일자: 이새빛, 한소망, 강기쁨");
+  let discardPrompt = false;
+  page.once("dialog", async prompt => {
+    discardPrompt = prompt.type() === "confirm";
+    await prompt.accept();
+  });
+  await page.getByRole("button", { name: /^(취소|Cancel)$/ }).click();
+  assert.ok(discardPrompt, "Discarding an imported birthday list should require confirmation");
+  await form.waitFor({ state: "hidden" });
+  assert.deepEqual(await after.allTextContents(), ["순모임"]);
+
+  await visit(page, path + "2027-01-03", "#ads-list-title");
+  await add.click();
+  await form.getByRole("status").waitFor();
+  assert.equal(await form.locator("input").first().inputValue(), "1월 생일 축하");
+  assert.equal(await form.locator("select").first().inputValue(), "end");
+  assert.equal(await form.locator("textarea").inputValue(), "생일자: 박하늘, 김봄");
+  await form.locator("textarea").fill("축하합니다!\n생일자: 예전명단");
+  await page.locator('button[form="ads-item-form"]').click();
+  await form.waitFor({ state: "hidden" });
+  await page.getByRole("button", { name: /생일자 갱신|Refresh .* birthdays/ }).click();
+  await form.getByRole("status").waitFor();
+  assert.equal(await form.locator("textarea").inputValue(), "축하합니다!\n생일자: 박하늘, 김봄");
+  await page.locator('button[form="ads-item-form"]').click();
+  await form.waitFor({ state: "hidden" });
+  assert.deepEqual(await after.allTextContents(), ["1월 생일 축하"]);
 }
 
 // Hit-test both edges. A visible bounding box can still sit under the header or dock.
@@ -1387,6 +1436,7 @@ await withRoutingServer(async () => {
       await context.route("**/*", route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
       try {
         if (mobile) await checkDestinations(page);
+        await checkBulletinImagePreview(page, lang);
         await checkReader(page, mobile);
         await checkMediaLoading(page, mobile);
         if (mobile) await checkDock(page);
@@ -1398,6 +1448,7 @@ await withRoutingServer(async () => {
         await checkSavedRosterProposal(page, mobile);
         await checkGreetingDraft(page);
         await checkAnnouncementOrder(page);
+        await checkBirthdayDraft(page);
         await checkSlideDrag(page);
         await checkPlannerRates(page);
         await checkAttendanceDeleteVisibility(page);
