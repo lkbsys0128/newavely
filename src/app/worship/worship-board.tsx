@@ -83,7 +83,6 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
   const taskButtons = useRef<Partial<Record<Step, HTMLButtonElement | null>>>({});
   const router = useRouter();
   const scopedTeam = permittedTeams ? team : undefined;
-  const availableTeams = (permittedTeams ?? worshipTeamIds).filter(id => tasksForWorshipView(id).length > 0);
   const service = team === "service";
   const teamMasthead = service || team === "music";
   const allowAdsLink = canOpenAds || !!preview;
@@ -107,6 +106,11 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
   const [error,setError]=useState<MessageKey>();
   const { day, tasks } = week;
   const editor = week.editor && day >= current;
+  const availableTeams = (permittedTeams ?? week.overviewTeams ?? worshipTeamIds).filter(id => tasksForWorshipView(id).length > 0);
+  const assigned = (key: Step) => day >= current && !!week.editableSteps?.includes(key);
+  const scriptEditor = editor || assigned("script");
+  const editingStep = editor || (!!open && assigned(open));
+  const limitedDates = !!week.overviewTeams && !availableTeams.length && !canOpenAds;
   const canEditSetlist = team === "music" && musicPlan?.editable === true;
   const dashboard = !team && !task;
   const showPrayer = prayer && (dashboard || service) && day >= current && week.canBulletin && week.basis?.bulletin;
@@ -116,7 +120,8 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
   const scriptClean = hostPage && JSON.stringify(draft) === JSON.stringify(fields(script));
   const finalScript = hostPage && !needsReview(week, "script") && adsConfirmed(week) ? script?.published : undefined;
   const teamTasks = team ? tasksForWorshipView(team) : [];
-  const shownTasks = team ? teamTasks.filter(key => key !== "music" || !musicPlan) : task ? [task] : [];
+  const shownTasks = team ? teamTasks.filter(key => (key !== "music" || !musicPlan) &&
+    (!week.overviewTeams || week.overviewTeams.includes(team) || week.dutySteps?.includes(key))) : task ? [task] : [];
   const done = steps.filter(key => worshipTaskProgress(week, key) === "done").length;
   const { materials, checked } = week;
   const showSheetIssue = (dashboard || service) && materials?.sheetIssue;
@@ -227,7 +232,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
         }
         setWeek(result.week);
         // A published script can become stale while this page is open.
-        if (task==="script" && result.week.editor &&
+        if (task==="script" && (result.week.editor || result.week.editableSteps?.includes("script")) &&
             (needsReview(result.week,"script") || !result.week.tasks.script?.published || !adsConfirmed(result.week))) {
           setDraft(taskFields(result.week,"script"));
           setOpen("script");
@@ -262,7 +267,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
   }).format(new Date(task.at));
 
   function canLeave(navigating = true) {
-    const dirty = (navigating && prayerDirty) || musicDirty || (!!open && editor && JSON.stringify(draft) !== JSON.stringify(taskFields(week, open)));
+    const dirty = (navigating && prayerDirty) || musicDirty || (!!open && editingStep && JSON.stringify(draft) !== JSON.stringify(taskFields(week, open)));
     return !dirty || window.confirm(t("wwDiscard"));
   }
   function beforeNavigate(event: { preventDefault: () => void }) {
@@ -398,11 +403,12 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
     </select>
   </label>;
   const heading = team ? worshipTeams[team].title : task ? (task === "script" ? "wwScriptText" : labels[task][0]) : "wwProgressTitle";
-  const helpEditable = team === "music" ? canEditSetlist : editor && (!hostPage || isCurrent);
+  const localEdit = hostPage ? scriptEditor && isCurrent : team ? shownTasks.some(assigned) : task ? assigned(task) : !!week.editableSteps?.length;
+  const helpEditable = team === "music" ? canEditSetlist : localEdit || (editor && (!hostPage || isCurrent));
   return <div className={`${css.board} ${dashboard ? css.dashboard : ""}`} lang={locale}
     data-team={team} data-with-songs={service && songExports ? true : undefined}
     data-help-mode={dashboard && week.canManageOpening && day >= current ? "manage" : helpEditable ? "edit" : undefined}
-    aria-busy={busy} data-pwa-blocked={musicDirty || prayerDirty || (editor && !!open)} data-editor-active={editor && open ? "true" : undefined}>
+    aria-busy={busy} data-pwa-blocked={musicDirty || prayerDirty || (editingStep && !!open)} data-editor-active={editingStep && open ? "true" : undefined}>
     <header>
       {!dashboard && (!scopedTeam || (teamMasthead && teamPicker)) && <nav className={css.workspaceNav} aria-label={t("wwProgressTitle")}>
         {!scopedTeam && <Link href={hrefFor()} prefetch={false} onNavigate={beforeNavigate}>
@@ -416,12 +422,12 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
           {team && !teamMasthead && <p>{t(worshipTeams[team].description)}</p>}
         </div>
         <div className={css.date}>
-          {isSunday(previousDay) ? <Link className={css.icon} aria-label={t("wwPrevious")} title={t("wwPrevious")}
+          {!limitedDates && isSunday(previousDay) ? <Link className={css.icon} aria-label={t("wwPrevious")} title={t("wwPrevious")}
             href={hrefFor({ team, task: taskForOtherWeek }, previousDay)} onNavigate={beforeNavigate} prefetch={false}>
             <ChevronLeft size={18} aria-hidden />
           </Link> : !teamMasthead && <span className={css.icon} />}
           <time dateTime={day}>{date}</time>
-          {canAdvance && isSunday(nextDay) ? <Link className={css.icon} aria-label={t("wwNext")} title={t("wwNext")}
+          {!limitedDates && canAdvance && isSunday(nextDay) ? <Link className={css.icon} aria-label={t("wwNext")} title={t("wwNext")}
             href={hrefFor({ team, task: taskForOtherWeek }, nextDay)} onNavigate={beforeNavigate} prefetch={false}>
             <ChevronRight size={18} aria-hidden />
           </Link> : !teamMasthead && <span className={css.icon} />}
@@ -429,7 +435,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
         {teamMasthead && <ServiceIllustration team={team} />}
       </div>
       <div className={css.workspaceMeta}>
-        {(dashboard || service || (!task && team === "music")) &&
+        {(!week.overviewTeams || availableTeams.length > 0) && (dashboard || service || (!task && team === "music")) &&
           <Link href={cueHref(day, previewParams)} prefetch={false} onNavigate={beforeNavigate}>
             {teamMasthead ? <ListMusic size={18} aria-hidden /> : <Clock3 size={16} aria-hidden />}{t("cueTitle")}
           </Link>}
@@ -442,9 +448,11 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
         </a>}
         {showPrayer && service && <PrayerPrepLink day={day} preview={previewParams} name={t("cuePrayer")} onNavigate={beforeNavigate} />}
         {!editor && <small className={canEditSetlist ? css.setlistAccess : undefined}>
-          {t(canEditSetlist ? "worshipMusicCanEdit" : showPrayer ? "prepPrayerAccess" : day < current ? "wwPast" : "wwReadOnly")}
+          {t(canEditSetlist ? "worshipMusicCanEdit" : localEdit ? "wwAssignedEdit" : showPrayer ? "prepPrayerAccess" : day < current ? "wwPast" : "wwReadOnly")}
         </small>}
-        {!isCurrent && <Link href={hrefFor({ team, task: taskForOtherWeek }, current)} prefetch={false}
+        {hostPage && week.dutySteps?.includes("script") && <Link href={hrefFor({ task:"script" })+"&reading=1"}
+          prefetch={false} onNavigate={beforeNavigate}>{t("dutyPast")}</Link>}
+        {!limitedDates && !isCurrent && <Link href={hrefFor({ team, task: taskForOtherWeek }, current)} prefetch={false}
           onNavigate={beforeNavigate}>{t("wwCurrent")}</Link>}
         {isCurrent && dashboard && week.canManageOpening && <label className={css.opening}>
           <input type="checkbox" role="switch" checked={!!week.nextOpen} disabled={busy || !!open} onChange={toggleOpening} />
@@ -480,14 +488,16 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
         {service && materials?.docsError && <p>{t("wwMusicSourceUnavailable")}</p>}
         {sources}
       </details>}
-      {error && (!open || (hostPage && !editor)) && <p role="alert">{t(error)}</p>}
+      {error && (!open || (hostPage && !scriptEditor)) && <p role="alert">{t(error)}</p>}
     </header>
 
-    {dashboard && <WorshipOverview week={week} current={current} hrefFor={hrefFor} taskHrefFor={taskHrefFor} beforeNavigate={beforeNavigate} />}
+    {dashboard && <WorshipOverview week={week} current={current} hrefFor={hrefFor} taskHrefFor={taskHrefFor}
+      canOpenAds={!!adsPage && (day >= current || materials?.managedAds)} beforeNavigate={beforeNavigate} />}
     {dashboard && week.canManageOpening && day >= current && (preview || roster !== undefined) &&
       <DutyManager current={current} day={day} initial={roster ?? null} preview={!!preview} />}
     {preview && team && !teamTasks.length && <WorshipTeamShortcuts team={team} shortcuts={[]} day={day} preview />}
     {musicPlan && <WorshipMusicEditor initial={musicPlan} previous={tasks.music}
+      hideArchive={!editor && !!week.dutySteps?.includes("music") && !week.overviewTeams?.includes("music")}
       preview={!!preview} onChange={(editing, dirty) => { setMusicEditing(editing); setMusicDirty(dirty); }}
       onSaved={music => {
         if (preview) updateWeek({ ...week, tasks: { ...week.tasks, music } });
@@ -510,11 +520,11 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
         </aside>}
       </>}
       {notice==="wwRefreshed" && <small role="status">{t(notice)}</small>}
-      {finalScript && (!editor || !open) && <div className={css.finalReader}>
+      {finalScript && (!scriptEditor || !open) && <div className={css.finalReader}>
         <div className={css.hostToolbar}>
           <span>{t("mcLive")}</span>
           {preview ? <CopyScript text={finalScript}/> : <PageShare labelled title={t("wwScriptText")} description={t("shareInternal")} text={finalScript} buildLink={origin=>new URL(worshipHref(worshipTaskView("script"),day),origin).href} />}
-          {editor && isCurrent && <button type="button" className={css.hostAction} disabled={busy}
+          {scriptEditor && isCurrent && <button type="button" className={css.hostAction} disabled={busy}
             onClick={()=>toggle("script")}>{t("mcEdit")}</button>}
           <ScriptReader text={finalScript}/>
         </div>
@@ -528,7 +538,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
           }}/></details>}
         <ScriptText text={finalScript}/>
       </div>}
-      {!editor ? <>
+      {!scriptEditor ? <>
         {!finalScript && <p>{t("mcNoScript")}</p>}
         {script?.note && <><strong>{t("wwNote")}</strong><p>{script.note}</p></>}
       </> : open==="script" ? <form onSubmit={event=>event.preventDefault()}>
@@ -570,7 +580,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
         const [name, taskTeam] = labels[key];
         // A verified legacy sheet can still use its dated approval flow.
         const legacyAds = key === "ads" && !managedAds && isCurrent && Boolean(materials?.digest) && !materials?.sheetError;
-        const canEditTask = editor && (key === "sermon" || slide || legacyAds);
+        const canEditTask = (editor || assigned(key)) && (key === "sermon" || slide || legacyAds);
         const actionLabel = t(canEditTask ? "wwChangeStatus" : key === "ads" && adsPage ? "wwReviewAdsAction" : "wwOpenTask");
 
         if (directAds && adsPage && key === "ads") {

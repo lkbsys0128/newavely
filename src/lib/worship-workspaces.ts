@@ -1,5 +1,5 @@
 import type { MessageKey } from "./i18n";
-import { isSunday, type Step } from "./weekly-worship";
+import { isSunday, type Step, type Week } from "./weekly-worship";
 
 type Team = { title: MessageKey; description: MessageKey; tasks: readonly Step[] };
 
@@ -61,6 +61,12 @@ export function parseWorshipTask(value?: string, team?: WorshipTeam): Step | und
 
 export function worshipTaskView(task: Step): WorshipView {
   return { team: worshipTeamIds.find(team => tasksForWorshipView(team).includes(task)), task };
+}
+
+export function canOpenWorshipTask(week: Week, step: Step) {
+  if (!week.overviewTeams || week.dutySteps?.includes(step)) return true;
+  const team = worshipTaskView(step).team;
+  return !!team && week.overviewTeams.includes(team);
 }
 
 export function worshipHref(
