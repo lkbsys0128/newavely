@@ -16,7 +16,6 @@ import { bulletinTabFromHash, bulletinTabHash } from "@/lib/bulletin-tabs";
 import { ChevronLeft, ChevronRight, ChevronDown, ListOrdered, Megaphone, BookOpen, CalendarCheck, CalendarDays, Users, ExternalLink, Globe, SquarePlay, Camera, Network, HandHeart } from "lucide-react";
 import type { PublicLink } from "@/lib/public-links";
 import { bulletinLinks, bulletinLinkKind } from "@/lib/bulletin-links";
-import { PrayerPrepLink } from "./prayer-prep-link";
 import { isPrayerRow, isScriptureRow, isWorshipPraiseRow, bulletinEnglishSermonUrl, bulletinNextPrayerPerson, bulletinReaderSections, formatBulletinTime, safeBulletinUrl, type BulletinContent } from "@/lib/bulletin-content";
 import { parseBibleLink } from "@/lib/bible-links";
 import { LanguageToggle, useLanguage } from "./language-provider";
@@ -203,9 +202,13 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
           <span lang={questions?.length ? undefined : authoredLanguage(row.title)}>{questions?.length ? t("mxApplyTab") : row.title}</span>
           {row.standing ? <span className="web-bulletin-standing" role="img" aria-label={t("bulletinStand")} title={t("bulletinStand")}>*</span> : null}
         </>;
-        const person = canEditPrayer && worshipRow && isPrayerRow(source)
-          ? <span className="web-bulletin-person" lang={authoredLanguage(row.person)}><PrayerPrepLink day={date} name={row.person || t("dutyEmpty")} /></span>
-          : row.person ? <span className="web-bulletin-person" lang={authoredLanguage(row.person)}>{typeof viewer === "object" ? <MemberNames names={row.person} inline={worshipRow && isWorshipPraiseRow(source) && !!row.body.trim()} /> : row.person}</span> : null;
+        const prayerRow = worshipRow && isPrayerRow(source);
+        const personLabel = row.person || (prayerRow && canEditPrayer ? t("dutyEmpty") : "");
+        const person = personLabel ? <span className="web-bulletin-person" lang={authoredLanguage(personLabel)}>
+          {!prayerRow && typeof viewer === "object"
+            ? <MemberNames names={personLabel} inline={worshipRow && isWorshipPraiseRow(source) && !!row.body.trim()} />
+            : personLabel}
+        </span> : null;
         const contentBlock = body || link || image ? <div className="web-bulletin-row-content">
           {prompt && <p className={weekStyles.prompt}>{t("bulletinWeekPrompt")}</p>}
           {inlineScripture && (body || link) ? <div className="web-bulletin-scripture">{body}{link}</div> : <>{body}{link}</>}
@@ -228,7 +231,7 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
         </div>;
       })}</div>
       {section.rows.some(row => row.standing) ? <p className="web-bulletin-footnote">{t("bulletinStandNote")}</p> : null}
-      {section.title === "예배 순서" && nextPrayerPerson ? <div className="web-bulletin-next-prayer"><span lang={locale}>{t("bulletinNextPrayer")}</span><span>{typeof viewer === "object" ? <MemberNames names={nextPrayerPerson} /> : nextPrayerPerson}</span></div> : null}
+      {section.title === "예배 순서" && nextPrayerPerson ? <div className="web-bulletin-next-prayer"><span lang={locale}>{t("bulletinNextPrayer")}</span><span lang={authoredLanguage(nextPrayerPerson)}>{nextPrayerPerson}</span></div> : null}
       </>}
     </section>)}
     </TabTransition>

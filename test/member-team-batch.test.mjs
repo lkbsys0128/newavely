@@ -6,6 +6,50 @@ import { PGlite } from "@electric-sql/pglite";
 
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 
+test("individual team saves avoid form reset and retain the selection on conflict", async () => {
+  let draft = null, request, result = "saved";
+  const load = appModuleLoader({
+    globals: { FormData: class { constructor(form) { this.fields = form; } } },
+    mocks: {
+      react: {
+        useState: () => [draft, next => { draft = next; }],
+        useActionState: action => [null, data => { request = action(null, data); }, false],
+        startTransition: fn => fn(),
+      },
+      "./language-provider": { useLanguage: () => ({ locale: "ko", t: key => key }) },
+      "./use-unsaved-draft-guard": { useUnsavedDraftGuard() {} },
+      "@/app/worship/team-assignment-actions": {
+        saveWorshipTeamAssignments: async (_, data) => {
+          assert.equal(data.fields, form);
+          return result;
+        },
+      },
+    },
+  });
+  const { WorshipTeamAssignmentForm } = load("src/components/worship-team-assignment-form.tsx");
+  const render = assigned => WorshipTeamAssignmentForm({ memberId: "a", assigned, labels: [] })
+    .props.children.find(child => child?.type === "form");
+  const input = el => el.props.children.find(child => child?.type === "fieldset")
+    .props.children.flat().find(child => child.type === "label" && child.key === "admin").props.children[0];
+  let form;
+  for (const [assigned, checked, outcome, refreshed] of [
+    [[], true, "saved", ["admin"]],
+    [["admin"], false, "saved", []],
+    [[], true, "conflict", []],
+  ]) {
+    result = outcome;
+    input(render(assigned)).props.onChange({ target: { checked } });
+    form = render(assigned);
+    assert.equal(form.props.action, undefined, "a React form action resets checkboxes to initial defaults");
+    let prevented = false;
+    form.props.onSubmit({ currentTarget: form, preventDefault() { prevented = true; } });
+    assert.ok(prevented);
+    assert.equal(await request, outcome);
+    assert.equal(draft === null, outcome === "saved");
+    assert.equal(input(render(refreshed)).props.checked, checked);
+  }
+});
+
 test("team batch checks each selection, preserves unrelated teams and rolls back conflicts", {timeout:90000}, async () => {
   const db = new PGlite();
   const [admin,owner,lead,staff,a,b,inactive,merged,deleted] = Array.from({length:9},()=>crypto.randomUUID());
