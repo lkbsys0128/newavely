@@ -1,0 +1,132 @@
+@font-face {
+  font-family: "Year End Serif";
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  src: url("@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Year End Hand";
+  font-weight: 400;
+  font-display: swap;
+  src: url("@fontsource/nanum-brush-script/files/nanum-brush-script-korean-400-normal.woff2") format("woff2");
+  unicode-range: U+1100-11FF,U+3130-318F,U+A960-A97F,U+AC00-D7AF,U+D7B0-D7FF;
+}
+@font-face {
+  font-family: "Year End Hand";
+  font-weight: 400;
+  font-display: swap;
+  src: url("@fontsource/nanum-brush-script/files/nanum-brush-script-latin-400-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF;
+}
+.banner {
+  min-width: 0;
+  padding: 14px;
+  background: var(--surface);
+  border-radius: var(--radius-surface, 14px);
+}
+.paper {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  padding: 15px 16px 57px;
+  border-radius: 9px;
+  color: #253954;
+  background: #f5e8c8;
+  background-image: linear-gradient(33deg,#bfddea 0% 16%,transparent 16%),
+    linear-gradient(155deg,transparent 0% 80%,#f6d59b 80%);
+}
+.paper::before {
+  content: "";
+  position: absolute;
+  top: 64px;
+  left: 26px;
+  z-index: 3;
+  width: 62px;
+  height: 17px;
+  background: #e8a76cbb;
+  transform: rotate(-9deg);
+  pointer-events: none;
+}
+.photo {
+  width: 100%;
+  height: auto;
+  grid-row: 2;
+  display: block;
+  border: 7px solid #fffdf7;
+  transform: rotate(-1.7deg);
+  box-shadow: 0 4px 11px #473b2e50;
+}
+.caption {
+  grid-row: 1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 10px;
+  padding: 1px 0 11px;
+  margin: 0;
+  min-width: 0;
+  line-height: 1.1;
+  letter-spacing: -.04em;
+  word-break: keep-all;
+}
+.year {
+  font: 400 clamp(2.5rem,13vw,3.5rem)/.88 "Year End Serif",Georgia,serif;
+  color: #304b62;
+  letter-spacing: -.065em;
+  transform: rotate(-4deg);
+  transform-origin: left center;
+}
+.title {
+  min-width: 0;
+  font: 400 clamp(2.03rem,10.15vw,2.65rem)/1 "Year End Hand",cursive;
+  color: #253954;
+  letter-spacing: -.07em;
+  text-align: right;
+}
+.message {
+  position: absolute;
+  bottom: 12px;
+  left: 16px;
+  right: 16px;
+  color: #514127;
+  text-align: center;
+  font-size: clamp(.86rem,3.65vw,1rem);
+  font-weight: var(--font-weight-ui, 650);
+  line-height: 1.33;
+  letter-spacing: -.045em;
+}
+.message > span { display: block; }
+.banner[lang="en"] .title { font-size: clamp(1.7rem,8vw,2.3rem); }
+@media (min-width: 768px) {
+  .paper {
+    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    padding: 26px 30px;
+    align-items: center;
+    gap: 26px;
+  }
+  .photo { grid-row: 1; grid-column: 1; }
+  .caption {
+    grid-row: 1; grid-column: 2;
+    display: flex; flex-direction: column; align-items: flex-start;
+    align-self: center; gap: 18px; padding: 12px 6px 12px 3px;
+  }
+  .year { font-size: clamp(4rem,8.2vw,6.8rem); }
+  .title { font-size: clamp(2.9rem,5.3vw,4.3rem); text-align: left; }
+  .message {
+    position: static; width: auto; margin: 4px 0 0;
+    font-size: clamp(1rem,1.7vw,1.28rem); line-height: 1.48; text-align: left;
+  }
+  .paper::before { top: 14px; left: 59px; width: 80px; }
+  .banner[lang="en"] .title { font-size: clamp(2.3rem,4.7vw,3.8rem); }
+}
+@media (max-width: 340px) {
+  .paper { padding-inline: 13px; }
+  .title { font-size: 2rem; }
+}

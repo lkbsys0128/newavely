@@ -913,3 +913,8 @@ git push -u origin feature/my-change
 ```txt
 feature branch -> PR -> Vercel Preview 확인 -> 다른 개발자 1명 approve -> main merge -> Production 배포
 ```
+
+
+### Temporary 2027 New Year member-home banner (Preview only)
+
+The K2 greeting displays January 1–7, 2027 in Seattle, only for the dedicated `codex/k2-yearend-member-banner-preview` deployment with its server-only `YEAR_END_PHOTO_PREVIEW_TOKEN`. The private photo must not be committed to this public repository. The image route revalidates active/care membership and calls a capability-gated function in the Preview Supabase project. It never uses shared caches or the public image optimizer, has no retries, and fails closed. No Role Lab or Production environment variable is needed. Remove this Preview capability when review is complete.
