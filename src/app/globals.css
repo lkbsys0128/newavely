@@ -337,9 +337,10 @@ button:disabled {
   cursor: not-allowed;
 }
 
-button:focus-visible,
-summary:focus-visible {
-  outline: 3px solid rgba(47, 145, 181, 0.28);
+/* Accessible fallback for surfaces outside the editorial shell. More specific
+   component focus styles can still inset the indicator inside compact controls. */
+:where(a[href], button, summary, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid var(--interaction-border, var(--accent));
   outline-offset: 3px;
 }
 
@@ -5873,7 +5874,7 @@ button.prayer-source-link::after { display: none; }
 }
 
 .permission-row:focus-visible {
-  outline: 2px solid rgba(47, 145, 181, 0.3);
+  outline: 2px solid var(--interaction-border);
   outline-offset: 2px;
 }
 

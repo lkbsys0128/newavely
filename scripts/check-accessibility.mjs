@@ -1,4 +1,5 @@
 import { chromium } from "playwright-core";
+import { checkP4Contrast } from "./check-p4-contrast.mjs";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { createInterface } from "node:readline";
@@ -540,6 +541,7 @@ try {
   }
   await checkMobileActions(browser);
   await checkLargeTextLayout(browser);
+  await checkP4Contrast(browser, { base, themeKeys, localOnly });
 } finally {
   server.kill();
   await browser?.close();

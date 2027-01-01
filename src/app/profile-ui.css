@@ -167,7 +167,14 @@
 }
 @media (max-width: 350px) { .avatar-presets { column-gap: 4px; } }
 @media (prefers-reduced-motion: reduce) { .profile-spin { animation: none; } }
-@media (forced-colors: active) { :root select:not([multiple]):not([size]):not(.nav-tool-seasonal select) { appearance: auto; background-image: none; } }
+@media (forced-colors: active) {
+  :root select:not([multiple]):not([size]):not(.nav-tool-seasonal select):not(:where(#attendance-event-date)),
+  :root[data-theme="dark"] select:not([multiple]):not([size]):not(.nav-tool-seasonal select):not(:where(#attendance-event-date)) {
+    appearance: auto;
+    background-image: none;
+    padding-inline-end: 12px;
+  }
+}
 
 .self-profile { max-width: 640px; margin-inline: auto; }
 .self-profile-identity {
