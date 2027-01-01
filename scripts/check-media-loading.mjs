@@ -25,10 +25,16 @@ export async function checkColdPhoto(page, rotate, reachable) {
     assert.ok(await media.locator("img").evaluate(img =>
       img.naturalHeight > img.naturalWidth && getComputedStyle(img).objectFit === "contain"));
     await media.click();
-    await dialog.locator('[data-zoom="true"]').waitFor();
-    assert.ok((await media.boundingBox()).height > before[2].height, "Photo must still zoom");
+    // Even reduced motion can apply max-height on the following frame.
+    await page.waitForFunction(height => {
+      const photo = document.querySelector('dialog[open] [data-zoom="true"] [data-media]');
+      return photo && photo.getBoundingClientRect().height >= 2 * height - 1;
+    }, before[2].height);
     await dialog.locator('button:not([data-zoom])').first().click();
-    await dialog.locator('[data-zoom="false"]').waitFor();
+    await page.waitForFunction(height => {
+      const photo = document.querySelector('dialog[open] [data-zoom="false"] [data-media]');
+      return photo && Math.abs(photo.getBoundingClientRect().height - height) <= 1;
+    }, before[2].height);
     for (const size of [[844, 390, { left: 47, right: 47, bottom: 21 }], [932, 430, { left: 59, right: 59, bottom: 21 }]]) {
       await rotate(size);
       await reachable(close, size);

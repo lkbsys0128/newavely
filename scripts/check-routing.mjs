@@ -444,6 +444,9 @@ async function checkAnnouncementOrder(page) {
   // Wait for the drag sensor to measure the list and announce each target.
   const live = panel.locator("[aria-live]");
   await live.filter({ hasText: before[0] }).waitFor({ state: "attached" });
+  // dnd-kit installs its keyboard listener in a separate task after announcing pickup.
+  await panel.locator("li[data-dragging]").waitFor();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await page.keyboard.press("ArrowDown");
   await live.filter({ hasText: before[1] }).waitFor({ state: "attached" });
   await page.keyboard.press("Space");
