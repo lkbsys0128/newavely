@@ -25,6 +25,7 @@ export type NavItem = {
   feature?: "memberExperience";
   duties?: readonly Duty[];
   worshipTeams?: readonly WorshipTeam[];
+  worshipOverview?: boolean;
 };
 
 const registry: NavItem[] = [
@@ -72,7 +73,10 @@ export function getVisibleNavItems(role: Role | null, access: readonly Individua
     if (item.href === "/attendance" && (access.includes("attendanceCheck") || access.includes("attendanceManage"))) return [item];
     if (item.href === "/new-family" && access.includes("newFamily")) return [item];
     if (!item.requiredPermission || hasPermission(role, item.requiredPermission)) return [item];
-    if (item.href === "/worship" && (assignedTeams.length || duties.length)) return [{ ...item, worshipTeams: assignedTeams, ...(duties.length && { duties }) }];
+    if (item.href === "/worship" && (assignedTeams.length || duties.length || access.includes("pastoral"))) {
+      return [{ ...item, worshipTeams: assignedTeams, ...(access.includes("pastoral") && { worshipOverview: true }),
+        ...(duties.length && { duties }) }];
+    }
     return [];
   });
 }

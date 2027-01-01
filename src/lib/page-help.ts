@@ -155,7 +155,7 @@ const guides = {
     ["준비 순서", "준비 순서에서 원본을 확인하세요. 수정은 각 자료에서 하고, 확정된 광고는 광고 상세에서 펼쳐 보세요.", "Sources", "Open Preparation order to check each source. Expand Announcement details for confirmed notices."]),
   "/worship": guide("이번 주 예배 준비", "Worship preparation",
     ["먼저 할 일", "날짜 옆 화살표로 주일을 고르고 ‘먼저 할 일’에서 다음 업무를 여세요.", "Do next", "Choose a Sunday with the date arrows and open the task under Do next."],
-    ["팀별 준비", "팀을 선택해 자료와 진행 상태를 확인하세요. ‘전체 진행상황’으로 돌아와도 날짜는 유지돼요.", "Team tasks", "Select a team for materials and progress. All progress returns to the same Sunday."],
+    ["내 업무", "전체 진행 상황에서 ‘내 업무’를 열어 수정하세요. 원문·광고 승인·주보 게시 권한은 별도예요.", "My task", "Open tasks marked My task to edit them. Sermon text, announcement approval and bulletin publication have separate permissions."],
     ["광고 확정", "광고 슬라이드, 주보, 사회자 대본을 마무리하려면 이번 주 광고가 먼저 확정돼야 해요.", "Approval", "Confirm announcements before finishing the slides, bulletin and host script."]),
   duty: guide("담당 업무", "Your assignment",
     ["담당 주일", "선택한 주일의 진행 상태와 인계 메모를 확인하세요.", "Assigned Sunday", "Check the status and handoff note for your task."],
