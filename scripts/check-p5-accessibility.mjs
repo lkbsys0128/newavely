@@ -13,6 +13,7 @@ export async function checkP5Accessibility(browser, { base, localOnly }) {
     await heading.waitFor();
     assert.equal(await heading.evaluate(el => el.closest("[lang]").lang), "en");
     assert.equal(await page.locator("html").getAttribute("lang"), "en");
+    await page.locator('button[aria-controls="page-help"]:visible:enabled').first().waitFor();
     await page.locator("#header-menu-button").click();
     await page.locator("dialog[open] .nav-preferences-toggle").click();
     const preferences = page.locator("dialog[open] .nav-preferences-controls");
@@ -58,6 +59,7 @@ export async function checkP5Accessibility(browser, { base, localOnly }) {
     await page.setViewportSize({ width: 390, height: 844 });
     await context.addCookies([{ url: base, name: "newavely-text-size", value: "default" }]);
     await page.goto(base + "/design-preview?view=group-years&state=leaders", { waitUntil: "domcontentloaded" });
+    await page.locator('button[aria-controls="page-help"]:visible:enabled').first().waitFor();
     await page.getByRole("button", { name: "Copy live groups", exact: true }).filter({ visible: true }).first().click();
     await page.locator('[data-pwa-blocked="true"]:visible').first().waitFor();
     let decisions = 0;
@@ -79,6 +81,7 @@ export async function checkP5Accessibility(browser, { base, localOnly }) {
     // Return to the planner, edit again, then exercise a real same-document
     // history traversal. Next must not unmount the draft before the decision.
     await page.goBack();
+    await page.locator('button[aria-controls="page-help"]:visible:enabled').first().waitFor();
     await page.getByRole("button", { name: "Copy live groups", exact: true }).filter({ visible: true }).first().click();
     await page.locator('[data-pwa-blocked="true"]:visible').first().waitFor();
     accept = false;
@@ -97,6 +100,7 @@ export async function checkP5Accessibility(browser, { base, localOnly }) {
     const options = page.locator('[class*="writerOptions"] > summary:visible').first();
     await options.waitFor();
     assert.ok((await options.boundingBox()).height >= 44, "Script regeneration disclosure needs a 44px target");
+    await page.locator('button[aria-controls="page-help"]:visible:enabled').first().waitFor();
     await page.getByRole("button", { name: "Edit script", exact: true }).filter({ visible: true }).first().click();
     const script = page.locator('[class*="scriptBody"] textarea:visible');
     await script.waitFor();
