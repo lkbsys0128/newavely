@@ -19,7 +19,7 @@ test("group detail separates secondary tools and keeps its close control accessi
   const modal = ui.slice(ui.indexOf("function GroupMembersModal"));
   assert.match(modal, /group-modal-heading/);
   assert.match(modal, /<EditorCloseButton onClick=\{onClose\}/);
-  assert.match(modal, /<summary>멤버 명단/);
+  assert.match(modal, /<summary>\{t\("uiRoster"\)\}/);
   assert.match(modal, /canManageGroups \? \(\s*<div className="group-modal-admin-tools">/);
   assert.doesNotMatch(modal, /<MemberAttendanceRates[^>]+groupView/);
   assert.match(read("../src/components/group-workspace.tsx"), /<MemberAttendanceRates[^>]+[\s\S]*?groupView/);
@@ -65,6 +65,6 @@ test("bulk UI includes selection and an explicit destination without changing ex
   assert.match(ui, /member.id === group.leaderMemberId/);
   assert.match(ui, /name="targetGroupId"/);
   assert.match(ui, /pending \|\| currentIds.length === 0/);
-  assert.match(ui, /전체 선택/);
+  assert.match(ui, /t\("uiSelectAll"\)/);
   assert.match(ui, /role=\{state.ok \? "status" : "alert"\}/);
 });

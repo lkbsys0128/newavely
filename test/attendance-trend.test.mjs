@@ -64,7 +64,7 @@ test("attendance detail defaults to all dates while keeping range controls", () 
   const range = attendancePresetRange(4, "2026-09-20");
   for (const date of ["2026-08-30", "2026-09-06", "2026-09-13", "2026-09-20"]) assert.equal(inAttendanceRange(date, range), true);
   assert.equal(inAttendanceRange("2026-08-23", range), false);
-  assert.match(ui, /<option value="all">전체 기간<\/option>/);
+  assert.match(ui, /<option value="all">\{t\("uiAllTime"\)\}<\/option>/);
 });
 
 test("attendance chart stays outside the collapsed detail panel", () => {
@@ -85,8 +85,8 @@ test("line chart compares total and youth without separate worship/meeting lines
   assert.equal((chart.match(/<path /g) ?? []).length, 1);
   assert.match(chart, /point.combined/);
   assert.doesNotMatch(chart, /point.worship|point.meeting|eventType/);
-  assert.match(chart, /key: "total", label: "총 출석"/);
-  assert.match(chart, /key: "youth", label: "청년 출석"/);
+  assert.match(chart, /key: "total", label: t\("uiTotal"\)/);
+  assert.match(chart, /key: "youth", label: t\("uiYouth"\)/);
   assert.match(ui, /totals=\{dailyTotalPoints\}/);
 });
 

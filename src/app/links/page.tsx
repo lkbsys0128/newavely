@@ -1,3 +1,4 @@
+import { LocalizedText } from "@/components/language-provider";
 import { TitleHelp } from "@/components/page-help-button";
 import { renderAccess } from "@/lib/supabase/individual-access";
 import { LinksPageContent } from "@/components/dashboard";
@@ -15,7 +16,7 @@ export const dynamic = "force-dynamic";
 export default async function LinksPage() {
   let user: Pick<AppUser, "role"> | null = null;
   let importantLinks: PublicLink[] = [];
-  let error = "";
+  let failed = false;
   try {
     if (!hasSupabaseEnv()) throw new Error("setup");
     const { supabase, user: authUser } = await getRequestAuth();
@@ -27,10 +28,10 @@ export default async function LinksPage() {
       }
     }
   } catch {
-    error = "링크를 불러오지 못했습니다. 잠시 후 다시 확인해주세요.";
+    failed = true;
   }
   return <main className="main-content">
-    {error ? <section className="panel"><h1>링크<TitleHelp /></h1><p role="alert" className="error-message">{error}</p></section>
+    {failed ? <section className="panel"><h1><LocalizedText id="uiLinks" /><TitleHelp /></h1><p role="alert" className="error-message"><LocalizedText id="noticeLinksUnavailable" /></p></section>
       : <LinksPageContent delegated={Boolean(user && (await renderAccess()).includes("linkManage"))} user={user} importantLinks={importantLinks} />}
   </main>;
 }

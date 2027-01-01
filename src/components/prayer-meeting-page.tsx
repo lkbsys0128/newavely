@@ -1,5 +1,7 @@
 "use client";
 
+import { actionNotice } from "@/lib/interface-messages";
+
 
 import { newUuid } from "@/lib/browser-compat";
 import { TitleHelp } from "@/components/page-help-button";
@@ -57,20 +59,21 @@ export function PrayerMeetingPage({ meeting, shareLatest = false, viewer, isAdmi
   } : undefined;
   const replacement = generationDraft ? regeneration?.target : undefined;
   const editorActive = editing || creating || regenerating;
+  const leaveMessage = t("uiLeave");
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => { if (editing && dirty) event.preventDefault(); };
     const warnNavigation = (event: MouseEvent) => {
       const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
-      if (editing && dirty && anchor && !window.confirm("저장하지 않은 변경사항이 있습니다. 이동할까요?")) {
+      if (editing && dirty && anchor && !window.confirm(leaveMessage)) {
         event.preventDefault(); event.stopPropagation();
       }
     };
     window.addEventListener("beforeunload", warn);
     document.addEventListener("click", warnNavigation, true);
     return () => { window.removeEventListener("beforeunload", warn); document.removeEventListener("click", warnNavigation, true); };
-  }, [editing, dirty]);
+  }, [editing, dirty, leaveMessage]);
   function cancel() {
-    if (dirty && !window.confirm("저장하지 않은 변경사항을 취소할까요?")) return;
+    if (dirty && !window.confirm(t("uiDiscard"))) return;
     setDirty(false);
     setGenerationDraft(false);
     if (creating) router.push("/prayer");
@@ -102,8 +105,8 @@ export function PrayerMeetingPage({ meeting, shareLatest = false, viewer, isAdmi
         <h1>{t(regeneration ? (editing ? "prayerRegenerateReview" : "prayerRegenerate") : creating ? "newPrayer" : editing ? "editPrayer" : "prayer")}<TitleHelp /></h1>
         {commands}
       </header>}
-    {error ? <p className="prayer-message" role="alert">{error}</p> : null}
-    {!editorActive && message && <p className="prayer-message" role="status" lang={locale}>{message}</p>}
+    {error ? <p className="prayer-message" role="alert">{actionNotice(error, t)}</p> : null}
+    {!editorActive && message && <p className="prayer-message" role="status" lang={locale}>{actionNotice(message, t)}</p>}
     {canEdit && creating ? <div className="editor-section-nav" role="group" aria-label={t("editorPrayerModes")}>
       <button type="button" aria-pressed={creationMode === "ai"} disabled={pending} onClick={() => setCreationMode("ai")}><Sparkles size={17} />{t("createAi")}</button>
       <button type="button" aria-pressed={creationMode === "manual"} disabled={pending} onClick={() => setCreationMode("manual")}><Pencil size={17} />{t("createManual")}</button>
@@ -122,9 +125,9 @@ export function PrayerMeetingPage({ meeting, shareLatest = false, viewer, isAdmi
       setDate(draft.eventDate);
       setEntries((regeneration && meeting ? mergePrayerRegenerationDraft(meeting.entries, draft.entries) : draft.entries).map((entry, index) => toPrayerEditEntry(entry, `generated-draft-${index}`)));
       setGenerationDraft(true); setCreationMode("manual"); setEditing(true); setDirty(true);
-      setMessage(input.fromArchive ? t("songArchiveReview") : regeneration ? "" : "아직 저장되지 않은 초안입니다. 가사·악보 링크와 말씀을 확인해 보완한 뒤 저장해주세요. 같은 날짜의 기존 기도회는 덮어쓰지 않습니다.");
+      setMessage(input.fromArchive ? t("songArchiveReview") : regeneration ? "" : t("uiDraft"));
     }} /> : null}
-    {regeneration && !editing && message ? <p className="prayer-message" role="alert" lang={locale}>{message}</p> : null}
+    {regeneration && !editing && message ? <p className="prayer-message" role="alert" lang={locale}>{actionNotice(message, t)}</p> : null}
     {editing && (!creating || creationMode === "manual") ? <form className="management-form prayer-editor" onSubmit={(event) => {
       event.preventDefault();
       if (replacement && !window.confirm(t(draftIssues.length ? "prayerRegeneratePublishIncomplete" : "prayerRegeneratePublishConfirm"))) return;
@@ -138,7 +141,7 @@ export function PrayerMeetingPage({ meeting, shareLatest = false, viewer, isAdmi
       });
     }}>
       <p className="editor-notice" lang={locale}>{t(replacement ? "prayerRegenerateDraftNotice" : "prayerEditorNotice")} {replacement && t("prayerRegeneratePrivacy")} {viewer && t("mxAutoSharing")}</p>
-      <div className="prayer-editor-top"><label>{replacement ? t("prayerRegenerateDate") : "기도회 날짜"}<input type="date" required value={date} readOnly={Boolean(replacement)} disabled={pending} onChange={(event) => { setDate(event.target.value); setDirty(true); }} /></label>
+      <div className="prayer-editor-top"><label>{replacement ? t("prayerRegenerateDate") : t("uiMeetingDate")}<input type="date" required value={date} readOnly={Boolean(replacement)} disabled={pending} onChange={(event) => { setDate(event.target.value); setDirty(true); }} /></label>
       </div>
       {generationDraft && draftIssues.length ? <div role="status" lang={locale}><strong>{t("prayerResearchDraftIssues")}</strong><ul>{draftIssues.map((issue) => <li key={issue}>{prayerDraftIssueText(issue, t)}</li>)}</ul></div> : null}
       <PrayerTemplateControls entries={entries} disabled={pending} dirty={dirty} onLoad={(loaded) => {
@@ -152,7 +155,7 @@ export function PrayerMeetingPage({ meeting, shareLatest = false, viewer, isAdmi
           return from < 0 || to < 0 ? current : arrayMove(current, from, to);
         });
         setDirty(true);
-      }} accessibility={{ screenReaderInstructions: { draggable: "스페이스 키로 순서를 잡고 위아래 방향키로 이동하세요. 스페이스 키로 놓거나 Escape 키로 취소할 수 있습니다." } }}>
+      }} accessibility={{ screenReaderInstructions: { draggable: t("uiDragHint") } }}>
         <SortableContext items={entries.map((entry) => entry.key)} strategy={verticalListSortingStrategy}>
           <div className="prayer-edit-rows">{entries.map((entry, index) => <PrayerEditRow key={entry.key} entry={entry} leaders={leaders} index={index} pending={pending} onlyRow={entries.length === 1}
             onChange={(changed) => { setEntries((current) => current.map((item) => item.key === changed.key ? changed : item)); setDirty(true); }}
@@ -160,7 +163,7 @@ export function PrayerMeetingPage({ meeting, shareLatest = false, viewer, isAdmi
         </SortableContext>
       </DndContext>
       <button className="secondary-button prayer-add-row" type="button" disabled={pending || entries.length >= 100} onClick={() => { setEntries([...entries, toPrayerEditEntry({ title: "기도", detail: "" }, `new-${newUuid()}`)]); setDirty(true); }}><Plus size={17} />{t("editorAddRow")}</button>
-      {message ? <p className="prayer-message" role="alert">{message}</p> : null}
+      {message ? <p className="prayer-message" role="alert">{actionNotice(message, t)}</p> : null}
       <div className="prayer-save-bar"><button className="secondary-button" type="button" disabled={pending} onClick={cancel}><X size={16} />{t("editorCancel")}</button>
         <button className="primary-button" disabled={pending} type="submit"><Save size={16} />{t(pending ? "bulletinEditorSaving" : replacement ? "prayerRegeneratePublish" : "editorSavePublic")}</button></div>
     </form> : null}
