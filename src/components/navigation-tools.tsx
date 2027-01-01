@@ -14,12 +14,12 @@ import { NotificationCenter } from "@/components/notification-center";
 import { createClient } from "@/lib/supabase/browser";
 import { watchAuthChanges } from "@/lib/auth-tab-sync";
 import type { NavItem } from "@/lib/navigation";
-import { textSizeCookie, type TextSize } from "@/lib/text-size";
+import { textSizeCookie, textSizeOptions, type TextSize } from "@/lib/text-size";
 
 const mobileMenuQuery = "(max-width: 760px), (max-width: 950px) and (max-height: 480px) and (orientation: landscape)";
 
-const textSizeLabels = { small: "textSizeSmall", default: "textSizeDefault", large: "textSizeLarge" } as const;
-const textSizeOptions = ["small", "default", "large"] as const;
+const textSizeLabels = { small: "textSizeSmall", default: "textSizeDefault", large: "textSizeLarge",
+  larger: "textSizeLarger", largest: "textSizeLargest" } as const;
 
 function applyTextSize(size: TextSize) {
   document.documentElement.dataset.textSize = size;

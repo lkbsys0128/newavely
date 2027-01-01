@@ -128,6 +128,8 @@ html {
 
 html[data-text-size="small"] { font-size: 93.75%; }
 html[data-text-size="large"] { font-size: 112.5%; }
+html[data-text-size="larger"] { font-size: 150%; }
+html[data-text-size="largest"] { font-size: 200%; }
 
 body {
   margin: 0;
@@ -7450,9 +7452,9 @@ button.prayer-source-link::after { display: none; }
   .prayer-generation-song-row > button:last-of-type { grid-column: 3; }
 }
 @media (min-width: 341px) and (max-width: 480px) {
-  :root[data-text-size="large"] .prayer-generation-song-row > label { grid-column: 1 / -1; }
-  :root[data-text-size="large"] .prayer-generation-song-row > button:first-of-type { grid-column: 2; }
-  :root[data-text-size="large"] .prayer-generation-song-row > button:last-of-type { grid-column: 3; }
+  :root:is([data-text-size="large"], [data-text-size="larger"], [data-text-size="largest"]) .prayer-generation-song-row > label { grid-column: 1 / -1; }
+  :root:is([data-text-size="large"], [data-text-size="larger"], [data-text-size="largest"]) .prayer-generation-song-row > button:first-of-type { grid-column: 2; }
+  :root:is([data-text-size="large"], [data-text-size="larger"], [data-text-size="largest"]) .prayer-generation-song-row > button:last-of-type { grid-column: 3; }
 }
 .prayer-generation-song-groups fieldset > .secondary-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; }
 .prayer-generation-heading, .prayer-generation-history-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }

@@ -1,5 +1,6 @@
 import { chromium } from "playwright-core";
 import { checkP4Contrast } from "./check-p4-contrast.mjs";
+import { checkP5Accessibility } from "./check-p5-accessibility.mjs";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { createInterface } from "node:readline";
@@ -322,8 +323,15 @@ async function checkAnnouncementKeyboard(page) {
         window.visualViewport.dispatchEvent(new Event("resize"));
       });
     }
+    // Editing the notice creates a dirty draft. Confirm before discarding.
+    let discardPrompt = false;
+    page.once("dialog", async prompt => {
+      discardPrompt = prompt.type() === "confirm";
+      await prompt.accept();
+    });
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "hidden" });
+    if (!discardPrompt) throw new Error("Discarding typed announcement text must require confirmation");
   }
 }
 
@@ -390,8 +398,23 @@ async function checkOrderRotation(page, client) {
       throw new Error("Announcement order layout or draft lost at " + width + "x" + height);
     }
   }
+  // P5: an edited order must survive cancelling the discard confirmation.
+  let prompts = 0;
+  page.once("dialog", async prompt => {
+    if (prompt.type() === "confirm") prompts++;
+    await prompt.dismiss();
+  });
+  await page.keyboard.press("Escape");
+  if (prompts !== 1 || !await dialog.isVisible() || await rows.first().innerText() !== moved) {
+    throw new Error("Cancelling discard must keep the edited announcement order");
+  }
+  page.once("dialog", async prompt => {
+    if (prompt.type() === "confirm") prompts++;
+    await prompt.accept();
+  });
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "hidden" });
+  if (prompts !== 2) throw new Error("Discarding an edited order must require confirmation");
   await client.send("Emulation.setSafeAreaInsetsOverride", { insets: {} });
 }
 
@@ -636,6 +659,7 @@ try {
   await checkMobileActions(browser);
   await checkLargeTextLayout(browser);
   await checkP4Contrast(browser, { base, themeKeys, localOnly });
+  await checkP5Accessibility(browser, { base, localOnly });
 } finally {
   server.kill();
   await browser?.close();
