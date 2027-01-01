@@ -7,8 +7,8 @@ import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
 import type { Task, Week } from "@/lib/weekly-worship";
 import { adsConfirmed, canPrepareScript, scriptSource, type Notice } from "@/lib/worship-materials";
-import { draftFromAnnouncements, hasSermon, hostFields, type Host } from "@/lib/worship-mc";
-import type { Fallback } from "@/lib/worship-script-ai";
+import { draftFromAnnouncements, hasSermon, hostFields, splitScript, type Host } from "@/lib/worship-mc";
+import { finalQualityIssues, type Fallback } from "@/lib/worship-script-ai";
 import { hostDraft } from "./actions";
 import { preparePendingScript } from "./prepare-script";
 import { ScriptReview } from "./script-review";
@@ -41,7 +41,8 @@ export function ScriptWriter({week,previous,preview,sample,busy,setBusy,stale,di
     setMessage(undefined);
     if (preview) {
       const host={...hostFields(week.day,week.sermonInfo),source,greeting:hasSermon(week.sermonInfo)?"우리의 작은 친절로 이웃을 비춰요!":""};
-      const generated=confirmed && sample ? sample : {...draftFromAnnouncements(preview,host,"all","",confirmed),issues:[]};
+      const base=draftFromAnnouncements(preview,host,"all","",confirmed);
+      const generated=confirmed && sample ? sample : {...base,issues:finalQualityIssues(base.text)};
       if (!overwrite) {setProposal({...generated,week});return;}
       const old=week.tasks.script;
       const script:Task={assignee:old?.assignee ?? "",note:old?.note ?? "",state:"review",basis:source,
@@ -106,12 +107,17 @@ export function ScriptWriter({week,previous,preview,sample,busy,setBusy,stale,di
       onClose={()=>setProposal(undefined)}>
       <h2>{t("mcNewScript")}</h2>
       <p>{t("mcReviewAi")}</p>
+      {!proposal.issues.length && <p role="status" className={css.qualityPassed}>{t("mcQualityPassed")}</p>}
       {proposal.issues.length>0 && <aside className={css.fallbackSummary}>
         <strong>{t("mcFallback")}</strong>
         {proposal.issues.map(({index,reason})=>previous && previous!==proposal.text ?
           <small key={index}>{index===1?t("mcGreetingText"):proposal.text.split("\n\n")[index]?.split("\n")[0]} · {t(reason)}</small> :
           <button type="button" key={index} className={css.hostAction}
-            onClick={()=>modal.current?.querySelector<HTMLElement>(`[data-fallback="${index}"]`)?.focus()}>
+            onClick={()=>{
+              const phase=index>splitScript(proposal.text).start.length?"end":"start";
+              modal.current?.querySelector<HTMLButtonElement>(`[data-script-phase="${phase}"]`)?.click();
+              requestAnimationFrame(()=>modal.current?.querySelector<HTMLElement>(`[data-fallback="${index}"]`)?.focus());
+            }}>
             {index===1?t("mcGreetingText"):proposal.text.split("\n\n")[index]?.split("\n")[0]}
           </button>)}
       </aside>}
@@ -121,7 +127,7 @@ export function ScriptWriter({week,previous,preview,sample,busy,setBusy,stale,di
           setProposal(undefined);
           apply(proposal.week,value,proposal.host);
         }}/> : <>
-        <ScriptText text={proposal.text} issues={proposal.issues}/>
+        <ScriptText text={proposal.text} issues={proposal.issues} allowCopy={confirmed}/>
         <div className={css.readTools}>
           <button type="button" className={css.hostAction} onClick={()=>modal.current?.close()}>{t(previous?"wwKeepScript":"wwCancel")}</button>
           <button type="button" className={css.save} onClick={()=>{

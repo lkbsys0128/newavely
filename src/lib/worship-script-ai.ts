@@ -1,4 +1,4 @@
-import { introduce } from "../../agent/newavely-worship-host/scripts/reading";
+import { introduce, spokenFormatting } from "../../agent/newavely-worship-host/scripts/reading";
 import { divider, draftFromAnnouncements, hostFields, hasSermon, incomplete, isItem, sameFacts, scriptDraftIssue, updateGreeting, type Host } from "./worship-mc";
 import { announcementRosters } from "./worship-rosters";
 import { polishCandidates, polishSources, privacyCheck, scheduleAndLinks } from "./worship-mc-polish";
@@ -11,10 +11,10 @@ export type ScriptResponse = { greeting:string; items:{id:string;text:string;war
 const prefix=/^(먼저|마지막으로|다음으로|이어서), /;
 const privateLine=/형제자매님들입니다\.$/;
 const invalid=/[\r<>[\]#*`]|\n\s*\n|^\s*(?:[-•●▶]|\d+\.\s|(?:먼저|이어서|마지막으로|다음으로|다음은)[, ])/m;
-const logistics=/(?:저녁|새벽|아침|본당|예배실|(?:동쪽|서쪽|남쪽|북쪽|지하|지상|야외|실내)?\s*주차장|친교실|소예배실|체육관|교육관|비전홀|웰컴팀|목사님|팀장님|빌딩\s*\d+|RSVP|링크트리|온라인|오프라인|지난\s*주|다음\s*주|이번\s*주|오늘|마감|신청)/gi;
+const logistics=/(?:저녁|새벽|아침|본당|예배실|(?:동쪽|서쪽|남쪽|북쪽|지하|지상|야외|실내)?\s*주차장|친교실|소예배실|체육관|교육관|비전홀|웰컴팀|목사님|팀장님|빌딩\s*\d+|참석\s*여부\s*등록|링크트리|온라인|오프라인|지난\s*주|다음\s*주|이번\s*주|오늘|마감|신청)/gi;
 
 function preservesDetails(source:string,spoken:string) {
-  const terms=(s:string)=>[...new Set((s.match(logistics)??[]).map(t=>t.replace(/\s/g,"").toLowerCase()))].sort().join("|");
+  const terms=(s:string)=>[...new Set((spokenFormatting(s).match(logistics)??[]).map(t=>t.replace(/\s/g,"").toLowerCase()))].sort().join("|");
   const schedule=(s:string)=>scheduleAndLinks(s).replace(/\s/g,"");
   return sameFacts(source,spoken) && terms(source)===terms(spoken) && schedule(source)===schedule(spoken);
 }
@@ -82,9 +82,37 @@ type Problem = "mcSourceMismatch" | "mcUnsafeLine" | "mcInvalidLine" | "mcUncert
 export type Fallback = { index:number; reason:Problem };
 type Review = { blocks:Map<number,string>; greeting?:string; issues:Fallback[] };
 
+// A cheap second quality gate: no additional provider call or personal data.
+export function spokenQuality(body:string) {
+  const speech=body.split("\n").map(line=>line.trim()).filter(line=>line && !/^\[.+\]$|^https?:\/\/|^www\./i.test(line));
+  if (!speech.length) return false;
+  return speech.every(line=>{
+    const plain=line.replace(/https?:\/\/\S+|www\.\S+/gi,"");
+    return !/\p{Extended_Pictographic}|[\uFE0F\u200D]|^[-•●▶▪]|^\s*(?:일시|장소|대상|신청 방법)\s*[:：]/u.test(plain) &&
+      !/(?:^[가-힣]{2,5}(?:\s*[,，·ㆍ、]\s*[가-힣]{2,5})+\s*$)/.test(plain.replace(prefix,"")) &&
+      /(?:[.!?]|니다|세요|해요|예요|이에요|해주시길|바랍니다)\s*$/.test(plain.trim());
+  });
+}
+
+export function finalQualityIssues(text:string):Fallback[] {
+  const problems:Fallback[]=[];
+  let number=0;
+  for (const [index,block] of text.split("\n\n").entries()) {
+    if (block===divider) {number=0;continue;}
+    if (!isItem(block)) continue;
+    const [heading,...lines]=block.split("\n");
+    const rosterAt=lines.findIndex(line=>privateLine.test(line));
+    const incompleteRoster=rosterAt>=0 && (rosterAt===0 || !lines.slice(rosterAt+1).some(line=>/축하|환영|격려|축복/.test(line)));
+    if (!heading.startsWith(++number+". ") || !prefix.test(lines[0] ?? "") || incompleteRoster ||
+        !spokenQuality(lines.join("\n")) || incomplete.test(lines.join("\n")))
+      problems.push({index,reason:"mcInvalidLine"});
+  }
+  return problems;
+}
+
 function checkLine(row:Line, spoken:string, privateSpeech:(text:string)=>boolean,overwrite:boolean):Problem | undefined {
   if (!spoken || spoken.length>1500 || invalid.test(spoken) || !/[가-힣]/.test(spoken) ||
-      incomplete.test(spoken)) return "mcInvalidLine";
+      incomplete.test(spoken) || !spokenQuality(spokenFormatting(spoken))) return "mcInvalidLine";
   if (!overwrite && !preservesDetails(row.body,spoken)) return "mcSourceMismatch";
   if (row.mode==="notice") {
     if (privateSpeech(spoken)) return "mcUnsafeLine";
@@ -130,7 +158,7 @@ export function reviewScriptReply(plan:Plan,reply:ScriptResponse,previous?:Revie
     const [heading,...lines]=original[index].split("\n");
     const lead=prefix.exec(lines[0])?.[0];
     const names=introductions.get(row.id);
-    const body=(lead ?? "")+spoken+(names?"\n"+names+"\n따뜻한 환영의 박수 부탁드립니다!":"");
+    const body=(lead ?? "")+spokenFormatting(spoken)+(names?"\n"+names+"\n따뜻한 환영의 박수 부탁드립니다!":"");
     if (!lead || (!overwrite && !sameFacts(lines.join("\n"),body))) {
       review.issues.push({index,reason:"mcSourceMismatch"});
       continue;
@@ -151,5 +179,7 @@ export function assembleScript(plan:Plan,review:Review,rows:Notice[] | undefined
        blocks.length!==base.text.split("\n\n").length)) return null;
   // Pending drafts deliberately retain [확인 필요] placeholders. Only the
   // approved path can pass publication checks and attach verified names.
-  return {text,host,canRetain:false,issues:review.issues};
+  const issues=[...review.issues];
+  for (const issue of finalQualityIssues(text)) if (!issues.some(old=>old.index===issue.index)) issues.push(issue);
+  return {text,host,canRetain:false,issues:issues.sort((a,b)=>a.index-b.index)};
 }

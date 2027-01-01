@@ -76,7 +76,10 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
     notices.push(
       {phase:"end", title:"생일 축하", body:"명단: 한가온, 이새봄"},
       {phase:"end", title:"새가족 안내", body:"등록 새가족: 김예시, 이가명\n예배 후 웰컴팀을 찾아주세요."},
-      {phase:"end", title:"성경 통독 안내\n12월 완독자: 최가명, 박예시", body:"1월 통독: 창세기"},
+      {phase:"end", title:"12월 뉴웨이브 성경 완독자", body:"최가명, 박예시"},
+      {phase:"end", title:"새가족 수료", body:"오예시, 안가명"},
+      {phase:"end", title:"MT", body:"신년 MT가 진행됩니다! ☃️\n원활한 준비를 위해 RSVP 부탁드립니다!!\n📅 일시: 2027년 1월 8일(금) 6:30PM\n📍 장소: 형제교회 빌딩 2"},
+      {phase:"end", title:"새로운 순배정", body:"새로운 순 편성표에서 본인의 이름을 확인하시고 해당 순장님을 찾아주시면 되겠습니다."},
     );
   }
   notices.push({phase:"end",title:"순모임 안내",body:"예배 후 각 순별로 모여주세요."});
@@ -108,7 +111,7 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
     week.basis = {bulletin:"sample"};
   }
   if (params.greeting==="1" && params.view==="editor" && task==="script" && !wrongWeek && day===current) {
-    // Saved placeholder from before the sermon was entered, plus a hand edit.
+    // Saved default greeting from before the sermon was entered, plus a hand edit.
     const confirmed=adsConfirmed(week);
     const source=confirmed?"before-sermon":`draft:${week.sourceRevision}:before-sermon`;
     const {text,host}=draftFromAnnouncements(notices,{...hostFields(day),source,adsSource:scriptAdsSource(week)},"all","",confirmed);
