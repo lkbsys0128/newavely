@@ -3520,7 +3520,7 @@ export function AttendanceManager({
 
       <PageView view="attendance-checklist">
       <section className="panel attendance-checklist-panel" id="attendance-checklist">
-        <div className={`attendance-check-toolbar ${attendanceCss.checkToolbar}`} lang={locale}>
+        <div className={`attendance-check-toolbar ${attendanceCss.checkToolbar} ${attendanceCss.dateToolbar}`} lang={locale}>
           <div className={attendanceCss.dateField}>
             <div className={attendanceCss.dateNavigator}>
               <label className={attendanceCss.dateSelect} htmlFor="attendance-event-date">

@@ -1,5 +1,6 @@
 "use client";
 
+import { timeoutSignal } from "@/lib/browser-compat";
 import { MemberName } from "@/components/member-name";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowLeftRight, ArrowUp, Bell, Check, ChevronLeft, ChevronRight, LockKeyhole, Plus, Search, UsersRound, X } from "lucide-react";
@@ -31,7 +32,7 @@ export function Rotations({ initial }: { initial?: string }) {
     setBusy(true);
     try {
       const { error } = await createClient().rpc(rpc, { p_kind: current, p_revision: list?.revision ?? 0, ...params })
-        .abortSignal(AbortSignal.timeout(15000));
+        .abortSignal(timeoutSignal(15000));
       if (error) throw error;
       if (rpc === "request_rotation_exchange") {
         setStatus(ko ? "관리자에게 요청했어요. 승인 전까지 기존 일정이 유지돼요." : "Request sent. Your schedule stays the same until approval.");

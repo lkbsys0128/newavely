@@ -1,0 +1,107 @@
+import assert from "node:assert/strict";
+import { applyLegacyLayout } from "./check-planner-layout.mjs";
+import { base } from "./routing-server.mjs";
+
+export async function checkLegacyPwa(browser, origin = base) {
+  const context = await browser.newContext({
+    viewport: { width: 320, height: 570 }, isMobile: true, hasTouch: true,
+    reducedMotion: "reduce", serviceWorkers: "block",
+  });
+  try {
+    context.setDefaultTimeout(10000);
+    context.setDefaultNavigationTimeout(45000);
+    await context.addCookies([{ url: origin, name: "newavely-locale", value: "ko" }]);
+    await context.route("**/*", route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+    await context.addInitScript(() => {
+      delete Crypto.prototype.randomUUID;
+      delete window.structuredClone;
+      delete AbortSignal.timeout;
+      delete AbortSignal.prototype.throwIfAborted;
+    });
+    const page = await context.newPage();
+    const errors = [];
+    page.on("pageerror", e => errors.push(e.message));
+    const button = name => page.getByRole("button", { name, exact: true }).first();
+    const preview = "/design-preview?view=";
+    const sizes = [[320, 570], [393, 751], [600, 290], [782, 363]];
+    async function open(path, ready) {
+      await page.goto(origin + path);
+      await page.locator(ready).first().waitFor();
+      await applyLegacyLayout(page);
+    }
+    async function checkWidths(selector, min, maxHeight) {
+      for (const [width, height] of sizes) {
+        await page.setViewportSize({ width, height });
+        const boxes = await page.locator(selector).evaluateAll(nodes => nodes.map(el => {
+          const r = el.getBoundingClientRect();
+          return [r.left, r.right, r.width, r.height, el.scrollWidth - el.clientWidth];
+        }));
+        assert.ok(boxes.length, selector);
+        for (const [left, right, w, h, overflow] of boxes) {
+          assert.ok(left >= -1 && right <= width + 1 && w >= min - 0.5 && h <= maxHeight && overflow <= 2,
+            JSON.stringify({ selector, width, left, right, w, h, overflow }));
+        }
+      }
+      await page.setViewportSize({ width: 320, height: 570 });
+    }
+    async function addsOne(trigger, selector) {
+      const items = page.locator(selector);
+      const count = await items.count();
+      await trigger.tap();
+      await items.nth(count).waitFor({ state: "attached" });
+      assert.equal(await items.count(), count + 1);
+    }
+
+    await open(preview + "attendance&eventId=worship-0", "#attendance-event-date");
+    await checkWidths("#attendance-event-date", 120, 72);
+    await checkWidths(".attendance-check-controls .segment", 44, 72);
+    await button("사유 있음").tap();
+    assert.equal(await button("사유 있음").getAttribute("aria-pressed"), "true");
+
+    await open(preview + "member-home&state=attendance", 'button[class*="_expandTitle"]');
+    await checkWidths('button[class*="_expandTitle"]', 100, 80);
+
+    await open(preview + "prayer-reader", ".prayer-sharing-toggle");
+    await checkWidths(".prayer-sharing-toggle", 80, 80);
+    await page.locator(".prayer-sharing-toggle").tap();
+    assert.equal(await page.locator(".prayer-sharing-toggle").getAttribute("aria-expanded"), "true");
+
+    await open(preview + "prayer-reader&edit=1&state=edit", ".prayer-add-row");
+    await page.locator(".prayer-row-summary").filter({ hasText: "주님의 사랑" }).first().tap();
+    await addsOne(page.locator(".prayer-add-link:visible").first(), ".prayer-extra-link");
+    await addsOne(page.locator(".prayer-add-row"), ".prayer-edit-row");
+
+    await open("/worship/preview?cue=1&first=1", 'li[id^="worship-"]');
+    await checkWidths('li[id^="worship-"] > div[class*="_owner"]:not(:empty)', 80, 110);
+    await button("큐시트 편집").tap();
+    await button("항목 추가").tap();
+    await addsOne(button("맨 처음"), 'form[aria-labelledby="cue-editor-title"] li[class*="_sortableCue"]');
+
+    await open("/worship/preview?team=music&view=team", "main");
+    await button("콘티 다시 편집").tap();
+    await button("파트 추가").tap();
+    await addsOne(page.locator('button[data-tone][class*="_preset"]').first(), 'button[aria-label^="파트 편집"]');
+    await addsOne(button("곡 추가"), 'form ol[class*="_songs"] > li');
+
+    await open(preview + "bulletin&edit=1", ".bulletin-management summary");
+    await page.locator(".bulletin-management summary").first().tap();
+    await button("만들기").tap();
+    await button("웹 주보 만들기").tap();
+    await page.locator(".web-bulletin-fields").waitFor();
+
+    const note = { edition: "example", date: "2026-12-13", title: "조회 성공", body: "", applications: [], current: true, revision: null };
+    await page.route("**/api/member-space", route => {
+      const { op } = route.request().postDataJSON();
+      return route.fulfill({ json: op === "filtered_archive" ? [note] : note });
+    });
+    await open(preview + "member-space&edit=notes", "main");
+    await page.getByText(note.title, { exact: true }).first().waitFor();
+    await open(preview + "member-bulletin&state=member", ".web-bulletin-reader-nav");
+    await button("나눔").tap();
+    await page.locator(".mx-note-trigger:visible").first().tap();
+    await page.locator("dialog[open] textarea").first().waitFor();
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+}

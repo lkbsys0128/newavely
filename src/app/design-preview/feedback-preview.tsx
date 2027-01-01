@@ -1,5 +1,6 @@
 "use client";
 
+import { newUuid } from "@/lib/browser-compat";
 import { useState } from "react";
 import { FeedbackPageContent } from "@/components/feedback-workspace";
 import type { AdminFeedbackMessage } from "@/lib/types";
@@ -42,7 +43,7 @@ export function FeedbackPreview({ member, empty }: { member: boolean; empty: boo
     createAction={async (_, form) => {
       const now = new Date().toISOString();
       const message: AdminFeedbackMessage = {
-        id: crypto.randomUUID(), reporterMemberId: "preview-member", reporterName: "이서진", reporterGroupName: "벨뷰 순",
+        id: newUuid(), reporterMemberId: "preview-member", reporterName: "이서진", reporterGroupName: "벨뷰 순",
         category: form.get("category") as AdminFeedbackMessage["category"], title: String(form.get("title")).trim(),
         message: String(form.get("message")).trim(), status: "open", adminNote: "", resolvedAt: null, createdAt: now, updatedAt: now,
       };
