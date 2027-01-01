@@ -39,3 +39,33 @@ test("monthly unlabelled rosters, default greeting and spoken logistics stay in 
   assert.equal(patched.text,draft.text.replace(greeting(draft.host),patched.after));
   assert.deepEqual([...splitScript(patched.text).end], [...end]);
 });
+
+test("full social-copy fixture remains readable without AI, and outdated post-service wrappers fail quality checks",()=>{
+  const full=[
+    rows[0], rows[1], rows[2], rows[3],
+    {phase:"end",title:"MT",body:"2027년의 시작, 새로운 순원들과 금방 친해질 수 있는 신년 MT가 찾아옵니다! ☃️✨\n\n어색함은 잠시 내려두고, 다양한 엑티비티를 통해 함께 웃으며 추억 쌓는 시간이에요~\n\n원활한 준비를 위해 RSVP 부탁드립니다!!\n\n📅 일시: 2027년 1월 8일(금) 6:30PM\n\n📍 장소: 형제교회 빌딩 2 (3700 Example Pkwy, Bothell, WA 98021)"},
+    {phase:"end",title:"새로운 순배정",body:"오늘부터 2027년 새로운 순 시즌이 시작됩니다!\n\n스크린에 보이는 순 편성표에서 본인의 이름을 확인하시고 해당 순장님을 찾아가 주시면 되겠습니다.\n\n특별히 이번 순모임은 6개월 동안 진행되는데요. 길지 않은 시간인 만큼 서로에게 먼저 다가가고 주님 안에서 더욱 가까워지며 교제의 기쁨을 풍성히 누리시길 소망합니다!"},
+  ];
+  const plan=prepareScript(day,"full-fixture",null,full);
+  const draft=assembleScript(plan,reviewScriptReply(plan,{greeting:"",items:[],warnings:[]}),full);
+  assert.ok(draft);
+  assert.equal(draft.issues.length,0);
+  assert.equal(publicationIssue(draft.host,draft.text,full),undefined);
+  const {end}=splitScript(draft.text);
+  assert.match(end[3],/2027년을 맞아 .*신년 MT가 진행됩니다\./);
+  assert.match(end[3],/액티비티.*추억을 쌓는/);
+  assert.match(end[3],/참석 여부 등록을 부탁드립니다!/);
+  assert.match(end[3],/2027년 1월 8일\(금\) 오후 6시 30분/);
+  assert.match(end[3],/형제교회 빌딩 2 \(3700 Example Pkwy, Bothell, WA 98021\)/);
+  assert.match(end[4],/2027년.*\n.*순장님.*\n.*6개월/);
+  assert.doesNotMatch(draft.text,/RSVP|6:30PM|엑티비티|☃|📅|📍/);
+  assert.doesNotMatch(JSON.stringify(plan.input),/김예시|오가명|박가명|한가명|이예시|순장님/);
+  for (const old of [
+    draft.text.replace(end[0]+"\n\n",""),
+    draft.text.replace("광고는 이상 마치겠습니다.","이상으로 광고를 마치겠습니다."),
+    draft.text.replace("목사님께서 이번 달 생일자, 새가족 분들을 위하여 기도해주시겠습니다.","이제 목사님께서 기도해 주시겠습니다."),
+  ]) {
+    assert.ok(finalQualityIssues(old).length);
+    assert.ok(publicationIssue(draft.host,old,full));
+  }
+});

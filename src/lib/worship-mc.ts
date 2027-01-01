@@ -1,4 +1,4 @@
-import { afterGreeting, introduce, birthdayLines, closingStart, closingWelcome, closingFinish, defaultGreeting, spokenFormatting, finish, isOpeningCue, prayerCue, spokenLine, stand, transition, welcome } from "../../agent/newavely-worship-host/scripts/reading";
+import { afterGreeting, introduce, birthdayLines, closingStart, closingWelcome, closingFinish, closingPrayerWords, defaultGreeting, spokenFormatting, finish, isOpeningCue, prayerCue, spokenLine, stand, transition, welcome } from "../../agent/newavely-worship-host/scripts/reading";
 export { welcome };
 import { z } from "zod";
 import { announcementRosters, normalizeRoster, pendingRoster, rosterKeys } from "./worship-rosters";
@@ -40,7 +40,7 @@ function closingItems(host:Host):Notice[] {
 }
 
 function closingWords(host:Host) {
-  return [closingFinish, host.prayer && "목사님께서 이번 달 생일자, 새가족 분들을 위하여 기도해주시겠습니다.",host.prayer && prayerCue].filter(Boolean).join("\n");
+  return [closingFinish, host.prayer && closingPrayerWords,host.prayer && prayerCue].filter(Boolean).join("\n");
 }
 
 function legacyTopic(host:Host) {
@@ -359,10 +359,14 @@ function validateScript(host:Host,text:string,rows:Notice[] | undefined,locate:(
   const oldEnding=actual.start.at(-1)?.endsWith(legacyStand) ?? false;
   if (!matchesGreeting(actual.start[1],host,oldEnding) || (!oldEnding && !actual.start.at(-1)?.endsWith(stand))) return "mcGreeting";
   if (actual.start[0].includes("[목사님 기도]") || text.includes("\r")) return "mcInvalid";
-  if (!actual.start.at(-1)?.includes(finish) || (actual.end.length && !(actual.end.at(-1)?.includes(closingFinish) || actual.end.at(-1)?.includes(finish)))) return "mcInvalid";
+  if (!actual.start.at(-1)?.includes(finish)) return "mcInvalid";
   if ((text.match(/\[목사님 기도\]/g)?.length ?? 0)!==Number(host.closing && host.prayer) ||
       (text.includes("[목사님 기도]") && !text.endsWith("[목사님 기도]"))) return "mcPrayer";
   if (!host.closing && actual.end.length) return "mcInvalid";
+  // Fixed words are not interchangeable with fact-equivalent paraphrases.
+  // Retained old drafts must be regenerated or explicitly edited before publication.
+  if (actual.end.length && (actual.end[0]!==closingStart+"\n"+closingWelcome ||
+      actual.end.at(-1)!==closingWords(host))) return "mcInvalid";
   for (const ritual of host.closing?closingItems(host):[]) {
     if (!actual.end.some(b=>b.endsWith(ritual.body) || (ritual.title==="성경 통독" &&
       b.replace(/\d{1,2}월\s*성경 통독을 마치신 분들을/,"지난달 통독을 마치신 분들을").endsWith(ritual.body)))) return "mcNames";

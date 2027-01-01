@@ -1,4 +1,4 @@
-import { introduce, spokenFormatting } from "../../agent/newavely-worship-host/scripts/reading";
+import { closingStart, closingWelcome, closingFinish, closingPrayerWords, prayerCue, introduce, spokenFormatting } from "../../agent/newavely-worship-host/scripts/reading";
 import { divider, draftFromAnnouncements, hostFields, hasSermon, incomplete, isItem, sameFacts, scriptDraftIssue, updateGreeting, type Host } from "./worship-mc";
 import { announcementRosters } from "./worship-rosters";
 import { polishCandidates, polishSources, privacyCheck, scheduleAndLinks } from "./worship-mc-polish";
@@ -97,7 +97,16 @@ export function spokenQuality(body:string) {
 export function finalQualityIssues(text:string):Fallback[] {
   const problems:Fallback[]=[];
   let number=0;
-  for (const [index,block] of text.split("\n\n").entries()) {
+  const blocks=text.split("\n\n");
+  const boundary=blocks.indexOf(divider);
+  if (boundary>=0) {
+    if (blocks[boundary+1]!==closingStart+"\n"+closingWelcome)
+      problems.push({index:Math.min(boundary+1,blocks.length-1),reason:"mcInvalidLine"});
+    const end=blocks.at(-1);
+    if (end!==closingFinish && end!==[closingFinish,closingPrayerWords,prayerCue].join("\n"))
+      problems.push({index:blocks.length-1,reason:"mcInvalidLine"});
+  }
+  for (const [index,block] of blocks.entries()) {
     if (block===divider) {number=0;continue;}
     if (!isItem(block)) continue;
     const [heading,...lines]=block.split("\n");
@@ -105,9 +114,9 @@ export function finalQualityIssues(text:string):Fallback[] {
     const incompleteRoster=rosterAt>=0 && (rosterAt===0 || !lines.slice(rosterAt+1).some(line=>/축하|환영|격려|축복/.test(line)));
     if (!heading.startsWith(++number+". ") || !prefix.test(lines[0] ?? "") || incompleteRoster ||
         !spokenQuality(lines.join("\n")) || incomplete.test(lines.join("\n")))
-      problems.push({index,reason:"mcInvalidLine"});
+      if (!problems.some(problem=>problem.index===index)) problems.push({index,reason:"mcInvalidLine"});
   }
-  return problems;
+  return problems.sort((a,b)=>a.index-b.index);
 }
 
 function checkLine(row:Line, spoken:string, privateSpeech:(text:string)=>boolean,overwrite:boolean):Problem | undefined {
