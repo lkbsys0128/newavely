@@ -4,6 +4,7 @@ import { AccountWithdrawalPanel } from "@/components/account-withdrawal";
 import { MemberDetailPageContent } from "@/components/member-detail";
 import { getAppPageData } from "@/lib/app-page-data";
 import { withdrawalRequestSchema } from "@/lib/account-withdrawal";
+import { spaceEnabled } from "@/lib/supabase/member-space";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 
 export const dynamic = "force-dynamic";
@@ -52,6 +53,7 @@ export default async function ProfilePage() {
             memberStatusMessages={readyData.memberStatusMessages}
             withdrawalPanel={member.authUserId === readyData.user.id ? withdrawalPanel : null}
             personalProfile
+            personalAttendanceEnabled={spaceEnabled}
             backHref={null}
             showLinkRequest={member.status === "new"}
           />

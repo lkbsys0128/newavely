@@ -253,7 +253,7 @@ async function checkWorkspaceTabs(page) {
 
 async function checkAttendanceDeleteVisibility(page) {
   const path = "/design-preview?view=attendance&eventId=worship-0";
-  const menu = page.locator("#attendance-checklist summary").filter({ hasText: /회차 관리|Event options/ });
+  const menu = page.locator("#attendance-checklist summary").filter({ hasText: /회차 관리|Manage sessions/ });
   const remove = page.locator(".attendance-event-delete-inline");
   await visit(page, path, "#attendance-checklist");
   const groupFilter = page.locator("#attendance-checklist").getByRole("combobox", { name: /^(순|Group)$/ });
@@ -310,6 +310,7 @@ async function checkPlannerRates(page) {
   const board = 'main [data-view="groups"]';
   await visit(page, "/design-preview?view=year-practice", board);
   const people = page.locator(board).getByRole("button").filter({ hasText: /%/ });
+  await page.locator("summary").filter({ hasText: /출석률 조회 · 정렬|Attendance rates · sorting/ }).click();
   await page.getByRole("button", { name: /^(출석률 조회|Show rates)$/ }).click();
   await people.first().waitFor();
   const original = await people.allInnerTexts();
@@ -761,7 +762,7 @@ async function checkAttendanceHomeWidget(page) {
   assert.ok(await edit.evaluate(button => document.activeElement === button));
   await visit(page, path + "&state=attendance-welcome", 'main nav a[href="/attendance#attendance-stats"]');
   assert.equal(await card.locator('a[href="/attendance#attendance-members"]').count(), 0);
-  assert.equal(await card.locator('a[href="/attendance#attendance-checklist"]').count(), 1);
+  assert.equal(await card.locator('a[href="/attendance?focus=extras"]').count(), 1);
   await visit(page, path, 'button[aria-controls="home-options"]');
   assert.equal(await card.count(), 0);
   await edit.click();
@@ -932,7 +933,7 @@ async function checkGuestLandscapeHelp(page) {
 }
 
 await withRoutingServer(async () => {
-  const browser = await chromium.launch({ channel: "chrome" });
+  const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE, args: ["--no-sandbox", "--disable-dev-shm-usage"] } : { channel: "chrome" });
   try {
     await checkProfileNames(browser);
     for (const [width, lang] of [[390, "ko"], [1280, "en"]]) {
