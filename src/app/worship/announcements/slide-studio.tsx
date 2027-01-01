@@ -476,8 +476,8 @@ export default function SlideStudio({ demo, idea, day, revision, rows, teamArchi
             onClick={() => edit({ title: draft.title, body: draft.body })}>
             {ko ? "최신 광고 문구 적용" : "Apply latest copy"}
           </button>}
-        <CopyAssist key={revision+"-"+position} day={day} revision={revision} position={position}
-          confirmed={confirmed} slide={current} edit={edit} large={sanctuary}/>
+        <CopyAssist key={day+"-"+revision+"-"+position} day={day} revision={revision} position={position}
+          confirmed={confirmed} source={source} slide={current} edit={edit} large={sanctuary}/>
       </div>}
       {panel==="type" && <TypeTools slide={current} edit={edit} large={sanctuary} layer={layer} choose={choose}/>}
       {panel==="design" && <div className={css.tool}>
@@ -505,6 +505,7 @@ export default function SlideStudio({ demo, idea, day, revision, rows, teamArchi
         </div>
         <ArtPicker key={position} ko={ko} selected={current.artId} choose={design => {
           edit({ theme:design.theme, artId:design.id, composition:"print", photo:undefined, frame:undefined });
+        }} seePreview={()=>{
           preview.current?.focus({preventScroll:true});
           preview.current?.scrollIntoView({block:"center"});
         }}/>
