@@ -323,8 +323,15 @@ async function checkAnnouncementKeyboard(page) {
         window.visualViewport.dispatchEvent(new Event("resize"));
       });
     }
+    // Editing the notice creates a dirty draft. Confirm before discarding.
+    let discardPrompt = false;
+    page.once("dialog", async prompt => {
+      discardPrompt = prompt.type() === "confirm";
+      await prompt.accept();
+    });
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "hidden" });
+    if (!discardPrompt) throw new Error("Discarding typed announcement text must require confirmation");
   }
 }
 
