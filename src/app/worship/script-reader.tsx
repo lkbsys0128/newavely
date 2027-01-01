@@ -37,7 +37,7 @@ export function ScriptReader({text}:{text:string}) {
   const dialog=useRef<HTMLDialogElement>(null);
   const ownsFullscreen=useRef(false);
   const [open,setOpen]=useState(false);
-  const [controls,setControls]=useState(false);
+  const [large,setLarge]=useState(false);
   useEffect(()=>{
     if (!open) return;
     const root=document.documentElement;
@@ -57,7 +57,7 @@ export function ScriptReader({text}:{text:string}) {
   function show() {
     const modal=dialog.current;
     if (!modal || modal.open) return;
-    setControls(false);
+    setLarge(false);
     setOpen(true);
     modal.showModal();
     modal.scrollTop=0;
@@ -72,19 +72,18 @@ export function ScriptReader({text}:{text:string}) {
     <button type="button" className={css.generate} onClick={show}>
       <Maximize size={18} aria-hidden/>{t("mcRead")}
     </button>
-    <dialog ref={dialog} className={css.reader} aria-label={t("mcRead")}
+    <dialog ref={dialog} className={css.reader} data-large={large || undefined} aria-label={t("mcRead")}
       onClose={()=>{
         setOpen(false);
         if (ownsFullscreen.current && document.fullscreenElement===document.documentElement)
           void document.exitFullscreen().catch(()=>{});
         ownsFullscreen.current=false;
-      }}
-      onClick={()=>setControls(value=>!value)}
-      onKeyDown={event=>{if (event.key==="Tab") setControls(true);}}>
-      <button type="button" className={css.readerExit} data-visible={controls}
-        aria-label={t("mcReaderClose")} onClick={event=>{event.stopPropagation();dialog.current?.close();}}>
-        <X aria-hidden size={24}/>
-      </button>
+      }}>
+      <div className={css.readerControls}>
+        <button type="button" aria-label={t("uiScriptTextSize")} aria-pressed={large} onClick={()=>setLarge(x=>!x)}>{t(large?"uiScriptNormal":"uiScriptLarge")}</button>
+        <button type="button" className={css.readerExit} data-visible="true"
+          aria-label={t("mcReaderClose")} onClick={()=>dialog.current?.close()}><X aria-hidden size={24}/></button>
+      </div>
       {open && <ScriptText text={text}/>}
     </dialog>
   </>;
@@ -105,8 +104,12 @@ function Blocks({blocks,offset,issues}:{blocks:string[];offset:number;issues?:Fa
 export function ScriptText({text,issues}:{text:string;issues?:Fallback[]}) {
   const {t}=useLanguage();
   const sections=useMemo(()=>splitScript(text),[text]);
+  const [phaseFilter,setPhaseFilter]=useState<"all"|"start"|"end">("all");
   return <article className={css.transcript} lang="ko">
-    {(["start","end"] as const).map(phase=>sections[phase].length>0 &&
+    {!issues && sections.start.length > 0 && sections.end.length > 0 && <div className={css.scriptPhaseTabs} role="group" aria-label={t("wwScriptText")}>
+      {(["all","start","end"] as const).map(phase => <button key={phase} type="button" aria-pressed={phaseFilter===phase} onClick={()=>setPhaseFilter(phase)}>{t(phase==="all"?"uiScriptBoth":phase==="start"?"uiScriptPre":"uiScriptPost")}</button>)}
+    </div>}
+    {(["start","end"] as const).map(phase=>sections[phase].length>0 && (issues || phaseFilter==="all" || phaseFilter===phase) &&
       <div key={phase}>
         <h2>{t(phase==="start"?"mcStart":"mcEnd")}</h2>
         <Blocks blocks={sections[phase]} offset={phase==="start"?0:sections.start.length+1} issues={issues}/>

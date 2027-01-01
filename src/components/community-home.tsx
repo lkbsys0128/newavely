@@ -13,7 +13,7 @@ import { useLanguage } from "@/components/language-provider";
 import { MemberStatusBoard } from "@/components/member-status-board";
 import { HomeScreenInstallGuide } from "@/components/member-space/navigation";
 import { WeeklyWave } from "./weekly-wave";
-import { BulletinLandscape } from "./bulletin-landscape";
+import art from "./bulletin-art.module.css";
 import { WaveLine } from "@/components/wave-line";
 import type { HomeAnnouncement, HomeBulletin, HomeEvent } from "@/lib/community-home";
 import type { MemberStatusMessage } from "@/lib/types";
@@ -82,9 +82,8 @@ export function CommunityHome({
         <WidgetSettings {...settings} />
       </header>
       <div className={styles.overview}>
-        <Link className={styles.edition} href={bulletinHref} prefetch={false}>
-          <BulletinLandscape />
-          <WaveLine />
+        <Link className={`${styles.edition} ${art.cover} ${art.widget}`} data-month={edition?.date.slice(5, 7)} href={bulletinHref} prefetch={false}>
+          {!edition && <WaveLine />}
           <span className={styles.editionMeta}>
             <BookOpen size={18} aria-hidden />
             {t("communityHomeEdition")}
@@ -98,6 +97,8 @@ export function CommunityHome({
         <HomeScreenInstallGuide />
 
         {edition && announcements.length > 0 && <WeeklyWave day={edition.date} items={announcements} bulletinHref={bulletinHref} />}
+
+        <MinistryWidgets rotations={settings.activeRotations} teams={activeTeams} attendance={activeAttendance} />
 
         {(showAgenda || showBirthdays) && <div className={styles.dates} data-pair={showAgenda && showBirthdays}>
           {showAgenda && <section className={styles.agenda} aria-labelledby="home-agenda-title">
@@ -137,7 +138,6 @@ export function CommunityHome({
         </nav>}
       </div>
 
-      <MinistryWidgets rotations={settings.activeRotations} teams={activeTeams} attendance={activeAttendance} />
 
       {visible("notes") && <div className={styles.notes}>
         <MemberStatusBoard messages={notes} recent readOnly />

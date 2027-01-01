@@ -159,7 +159,7 @@ export function MinistryWidgets({ teams, attendance, rotations = [] }: { rotatio
         {attendance.canCheck ? <>
           <Link href="/attendance#attendance-checklist" prefetch={false}>{t("viewAttendance")}</Link>
           <Link href="/attendance#attendance-members" prefetch={false}>{t("atByMember")}</Link>
-        </> : attendance.canManageExtraCounts ? <Link href="/attendance#attendance-checklist" prefetch={false}>{t("atExtra")}</Link> : null}
+        </> : attendance.canManageExtraCounts ? <Link href="/attendance?focus=extras" prefetch={false}>{t("atExtra")}</Link> : null}
         <Link href="/attendance#attendance-stats" prefetch={false}>{t("viewStatistics")}</Link>
       </div>
     </nav>}

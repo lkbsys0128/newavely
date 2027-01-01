@@ -143,7 +143,6 @@ export function PrayerMeetingPage({ meeting, shareLatest = false, viewer, isAdmi
       <PrayerTemplateControls entries={entries} disabled={pending} dirty={dirty} onLoad={(loaded) => {
         setEntries(loaded.map((entry) => toPrayerEditEntry(entry, `template-${crypto.randomUUID()}`))); setDirty(true);
       }} />
-      <div className="prayer-editor-head" aria-hidden="true"><span>순서</span><span>항목</span><span>찬양 제목 · 내용</span><span>삭제</span></div>
       <DndContext id="prayer-order-editor" sensors={sensors} collisionDetection={closestCenter} onDragEnd={({ active, over }) => {
         if (pending || !over || active.id === over.id) return;
         setEntries((current) => {

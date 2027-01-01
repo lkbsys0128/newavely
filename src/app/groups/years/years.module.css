@@ -215,6 +215,22 @@
   .board .person svg:not(.star) { display: none; }
 }
 
+/* Chrome 91 ignores @container. Keep the board and picker usable on phones
+   in both orientations, including when the PWA has no browser toolbar. */
+@supports not (container-type: inline-size) {
+  @media (max-width: 1023px) {
+    .pickerLayout, .board, .groups { grid-template-columns: minmax(0, 1fr); }
+    .selection, .page .wideHint, .board[data-view="groups"] .pool, .board:not([data-view="groups"]) .groups,
+    .board[data-view="pool"] .pool > div:last-child, .board[data-view="hold"] .pool > div:first-child { display: none; }
+    .page .mobileTabs, .page .pickFooter { display: flex; }
+    .page .narrowHint { display: block; }
+    .page .tabs button { flex: 1 0 auto; }
+    .pool, .page .save, .page .pickFooter { position: static; }
+    .pool .column .roster { max-height: none; }
+    .board .person svg:not(.star) { display: none; }
+  }
+}
+
 .attendanceTools { padding-block: 12px; margin-block: 8px 16px; border-block: 1px solid var(--line); }
 .attendanceFilters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 148px), 1fr)); align-items: end; gap: 8px 12px; }
 .attendanceFilters label { min-width: 0; display: grid; gap: 4px; }
@@ -231,3 +247,26 @@
 .person strong:has(+ .attendanceMark) { flex-shrink: 0; }
 .groupAverage { margin-top: 3px; }
 .groupAverage strong { color: var(--accent); font-variant-numeric: tabular-nums; }
+
+
+.attendanceTools > summary { cursor: pointer; color: var(--accent); font-weight: var(--font-weight-ui); min-height: 44px; align-content: center; overflow-wrap: anywhere; }
+.attendanceTools[open] > summary { margin-bottom: 12px; }
+.groupSlot { min-width: 0; }
+.mobileGroupSelect { display: none; }
+@container (max-width: 740px) {
+  .mobileGroupSelect { display: grid; gap: 6px; margin-bottom: 16px; font-size: var(--ui-meta-size); }
+  .groupSlot[data-mobile-hidden=true] { display: none; }
+  .page .save { position: sticky; bottom: 0; z-index: 4; flex-wrap: wrap; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  .page .save small { max-width: none; }
+  .save .tools { flex-wrap: wrap; flex-shrink: 1; margin-inline-start: auto; }
+}
+@media (max-height: 480px) { .page .save { position: static; } }
+:global(html[data-keyboard]) .page .save { position: static; }
+/* The narrow selector also works in the legacy viewport fallback. Keep the
+   existing non-sticky save bar on browsers without container queries. */
+@supports not (container-type: inline-size) {
+  @media (max-width: 740px) {
+    .mobileGroupSelect { display: grid; gap: 6px; margin-bottom: 16px; font-size: var(--ui-meta-size); }
+    .groupSlot[data-mobile-hidden=true] { display: none; }
+  }
+}

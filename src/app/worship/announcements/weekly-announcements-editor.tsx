@@ -108,9 +108,9 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
     setRow(next);
   }
 
-  function open(next:Panel,at=rows.length) {
+  function open(next:Panel,at=rows.length,phase?:AnnouncementRow["phase"]) {
     setMessage(undefined); setError(undefined);
-    setIndex(at); setSelectedPosition(undefined); setRow(rows[at] ?? emptyAnnouncement);
+    setIndex(at); setSelectedPosition(undefined); setRow(rows[at] ?? (phase ? {...emptyAnnouncement, phase} : emptyAnnouncement));
     setQuery(""); setAppliedQuery(""); setTemplates(undefined);
     setSelectedArchive(undefined); setArchiveReviewed(false); setGraduatesLoaded(false);
     if (next==="order") setOrder(announcementPositions(rows,at,rows[at].phase));
@@ -318,11 +318,13 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
       </div>
       {rows.length ? announcementPhases.map(phase => {
         const items = indexedRows.filter(({item}) => item.phase === phase);
-        if (!items.length) return null;
+        if (!items.length && !editor) return null;
         const title = t(phaseLabels[phase]);
         return <section key={phase} className={css.phase} aria-labelledby={`ads-phase-${phase}`}>
           <div className={css.phaseHeader}>
             <h3 id={`ads-phase-${phase}`}>{title} <small>{itemCount(items.length)}</small></h3>
+            {editor && <button type="button" className={ui.iconAction} disabled={rows.length>=50}
+              aria-label={t("uiAdsAddPhase")+" · "+title} title={t("uiAdsAddPhase")} onClick={()=>open("edit",rows.length,phase)}><Plus size={17} aria-hidden /></button>}
             {editor && items.length > 1 && <button type="button" className={ui.textAction} aria-haspopup="dialog"
               aria-label={`${t("adsReorder")} · ${title}`} onClick={() => open("order",items[0].sourceIndex)}>
               <ArrowDownUp size={16} aria-hidden />{t("adsReorder")}
