@@ -9,7 +9,7 @@ import css from "./slide-output.module.css";
 
 const Studio = dynamic(() => import("./slide-studio"), { ssr: false });
 
-export type SlideProps = { demo?: boolean | "abstract" | "layers" | "ideas"; idea?: {slide:import("./slide-design").Slide;theme:import("./slide-design").Theme;plan:import("./design-ideas").Plan}; day: string; revision: number; rows: AnnouncementRow[]; confirmed: boolean; teamArchive?: boolean; refresh: () => void; refreshing: boolean };
+export type SlideProps = { demo?: boolean | "abstract" | "layers" | "ideas" | "weekly"; replay?: import("./idea-proof").Idea[]; idea?: {slide:import("./slide-design").Slide;theme:import("./slide-design").Theme;plan:import("./design-ideas").Plan}; day: string; revision: number; rows: AnnouncementRow[]; confirmed: boolean; teamArchive?: boolean; refresh: () => void; refreshing: boolean };
 
 export function ApprovedSlides({ initiallyOpen = false, ...props }: SlideProps & { initiallyOpen?: boolean }) {
   const { t, locale } = useLanguage();
