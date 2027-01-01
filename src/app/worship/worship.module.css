@@ -834,7 +834,7 @@ a.workspaceLink:hover { background: var(--interaction-hover); }
 .hostPage .writer > :not(.writerHeading):not(.generate):not(dialog) { grid-column:1 / -1; }
 .hostPage .writer .generate { display:flex; justify-content:center; align-items:center; gap:8px; white-space:normal; text-align:center; min-height:48px; border-radius:10px; }
 .writerOptions { border-top:1px solid var(--line); padding-top:6px; }
-.writerOptions > summary { display:flex; align-items:center; justify-content:space-between; gap:8px; cursor:pointer; color:var(--secondary-ink); min-height:40px; font-size:.875rem; list-style:none; }
+.writerOptions > summary { display:flex; align-items:center; justify-content:space-between; gap:8px; cursor:pointer; color:var(--secondary-ink); min-height:44px; font-size:.875rem; list-style:none; }
 .writerOptions > summary::-webkit-details-marker { display:none; }
 .writerOptions[open] > summary svg { transform:rotate(180deg); }
 .hostPage .scriptDocumentToolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:14px; background:var(--surface); border:1px solid var(--line); border-radius:12px; }

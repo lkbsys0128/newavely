@@ -56,7 +56,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const textSize = parseTextSize(cookieStore.get(textSizeCookie)?.value);
 
   return (
-    <html lang="ko" data-text-size={textSize} suppressHydrationWarning
+    <html lang={locale} data-text-size={textSize} suppressHydrationWarning
       data-season-preview={process.env.VERCEL_ENV === "preview" ? "true" : undefined}>
       <body data-role-lab={process.env.ROLE_LAB_ENABLED === "true" ? "true" : undefined}>
         <script dangerouslySetInnerHTML={{ __html: seasonalBootstrapScript(seasonalSetting.preference) }} />

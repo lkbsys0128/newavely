@@ -74,6 +74,7 @@
   gap: 4px 10px;
 }
 
+.numeric { white-space: nowrap; }
 .localized { display: none; }
 .weekday {
   color: var(--muted);
@@ -697,4 +698,27 @@
     text-wrap: pretty;
   }
   .home .edition small { font-size: .8125rem; }
+}
+
+
+/* Accessibility text sizes retain the editorial pairs in default mode, but
+   allocate the whole line to dates, labels and each widget at narrow widths. */
+@media (max-width: 760px) {
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .home .heading {
+    grid-template-columns: minmax(0, 1fr) 44px;
+    align-items: start;
+    row-gap: 8px;
+    h1 { margin: 0; grid-column: 1; font-size: 1.625rem; }
+    h1 > button { inset-inline-end: 0; inset-block-start: 0; }
+    .settings > button {
+      position: static; grid-column: 1 / -1; justify-self: start;
+      width: auto; margin: 0; padding: 8px 12px;
+    }
+    .settings > button span { display: inline; }
+    .settings section { grid-column: 1 / -1; }
+  }
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .overviewPair[data-home-pair="true"],
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .dates[data-pair="true"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

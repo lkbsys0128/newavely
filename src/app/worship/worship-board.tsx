@@ -1,5 +1,7 @@
 "use client";
 
+import { useUnsavedDraftGuard } from "@/components/use-unsaved-draft-guard";
+
 import { MemberNames } from "@/components/member-name";
 import { useAnnouncementUpdate } from "./announcement-updates";
 import { PageShare } from "@/components/prayer-share";
@@ -266,12 +268,14 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
     timeZone:"America/Los_Angeles",month:"numeric",day:"numeric",hour:"numeric", hour12: true,minute:"2-digit",
   }).format(new Date(task.at));
 
+  const taskDirty = !!open && editingStep && JSON.stringify(draft) !== JSON.stringify(taskFields(week, open));
+  useUnsavedDraftGuard(prayerDirty || musicDirty || taskDirty, t("wwDiscard"));
   function canLeave(navigating = true) {
-    const dirty = (navigating && prayerDirty) || musicDirty || (!!open && editingStep && JSON.stringify(draft) !== JSON.stringify(taskFields(week, open)));
-    return !dirty || window.confirm(t("wwDiscard"));
+    return !(taskDirty || musicDirty || (navigating && prayerDirty)) || window.confirm(t("wwDiscard"));
   }
+  // The shared capture guard handles dirty navigation, so links only check busy state.
   function beforeNavigate(event: { preventDefault: () => void }) {
-    if (busy || !canLeave()) event.preventDefault();
+    if (busy) event.preventDefault();
   }
   function toggle(key:Step, focusRow = false) {
     if (!canLeave(false)) return;
