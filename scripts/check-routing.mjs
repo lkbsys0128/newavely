@@ -1,5 +1,6 @@
 import { checkColdPhoto, checkMediaLoading } from "./check-media-loading.mjs";
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { checkLegacyPwa } from "./check-legacy-pwa.mjs";
 import { checkP3CompactTargets } from "./check-p3-compact-targets.mjs";
@@ -39,6 +40,18 @@ async function checkDestinations(page) {
     assert.equal(await page.locator(".next-error-h1").textContent(), "404", path);
   }
   console.log("Public pages, sign-in gates, redirects and invalid routes passed");
+}
+
+async function checkBulletinImagePreview(page, lang) {
+  const expected = existsSync("public/bulletin-preview.jpeg") ? "/bulletin-preview.jpeg" : `/guide/bulletin-${lang}.webp`;
+  for (const edit of ["", "&edit=1"]) {
+    await visit(page, "/design-preview?view=bulletin" + edit, ".bulletin-document");
+    const image = page.locator('.bulletin-image[data-media="ready"] img');
+    await image.waitFor();
+    assert.ok(await image.evaluate(img => img.naturalWidth > 0));
+    assert.equal(await image.getAttribute("src"), expected);
+    assert.equal(await page.locator(".bulletin-document a").getAttribute("href"), expected);
+  }
 }
 
 async function checkReader(page, mobile) {
@@ -1353,6 +1366,7 @@ await withRoutingServer(async () => {
       await context.route("**/*", route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
       try {
         if (mobile) await checkDestinations(page);
+        await checkBulletinImagePreview(page, lang);
         await checkReader(page, mobile);
         await checkMediaLoading(page, mobile);
         if (mobile) await checkDock(page);
