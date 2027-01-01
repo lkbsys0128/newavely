@@ -2,7 +2,7 @@
 
 import { labelOnly } from "@/lib/member-teams";
 import { useUnsavedDraftGuard } from "./use-unsaved-draft-guard";
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useState, type FormEvent } from "react";
 import { saveWorshipTeamAssignments } from "@/app/worship/team-assignment-actions";
 import { worshipTeamIds, worshipTeams, type WorshipTeam } from "@/lib/worship-workspaces";
 import { useLanguage } from "./language-provider";
@@ -25,6 +25,13 @@ export function WorshipTeamAssignmentForm({ memberId, assigned, labels, preview 
     if (result === "saved") setDraft(null);
     return result;
   }, null);
+  function submit(event: FormEvent<HTMLFormElement>) {
+    // A form action would reset checked inputs to their initial values after React commits.
+    event.preventDefault();
+    if (pending || preview) return;
+    const data = new FormData(event.currentTarget);
+    startTransition(() => save(data));
+  }
   const removed = assigned ? worshipTeamIds.filter(team =>
     labelOnly({ teams: [...assigned], labels }, team) && !draft?.teams.includes(team)) : [];
   const dirty = !!draft;
@@ -33,7 +40,7 @@ export function WorshipTeamAssignmentForm({ memberId, assigned, labels, preview 
     <div className="ministry-label-heading">
       <div><strong>{t("wwAssignmentTitle")}</strong><span>{t("wwAssignmentHint")}</span></div>
     </div>
-    {assigned === null ? <p role="status">{t("wwAssignmentUnavailable")}</p> : <form action={save} className="management-form">
+    {assigned === null ? <p role="status">{t("wwAssignmentUnavailable")}</p> : <form onSubmit={submit} className="management-form">
       <input type="hidden" name="member" value={memberId} />
       <fieldset className="ministry-label-list full-width" disabled={pending}>
         <legend>{t("wwTeamPages")}</legend>
