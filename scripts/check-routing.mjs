@@ -1132,8 +1132,6 @@ async function checkGuestPreferences(page) {
 }
 
 async function checkCompactEnglish(page) {
-  // Attendance renders today's Pacific date on the server. Discard the preceding holiday clock.
-  await page.clock.setFixedTime(new Date());
   await page.setViewportSize({ width: 320, height: 568 });
   await page.context().addCookies([
     { url: base, name: "newavely-locale", value: "en" },
@@ -1156,6 +1154,9 @@ async function checkCompactEnglish(page) {
     });
     assert.ok(fits, String(field));
   };
+  // The preceding home check freezes New Year's Eve. Attendance is rendered
+  // with the server's current Pacific date, so use the runner clock here.
+  await page.clock.setFixedTime(new Date());
   const attendance = "/design-preview?view=attendance";
   await visit(page, attendance + "&eventId=worship-0", ".attendance-check-toolbar input[aria-label]");
   await checkWidth();
@@ -1169,11 +1170,12 @@ async function checkCompactEnglish(page) {
 
   await visit(page, "/design-preview?view=public-links&state=admin", ".collection-heading button.action-icon");
   await checkWidth();
-  // Only the setlist clearance check needs the seasonal foreground.
+  // Restore the seasonal fixture for setlist controls above the waterfront.
   await page.clock.setFixedTime(new Date("2026-12-31T12:00:00Z"));
   await visit(page, "/worship/preview?team=music&view=team", "#worship-music-heading");
   await page.getByRole("button", { name: /Edit confirmed setlist/ }).click();
   await page.locator(".christmas-foreground").waitFor();
+  await checkLabel(page.getByRole("combobox", { name: "Song of Response", exact: true }));
   await page.evaluate(() => window.scrollTo({ top: 930, behavior: "instant" }));
   await checkWidth();
   const confirm = page.getByRole("button", { name: "Confirm setlist" });

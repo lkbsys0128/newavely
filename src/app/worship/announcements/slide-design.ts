@@ -1,3 +1,4 @@
+import { paintCoverLayers } from "./layer-cover";
 import { getArt } from "./art-catalog";
 import { artRegions, artContrast } from "./art-layout";
 import { freeRegions, type Frame } from "./free-layout";
@@ -53,16 +54,36 @@ export function prepareSlides(rows: AnnouncementRow[], posterDay?: string): Slid
     }));
 }
 
+// Measure short schedule and venue phrases as a unit at each font size.
+// Never invent a break inside a name or leave a separator alone on a line.
+function units(text:string) {
+  const tokens=text.trim().split(/\s+/);
+  const parts:string[]=[];
+  for(const word of tokens) {
+    const last=parts[parts.length-1]??"";
+    const join=/(?:^| )(?:오전|오후|저녁|아침|새벽)$/.test(last) && /^\d{1,2}(?:시|:)/.test(word)
+      || /\d시$/.test(last) && /^\d{1,2}분/.test(word)
+      || /\d월$/.test(last) && /^\d{1,2}일/.test(word)
+      || /(?:빌딩|강의실|건물|교실|세미나실|룸|room|building)$/i.test(last) && /^[A-Z0-9]/i.test(word)
+      || /^\d{1,2}(?::\d\d)?$/.test(last) && /^(?:am|pm)$/i.test(word)
+      || /^[·•]$/.test(word) && !!last;
+    if(join) parts[parts.length-1]+=" "+word;
+    else parts.push(word);
+  }
+  return parts;
+}
+
 export function wrap(text: string, width: number, measure: (value: string) => number, limit: number) {
   const lines: string[] = [];
   for (const paragraph of text.trim().split(/\r?\n/)) {
     let line = "";
-    for (const word of paragraph.trim().split(/\s+/)) {
+    for (const word of units(paragraph)) {
       const next = line ? line + " " + word : word;
       if (measure(next) <= width) { line = next; continue; }
       if (line) lines.push(line);
       line = word;
       if (measure(word) > width) {
+        if (word.includes(" ") || /^[가-힣]{2,4}$/.test(word) || /^\d+(?:시|분|월|일|:)/.test(word)) return null;
         line = "";
         for (const char of Array.from(word)) {
           if (measure(line + char) > width) { lines.push(line); line = ""; }
@@ -319,8 +340,9 @@ function balance(text: string, lines: string[], measure: (s: string) => number) 
   if (lines.length !== 2 || /[\r\n]/.test(text)) return lines;
   let best = lines;
   let widest = Math.max(...lines.map(measure));
-  for (const match of text.matchAll(/\s+/g)) {
-    const pair = [text.slice(0, match.index).trim(), text.slice(match.index).trim()];
+  const words=units(text);
+  for (let i=1;i<words.length;i++) {
+    const pair = [words.slice(0,i).join(" "), words.slice(i).join(" ")];
     const width = Math.max(...pair.map(measure));
     if (pair.every(Boolean) && width < widest) {
       best = pair;
@@ -332,6 +354,9 @@ function balance(text: string, lines: string[], measure: (s: string) => number) 
 
 function fit(ctx: Context, box: Region, typography?: Slide["typography"]) {
   const { text, width, height, face, min, tracking } = box;
+  // A slightly smaller line is preferable to dangling punctuation. Retain
+  // the first legible layout if no smaller size can avoid it.
+  let fallback;
   for (let size = box.max; ; size = Math.max(min, size - 3)) {
     const family = typography === "bulletin"
       ? `${face === "body" ? 400 : 700} ${size}px BulletinSans, sans-serif`
@@ -358,9 +383,13 @@ function fit(ctx: Context, box: Region, typography?: Slide["typography"]) {
           y: box.y + dy + ((m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) || 0) / 2,
         };
       });
-      if (positions.every(p => p.fits)) return { family, spacing, color: box.color, positions, ornament:box.ornament, center:box.y };
+      if (positions.every(p => p.fits)) {
+        const result={ family, spacing, color: box.color, positions, ornament:box.ornament, center:box.y };
+        if (!lines.some(line=>/[·•]$/.test(line))) return result;
+        fallback ??= result;
+      }
     }
-    if (size === min) return null;
+    if (size === min) return fallback ?? null;
   }
 }
 
@@ -404,14 +433,16 @@ function wave(ctx: Context) {
 }
 
 // The preview and PNG share this exact 1920 × 1080 drawing pass.
-export function drawSlide(ctx: Context, slide: Slide, art?: HTMLImageElement, qr?: CanvasImageSource, sanctuary = false, preview = false) {
+export function drawSlide(ctx: Context, slide: Slide, art?: HTMLImageElement, qr?: CanvasImageSource, sanctuary = false, preview = false, foreground?: HTMLImageElement) {
   const block = layout(ctx, slide, sanctuary);
   if (!block && !preview) return false;
   const design = slide.artId && getArt(slide.artId);
-  if ((!art && (design ? design.id !== 100 : needsArt(slide.theme))) || (slide.url && !qr)) throw Error("asset");
+  const cover = slide.frame?.cover;
+  if ((cover ? !foreground : !art && (design ? design.id !== 100 : needsArt(slide.theme))) || (slide.url && !qr)) throw Error("asset");
   ctx.save();
   const alternate = slide.composition && slide.composition !== "print";
-  if (alternate) paintAlternate(ctx, slide, art);
+  if (cover && foreground) paintCoverLayers(ctx,cover,foreground,font(cover.face,400),art);
+  else if (alternate) paintAlternate(ctx, slide, art);
   else if (design) {
     if (art) {
       ctx.imageSmoothingQuality = "high";

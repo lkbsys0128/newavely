@@ -11,7 +11,7 @@ import { TitleHelp } from "@/components/page-help-button";
 import { homeRecommendation } from "@/lib/home-recommendation";
 import { bulletinApplications } from "@/lib/bulletin-week";
 import home from "@/components/community-home.module.css";
-import { PrayerExample } from "./prayer-example";
+import { PrayerExample, SamplePrayerReading } from "./prayer-example";
 import styles from "./week-preview.module.css";
 
 // Fixtures only. No member, check-in, bulletin or private-note APIs run here.
@@ -66,7 +66,7 @@ export function WeekPreview({ initialDay, prayerDemo = false }: { initialDay: nu
     </div>
     {prayerDemo ? <PrayerExample date={dates[day]} /> : <>
     <div ref={trigger} aria-live="polite">
-      <DailyPostcard today={dates[day]}>
+      <DailyPostcard today={dates[day]} sample prayerReader={<SamplePrayerReading date={dates[day]} />}>
         {item && <HomeRecommendation item={item} onActivate={activate} />}
       </DailyPostcard>
     </div>

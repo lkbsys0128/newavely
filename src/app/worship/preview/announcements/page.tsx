@@ -1,3 +1,4 @@
+import { IdeasDemo } from "./ideas-demo";
 import { PreviewContext } from "@/components/preview-context";
 import { StudioDemo } from "./studio-demo";
 import { HomeDemo } from "./home-demo";
@@ -11,6 +12,8 @@ export const metadata={robots:{index:false,follow:false}};
 export default async function Page({searchParams}:{searchParams:Promise<{date?:string;role?:string;view?:string;first?:string;teamOnly?:string}>}) {
   if (process.env.NODE_ENV!=="development" && process.env.VERCEL_ENV!=="preview") notFound();
   const {date,role,view,first,teamOnly}=await searchParams;
+  if (view === "ideas") return <IdeasDemo />;
+  if (view === "layers") return <StudioDemo key={view} layers />;
   if (view === "studio" || view === "abstract") return <StudioDemo key={view} abstract={view === "abstract"} />;
   if (view === "home" || view === "reader") return <HomeDemo reader={view === "reader"} />;
   const current = first === "1" ? "2027-01-03" : "2026-12-27";

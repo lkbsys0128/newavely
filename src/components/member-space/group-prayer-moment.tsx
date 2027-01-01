@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent } from "react";
 import type { Actor, GroupPrayers } from "@/lib/member-space";
 import { groupPrayerReading } from "@/lib/group-prayer-reading";
-import { Status, usePrivate } from "./common";
+import { PrivateBoundary, Status, usePrivate } from "./common";
 import { PrayerWindow, PrayerReading } from "./group-prayer-reader";
 
 export function GroupPrayerMoment({ actor }: { actor: Actor }) {
@@ -14,8 +14,15 @@ export function GroupPrayerMoment({ actor }: { actor: Actor }) {
   );
 }
 
-// PrayerWindow mounts this component only after an explicit open. Closing
-// disposes of the response, the pending request and the expiry timer.
+// Community pages already have a Gate. The postcard needs its own session
+// boundary, mounted only while the private reader is on screen.
+export function HomeGroupPrayer({ actor }: { actor: Actor }) {
+  return <PrivateBoundary key={actor.account + ":" + actor.member} actor={actor}>
+    <PrivateReading actor={actor} />
+  </PrivateBoundary>;
+}
+
+// Closing either reader disposes of the response, pending request and timer.
 function PrivateReading({ actor }: { actor: Actor }) {
   const { data, error, refreshing, reload } = usePrivate<GroupPrayers>(actor, "group_prayers");
   const reading = data && !refreshing ? groupPrayerReading(data) : null;

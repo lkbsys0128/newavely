@@ -132,3 +132,23 @@ export async function proposeSlideCopy(input: {title:string; body:string; lines:
   const response = await structuredResponse(credentials(),"announcement_slide",schema,input,1800,instructions,35000);
   return schema.parse(response.raw);
 }
+
+// Design-only endpoint. Its caller supplies a closed, non-textual brief.
+export async function proposeStudioDesign(input: import("../app/worship/announcements/design-ideas").DesignBrief) {
+  const schema = z.object({
+    scene:z.enum(input.sceneOptions),
+    palette:z.enum(["original","butter","rose","cobalt","pine"]),
+    font:z.enum(["italic","poster"]), size:z.number().int().min(75).max(100),overlap:z.number().int().min(0).max(65),
+    graphic:z.literal(input.graphicOptions.map(a=>a.id)),
+    editorial:z.literal(input.editorialOptions.map(a=>a.id)), pick:z.enum(["A","B","C"]),
+  }).strict();
+  const result=await structuredResponse(credentials(),"newave_design",schema,input,1400,[
+    "Art direct three distinct 16:9 contemporary Korean young adult church announcement slides.",
+    "A: pick one scene from sceneOptions. Set its display type, size 75–100 and overlap 0–65 (integers).",
+    "B: select a bold graphicOptions id. C: select a different quiet editorialOptions id. Vary alignment and typography.",
+    "Choose the best A/B/C as pick. Prefer wide layouts for schedules. Prioritize readable names, QR and times.",
+    "Welcome: cobalt or butter. Retreats: pine. Thanks: rose with italic. Let the requested mood take priority.",
+    "Use only the supplied options. Never create text, image URLs, or symbols.",
+  ].join("\n"),35000);
+  return schema.parse(result.raw);
+}
