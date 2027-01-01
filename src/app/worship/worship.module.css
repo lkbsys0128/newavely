@@ -814,3 +814,39 @@ a.workspaceLink:hover { background: var(--interaction-hover); }
 .greetingComparison > div { border:1px solid var(--line); border-radius:10px; padding:12px; }
 .greetingComparison > div:last-child { background:var(--interaction-selected); border-color:var(--interaction-selected-border,var(--line)); }
 .greetingComparison p { margin:6px 0 0; font-size:1rem; color:var(--ink); }
+
+.scriptPhasePicker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  margin: 8px 0 16px;
+}
+.scriptPhasePicker button {
+  min-height: 44px;
+  min-width: 0;
+  padding: 8px 12px;
+  border-radius: var(--radius-control);
+  color: var(--ink);
+  background: transparent;
+  font-weight: var(--font-weight-ui);
+}
+.scriptPhasePicker button[aria-pressed="true"] {
+  background: var(--interaction-selected);
+  color: var(--interaction-selected-ink);
+  box-shadow: inset 0 0 0 1px var(--interaction-selected-border);
+}
+.scriptPhasePicker button:disabled { opacity: .5; }
+.scriptPhaseHeading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.qualityPassed { color:var(--accent-3); }
+
+.transcript > .scriptPhaseHeading, .reader .transcript > .scriptPhaseHeading {
+  border: 0; margin-top: 8px; padding-top: 0;
+}
+.transcript > .scriptPhaseBody, .reader .transcript > .scriptPhaseBody {
+  margin-top: 12px; padding-top: 12px;
+}
+.scriptPhaseBody[hidden] { display:none; }

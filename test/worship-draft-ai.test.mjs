@@ -17,7 +17,7 @@ const rows=[
 ];
 const load=appModuleLoader();
 const {prepareScript,reviewScriptReply,assembleScript}=load("src/lib/worship-script-ai.ts");
-const {publicationIssue,sermonGreetingPlaceholder}=load("src/lib/worship-mc.ts");
+const {publicationIssue,greeting}=load("src/lib/worship-mc.ts");
 const plan=prepareScript(day,"draft:5:v1",sermon,rows,false);
 const reply={greeting:"주님께 감사하며 함께 예배해요!",warnings:[],items:plan.input.items.map(row=>({
   id:row.id,text:"오늘 오후 3시, 본당에서 함께 모이겠습니다.",warnings:[],
@@ -74,7 +74,7 @@ test("pending AI action checks identity, draft version, shared quota and post-re
     const result=await preparePendingScript(day,"draft:5:v1","private draft",true,scenario==="wrongRevision"?2:0);
     if(["ok","noSermon","partialSermon"].includes(scenario)){
       assert.ok(result.text);assert.equal(providerCalls,1);assert.equal(claims,1);assert.equal(reads,3);
-      if(scenario!=="ok"){assert.ok(result.text.includes(sermonGreetingPlaceholder));assert.ok(result.text.includes(reply.items[0].text));assert.equal(result.host.greeting,"");}
+      if(scenario!=="ok"){assert.ok(result.text.includes(greeting(result.host)));assert.ok(result.text.includes(reply.items[0].text));assert.equal(result.host.greeting,"");}
     }
     else {assert.ok(result.error,scenario);if(["quota","noAccess","anon","wrongRevision","badSermon"].includes(scenario))assert.equal(providerCalls,0,scenario);}
   }

@@ -79,13 +79,13 @@ export function ScriptReader({text}:{text:string}) {
           void document.exitFullscreen().catch(()=>{});
         ownsFullscreen.current=false;
       }}
-      onClick={()=>setControls(value=>!value)}
+      onClick={event=>{if (!(event.target as HTMLElement).closest("button")) setControls(value=>!value);}}
       onKeyDown={event=>{if (event.key==="Tab") setControls(true);}}>
       <button type="button" className={css.readerExit} data-visible={controls}
         aria-label={t("mcReaderClose")} onClick={event=>{event.stopPropagation();dialog.current?.close();}}>
         <X aria-hidden size={24}/>
       </button>
-      {open && <ScriptText text={text}/>}
+      {open && <ScriptText text={text} allowCopy/>}
     </dialog>
   </>;
 }
@@ -102,14 +102,30 @@ function Blocks({blocks,offset,issues}:{blocks:string[];offset:number;issues?:Fa
           </section>;})}</>;
 }
 
-export function ScriptText({text,issues}:{text:string;issues?:Fallback[]}) {
+export type ScriptPhase = "start" | "end";
+
+export function ScriptPhasePicker({phase,choose,hasEnd=true}:{phase:ScriptPhase;choose:(phase:ScriptPhase)=>void;hasEnd?:boolean}) {
+  const {t}=useLanguage();
+  return <div className={css.scriptPhasePicker} role="group" aria-label={t("mcAll")}>
+    {(["start","end"] as const).map(value=><button key={value} type="button"
+      data-script-phase={value} aria-pressed={phase===value} disabled={value==="end" && !hasEnd}
+      onClick={()=>choose(value)}>{t(value==="start"?"mcStart":"mcEnd")}</button>)}
+  </div>;
+}
+
+export function ScriptText({text,issues,allowCopy=false}:{text:string;issues?:Fallback[];allowCopy?:boolean}) {
   const {t}=useLanguage();
   const sections=useMemo(()=>splitScript(text),[text]);
+  const [selected,setSelected]=useState<ScriptPhase>("start");
+  const phase=selected==="end" && sections.end.length?"end":"start";
   return <article className={css.transcript} lang="ko">
-    {(["start","end"] as const).map(phase=>sections[phase].length>0 &&
-      <div key={phase}>
-        <h2>{t(phase==="start"?"mcStart":"mcEnd")}</h2>
-        <Blocks blocks={sections[phase]} offset={phase==="start"?0:sections.start.length+1} issues={issues}/>
-      </div>)}
+    <ScriptPhasePicker phase={phase} choose={setSelected} hasEnd={!!sections.end.length}/>
+    <div className={css.scriptPhaseHeading}>
+      <h2>{t(phase==="start"?"mcStart":"mcEnd")}</h2>
+      {allowCopy && <CopyScript text={sections[phase].join("\n\n")}/>}
+    </div>
+    {(["start","end"] as const).map(value=>sections[value].length>0 && <div key={value} className={css.scriptPhaseBody} hidden={value!==phase}>
+      <Blocks blocks={sections[value]} offset={value==="start"?0:sections.start.length+1} issues={issues}/>
+    </div>)}
   </article>;
 }
