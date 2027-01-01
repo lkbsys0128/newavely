@@ -365,12 +365,15 @@ export default function SlideStudio({ demo, day, revision, rows, teamArchive, co
       <div className={css.slidePicker}><select aria-label={ko ? "광고 선택" : "Select announcement"} value={position}
         onChange={e => { setPosition(Number(e.target.value)); setStatus(""); }}>
         {slides.map((s,i) => <option key={i} value={i}>
-          {i+1} / {slides.length} · {s.phase==="start" ? (ko?"시작":"Opening") : (ko?"예배 후":"Closing")} · {original[i].title}
-          {s.checked ? " ✓" : " · "+t("slideCheck")}
+          {i+1} / {slides.length} · {s.phase==="start" ? (ko?"시작":"Opening") : (ko?"예배 후":"Closing")} · {original[i].title}{s.checked && " ✓"}
         </option>)}
       </select>
+      <div className={css.slideSummary} role="status">
+        <strong>{current.checked ? (ko ? "검토 완료" : "Reviewed") : t("slideCheck")}</strong>
+        <span>{source.title}</span>
+      </div>
       <nav className={css.slideList} aria-label={t("uiStudioSlideList")}>{slides.map((slide,i)=><button key={i} type="button" aria-pressed={i===position} onClick={()=>{setPosition(i);setStatus("");}}>
-        <span>{i+1}.</span><span>{original[i].title}</span>{slide.checked && <span aria-label={t("slideCheck")}>✓</span>}
+        <span>{i+1}.</span><span>{original[i].title}</span>{slide.checked && <span aria-label={ko ? "검토 완료" : "Reviewed"}>✓</span>}
       </button>)}</nav></div>
       <div className={css.preview}>
         <div className={css.image + " " + media.surface} data-media={fault === "load" ? "failed" : painted?.position === position ? "ready" : "pending"}>

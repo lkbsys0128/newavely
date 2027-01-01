@@ -1079,6 +1079,56 @@ async function checkGuestPreferences(page) {
   }
 }
 
+async function checkCompactEnglish(page) {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.context().addCookies([
+    { url: base, name: "newavely-locale", value: "en" },
+    { url: base, name: "newavely-text-size", value: "large" },
+  ]);
+  const checkWidth = async () => {
+    await page.evaluate(() => document.fonts.ready);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, page.url());
+  };
+  // Native controls can crop the displayed value even when the document fits.
+  const checkLabel = async field => {
+    const fits = await field.evaluate(el => {
+      const style = getComputedStyle(el);
+      const canvas = document.createElement("canvas").getContext("2d");
+      canvas.font = [style.fontWeight, style.fontSize, style.fontFamily].join(" ");
+      const text = el instanceof HTMLSelectElement ? el.selectedOptions[0].text : el.placeholder;
+      const arrow = el instanceof HTMLSelectElement && style.appearance !== "none" ? 16 : 0;
+      return text.length > 0 && canvas.measureText(text).width + arrow +
+        parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) <= el.clientWidth;
+    });
+    assert.ok(fits, String(field));
+  };
+  const attendance = "/design-preview?view=attendance";
+  await visit(page, attendance + "&eventId=worship-0", ".attendance-check-toolbar input[aria-label]");
+  await checkWidth();
+  const toolbar = page.locator(".attendance-check-toolbar").filter({ has: page.getByRole("searchbox", { name: "Find members" }) });
+  await checkLabel(toolbar.locator("select"));
+  await checkLabel(toolbar.locator("input"));
+  await visit(page, attendance + "#attendance-stats", "#attendance-stats + section summary");
+  await page.locator("summary").filter({ hasText: /Filters/ }).first().click();
+  await checkWidth();
+  await checkLabel(page.getByRole("combobox", { name: "Show members" }));
+
+  await visit(page, "/design-preview?view=public-links&state=admin", ".collection-heading button.action-icon");
+  await checkWidth();
+  await visit(page, "/worship/preview?team=music&view=team", "#worship-music-heading");
+  await page.getByRole("button", { name: /Edit confirmed setlist/ }).click();
+  await page.locator(".christmas-foreground").waitFor();
+  await page.evaluate(() => window.scrollTo({ top: 930, behavior: "instant" }));
+  await checkWidth();
+  const confirm = page.getByRole("button", { name: "Confirm setlist" });
+  await confirm.waitFor();
+  const clearance = await confirm.evaluate(button => {
+    const box = button.getBoundingClientRect();
+    return box.top >= 0 && box.bottom <= document.querySelector(".christmas-foreground").getBoundingClientRect().top;
+  });
+  assert.ok(clearance, "Seasonal art must clear the entire setlist button");
+}
+
 async function checkCompactHome(page) {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.clock.setFixedTime(new Date("2026-12-31T12:00:00Z"));
@@ -1194,6 +1244,7 @@ await withRoutingServer(async () => {
         await checkAttendanceHomeWidget(page);
         await checkGuestLandscapeHelp(page);
         await checkCompactHome(page);
+        if (mobile) await checkCompactEnglish(page);
         assert.deepEqual(errors, []);
         console.log("Routing passed:", width, lang);
       } catch (error) {

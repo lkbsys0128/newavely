@@ -12,6 +12,9 @@
 }
 .collection-heading .wave-line { width: min(28%, 112px); margin: 14px 0 0; color: var(--highlight-ink); }
 .collection-heading .wave-line path, .mx-record-lead .wave-line path { stroke-width: 2; }
+@media (max-width: 390px) {
+  .resource-page:lang(en) .collection-heading .wave-line:has(+ button) { display: none; }
+}
 .collection-heading .wave-line + button { margin-inline-start: 10px; }
 .mx .collection-heading > button, .resource-row :is(.resource-copy, .icon-button) {
   display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0;

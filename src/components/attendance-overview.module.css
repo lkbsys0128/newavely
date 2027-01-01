@@ -260,6 +260,19 @@
 
 @media (max-width: 460px) {
   .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rosterSearch:lang(en):global(.attendance-check-toolbar):has(> label + input),
+  .followup:lang(en) .filters { grid-template-columns: minmax(0, 1fr); }
+  .followup:lang(en) .followupShortcuts {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .followup:lang(en) .followupShortcuts button {
+    flex: 1 0 min-content;
+    overflow-wrap: normal;
+  }
+  .roster:lang(en) :global(.group-attendance-snapshot-grid.combined-events .snapshot-grid-row) {
+    grid-template-columns: minmax(0, 1fr) repeat(2, minmax(4.2rem, .72fr)) minmax(3rem, .55fr);
+  }
 }
 @media (max-width: 760px) {
   .roster :global(.group-attendance-snapshot-grid.combined-events .snapshot-grid-row) {

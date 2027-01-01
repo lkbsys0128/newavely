@@ -199,6 +199,8 @@
 .proofFrame[aria-busy=true] canvas { opacity: .4; }
 
 .slidePicker { grid-column:1/-1; min-width:0; }
+.slideSummary { display:flex; gap:4px 10px; flex-wrap:wrap; margin-block:8px; overflow-wrap:anywhere; }
+.slideSummary strong { color:var(--highlight-ink); font-weight:var(--font-weight-ui); }
 .slideList { display:none; }
 .enlargedPreview { width:min(96vw,1280px); max-width:none; max-height:94dvh; padding:12px; background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:var(--radius-surface); overflow:auto; }
 .enlargedPreview canvas { background:#14161a; display:block; width:100%; height:auto; max-height:calc(86dvh - 64px); object-fit:contain; }

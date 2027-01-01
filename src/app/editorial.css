@@ -1,7 +1,7 @@
 /* Dashboard layout and shared navigation; theme tokens live in autumn-theme.css. */
 .bulletin-editorial-preview { max-width: 720px; margin: 12px auto 40px; }
 .bulletin-editorial-cover { padding-bottom: 28px; }
-.bulletin-editorial-masthead { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--line); padding-bottom: 16px; }
+.bulletin-editorial-masthead { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; border-bottom: 1px solid var(--line); padding-bottom: 16px; }
 .bulletin-editorial-masthead > span:first-child { font-size: 16px; font-weight: var(--font-weight-ui); }
 .bulletin-editorial-masthead > span:nth-child(2) { font-size: 12px; color: var(--muted); }
 .bulletin-editorial-masthead img { margin-left: auto; object-fit: contain; }
