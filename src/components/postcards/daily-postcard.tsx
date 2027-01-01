@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { ChevronRight, Copy, HandHeart, MailOpen, MoveRight, X } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import { dailyPostcard } from "@/lib/daily-postcard";
@@ -24,17 +24,20 @@ function PostcardNote({ note, privacy, greeting }: {
   const [ready, setReady] = useState(false);
   const [feedback, setFeedback] = useState<"homeGreetingCopied" | "homeGreetingManual">();
 
-  async function copyGreeting() {
+  async function copyGreeting(event: MouseEvent<HTMLButtonElement>) {
     const input = field.current;
     if (!greeting || !input?.value.trim()) return;
+    const button = event.currentTarget;
     const text = input.value;
     try {
       await navigator.clipboard.writeText(text);
       if (field.current === input && input.value === text) setFeedback("homeGreetingCopied");
     } catch {
       if (field.current !== input || input.value !== text || !input.closest("dialog[open]")) return;
-      input.focus();
-      input.select();
+      if (button.ownerDocument.activeElement === button) {
+        input.focus();
+        input.select();
+      }
       setFeedback("homeGreetingManual");
     }
   }
@@ -59,8 +62,8 @@ function PostcardNote({ note, privacy, greeting }: {
 type Props = { today: string; children?: ReactNode; prayerReader?: ReactNode; sample?: boolean };
 
 export function DailyPostcard(props: Props) {
-  // Losing and regaining access on the same day must require a new click.
-  return <Postcard key={props.today + (props.prayerReader ? ":group" : "")} {...props} />;
+  // A late home refresh may add the reader after today's draft was started.
+  return <Postcard key={props.today} {...props} />;
 }
 
 function Postcard({ today, children, prayerReader, sample = false }: Props) {
@@ -72,6 +75,8 @@ function Postcard({ today, children, prayerReader, sample = false }: Props) {
   const [reading, setReading] = useState(false);
   const canRead = card?.id === "prayer" && !!prayerReader;
   const active = canRead && reading;
+  // Losing and regaining access requires a new click without clearing the personal draft.
+  if (reading && !canRead) setReading(false);
 
   useEffect(() => {
     const modal = dialog.current;
