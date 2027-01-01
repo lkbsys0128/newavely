@@ -14,7 +14,7 @@ export function MusicReview({ base, mine, latest, onApply, onBack }: {
 }) {
   const { t } = useLanguage();
   const heading = useRef<HTMLHeadingElement>(null);
-  const [review] = useState(() => compareSetlists(base, mine, latest));
+  const [review] = useState(() => compareSetlists(base, mine, latest, t("worshipSegue")));
   const [choices, setChoices] = useState(() => review.differences.map(diff => diff.preferred));
   const missing = choices.filter(choice => !choice).length;
   useEffect(() => { heading.current?.focus(); }, []);
@@ -36,7 +36,7 @@ export function MusicReview({ base, mine, latest, onApply, onBack }: {
           <input type="radio" name={"song-review-" + i} checked={choices[i] === side}
             onChange={() => choose(i, side)} />
           <strong>{t(side === "mine" ? "worshipMusicMine" : "worshipMusicLatest")}</strong>
-          <span>{diff[side] || t("worshipMusicBlank")}</span>
+          <span>{diff[side] || t(diff.label === "worshipSegue" ? "worshipSegueOff" : "worshipMusicBlank")}</span>
         </label>)}
       </div>
     </fieldset>)}

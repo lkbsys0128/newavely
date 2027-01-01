@@ -27,8 +27,9 @@ const planInput = z.object({
     scoreUrl: link,
     referenceUrl: link,
     partLyrics: partLyrics.optional(),
+    segue: z.literal(true).optional(),
   }).strict()).max(worshipSongLimit),
-}).strict().refine(plan => !plan.ready || plan.songs.length > 0);
+}).strict().refine(plan => (!plan.ready || plan.songs.length > 0) && !plan.songs.at(-1)?.segue);
 
 type MusicResult = {
   plan: WorshipMusicPlan;

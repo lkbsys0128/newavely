@@ -57,6 +57,32 @@
 .songs > li { min-width: 0; padding-block: 16px; border-bottom: 1px solid var(--line); }
 .readSongs { margin: 0; border-top: 1px solid var(--line); }
 .readSongs > li { padding-inline: 4px; }
+.readSongs > li.linkedSong { border-bottom: 0; padding-bottom: 0; }
+.segue, .section .segueSwitch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: .875rem;
+  line-height: 1.5;
+  font-weight: var(--font-weight-ui);
+  color: var(--accent);
+  margin-top: 14px;
+}
+.segue::before, .segue::after { content: ""; height: 1px; background: var(--line); flex: 1; }
+.section .segueSwitch {
+  color: var(--secondary-ink);
+  margin: 10px auto -8px;
+  border: 0;
+  background: transparent;
+  min-height: 44px;
+  padding: 8px 12px;
+}
+.section .segueSwitch[aria-checked="true"] { color: var(--accent); }
+.segueSwitch span { flex: none; display: flex; width: 34px; padding: 3px; border: 1px solid currentColor; border-radius: 12px; }
+.segueSwitch span::before { content: ""; background: currentColor; width: 12px; height: 12px; border-radius: 50%; }
+.segueSwitch[aria-checked="true"] span { justify-content: flex-end; background: var(--accent); }
+.segueSwitch[aria-checked="true"] span::before { background: var(--interaction-solid-ink); }
 .readSongs > li > span { gap: 10px; }
 .readSongs > li > span > strong { font-size: 1.0625rem; }
 .songBody { margin-inline-start: 28px; min-width: 0; }

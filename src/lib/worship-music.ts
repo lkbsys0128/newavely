@@ -8,6 +8,7 @@ const responsePrefix = "설교 후 찬양: ";
 export const responseTitleLimit = worshipTitleLimit - responsePrefix.length;
 export type WorshipSong = {
   title: string; key: string; flow: string; scoreUrl: string; referenceUrl: string; partLyrics?: WorshipPartLyrics[];
+  segue?: true;
 };
 export type WorshipMusicPlan = {
   day: string; editable: boolean; version: number; ready: boolean;
@@ -42,11 +43,29 @@ export function isResponseSong(song: WorshipSong) {
   return worshipSongTitle(title) !== title;
 }
 
+export function withoutSegue(song: WorshipSong) {
+  const copy = { ...song };
+  delete copy.segue;
+  return copy;
+}
+
+type SongRow = { id: string; song: WorshipSong };
+
+// Keep only boundaries whose two original rows are still adjacent in the same order.
+export function retainSegues(before: SongRow[], after: SongRow[]) {
+  return after.map((row, i) => {
+    if (!row.song.segue) return row;
+    const from = before.findIndex(old => old.id === row.id);
+    return from >= 0 && after[i + 1] && before[from + 1]?.id === after[i + 1].id
+      ? row : { ...row, song: withoutSegue(row.song) };
+  });
+}
+
 export function copyResponseSong(song: WorshipSong): WorshipSong | null {
   const title = song.title.trim();
   if (!title || title.length > responseTitleLimit || isResponseSong(song)) return null;
   return {
-    ...song, title: responsePrefix + title,
+    ...withoutSegue(song), title: responsePrefix + title,
     ...(song.partLyrics && { partLyrics: song.partLyrics.map(part => ({ ...part })) }),
   };
 }
