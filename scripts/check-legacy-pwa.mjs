@@ -2,6 +2,65 @@ import assert from "node:assert/strict";
 import { applyLegacyLayout } from "./check-planner-layout.mjs";
 import { base } from "./routing-server.mjs";
 
+async function checkAnnouncementDialog(page, open) {
+  const photo = "https://example.org/poster.jpg";
+  const respond = route => route.fulfill({ path: "public/guide/bulletin-ko.webp", contentType: "image/webp" });
+  const dialog = page.locator("dialog[open]");
+  const close = dialog.getByRole("button", { name: "닫기", exact: true });
+  const zoom = dialog.getByRole("button", { name: /^(확대|축소)$/ }).first();
+  const previous = dialog.getByRole("button", { name: "이전 광고" });
+  const original = page.viewportSize();
+  // Playwright's locator.tap() can scroll an off-screen control into view.
+  async function target(control) {
+    const point = await control.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      const x = r.left + r.width / 2;
+      const visible = r.width >= 40 && r.height >= 40 && r.left >= 0 && r.right <= innerWidth + 1 &&
+        r.top >= 0 && r.bottom <= innerHeight + 1 &&
+        [r.top + 3, r.top + r.height / 2, r.bottom - 3].every(y => el.contains(document.elementFromPoint(x, y)));
+      return visible && { x, y: r.top + r.height / 2 };
+    });
+    assert.ok(point, `${control} unreachable in legacy layout at ${page.viewportSize().width}px`);
+    return point;
+  }
+  async function tap(control) {
+    const { x, y } = await target(control);
+    await page.touchscreen.tap(x, y);
+  }
+  async function resize(width, height) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await target(close);
+    await target(zoom);
+  }
+  await page.route(photo, respond);
+  try {
+    await open("/bulletin#news?day=2026-12-27&id=" + encodeURIComponent("사진"), 'dialog[open] [data-media="ready"]');
+    await resize(320, 514);
+    await tap(zoom);
+    await dialog.locator('[data-zoom="true"]').waitFor();
+    for (const [width, height] of [[393, 751], [782, 363], [320, 514], [782, 307]]) {
+      await resize(width, height);
+      await dialog.evaluate(el => { el.scrollTop = el.scrollHeight; });
+      await target(close);
+      await target(previous);
+      assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.scrollTop > 0));
+    }
+    // Switch from a portrait upload to a generated announcement in the same dialog.
+    await tap(previous);
+    await dialog.locator('[data-media="ready"] canvas[width="1920"]').waitFor();
+    await resize(393, 751);
+    await tap(zoom);
+    await dialog.locator('[data-zoom="true"]').waitFor();
+    await resize(782, 363);
+    await tap(close);
+    await dialog.waitFor({ state: "hidden" });
+  } finally {
+    await page.unroute(photo, respond);
+    await page.setViewportSize(original);
+  }
+}
+
 export async function checkLegacyPwa(browser, origin = base) {
   const context = await browser.newContext({
     viewport: { width: 320, height: 570 }, isMobile: true, hasTouch: true,
@@ -52,6 +111,7 @@ export async function checkLegacyPwa(browser, origin = base) {
       assert.equal(await items.count(), count + 1);
     }
 
+    await checkAnnouncementDialog(page, open);
     await open(preview + "attendance&eventId=worship-0", "#attendance-event-date");
     await checkWidths("#attendance-event-date", 120, 72);
     await checkWidths(".attendance-check-controls .segment", 44, 72);
