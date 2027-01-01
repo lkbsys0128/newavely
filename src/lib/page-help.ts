@@ -32,17 +32,20 @@ const pending = guide("교적 연결", "Membership",
   ["기다리는 동안", "메뉴에서 주보, 오늘의 기도회, 중보기도 요청을 이용할 수 있어요.", "While you wait", "Open the bulletin, prayer meeting or prayer request from the menu."]);
 const guides = {
   "/": guide("홈", "Home",
-    ["이번 주 소식", "주보를 열어 예배 순서와 광고를 읽고, 다가오는 일정과 이번 달 생일을 살펴보세요.", "This week", "Open the bulletin for the service order and news. Check upcoming events and birthdays on Home."],
-    ["목록 접기", "다가오는 일정과 오늘의 한마디는 처음에 펼쳐져 있어요. 화살표가 있는 제목을 누르면 접거나 다시 펼칠 수 있어요.", "Collapse a list", "Upcoming events and Community notes start expanded. Select a heading with an arrow to collapse or reopen the list."],
-    ["위젯 편집", "날짜 옆의 네 칸 아이콘을 눌러 홈에 표시할 항목을 선택하세요. ‘기본값 복원’으로 처음 구성으로 돌아갈 수 있어요.", "Edit widgets", "Select the grid icon next to the date to choose what appears on Home. Restore defaults returns to the original selection."]),
+    ["오늘의 제안", "날짜 아래 엽서를 눌러 짧게 적어 보세요. 엽서는 시애틀 자정에 바뀌고 메모는 저장되지 않아요. 연결할 자료가 있으면 엽서 안에 이번 주 바로가기도 보여요.", "For today", "Tap the postcard below the date to write a temporary note. A new card appears at midnight in Seattle. Look inside for this week’s activity when available."],
+    ["이번 주 소식", "주보를 열어 예배 순서와 광고를 읽고, 다가오는 일정과 이번 달 생일을 살펴보세요. 일정과 한마디는 제목을 눌러 접을 수 있어요.", "This week", "Open the bulletin for the service order and news. Check events and birthdays. Tap the headings to collapse events and community notes."],
+    ["위젯 편집", "날짜 옆의 네 칸 아이콘으로 ‘오늘의 제안’ 등 홈에 표시할 항목을 선택하세요. ‘기본값 복원’으로 처음 구성으로 돌아갈 수 있어요.", "Edit widgets", "Use the grid icon by the date to choose which widgets appear, including For today. Restore defaults returns to the original selection."]),
+  "/week-preview": guide("한 주 미리보기", "A week at Newave",
+    ["요일 선택", "요일을 바꿔 오늘의 엽서를 열어 보세요. 화요일과 토요일에는 엽서 안의 바로가기로 찬양 목록을 열 수 있어요.", "Choose a day", "Switch days to open a different postcard. On Tuesday and Saturday, the shortcut inside the postcard opens the songs."],
+    ["적용 질문", "목요일을 눌러 답변을 연습해 보세요. 예시 화면에서 입력한 내용은 새로고침하면 사라져요.", "Try a response", "Select Thursday to try an application question. Reloading the example clears your answer."]),
   "/guide": guide("처음 이용 안내", "Getting started",
     ["주제별로 보기", "궁금한 항목을 펼쳐 설명과 예시 화면을 확인하세요.", "Browse topics", "Expand a topic for instructions and examples."],
     ["화면별 도움말", "오른쪽 아래 물음표를 누르면 지금 화면의 사용법을 볼 수 있어요.", "Page help", "Select the question mark at the bottom right for help with the current page."],
     preferences),
   "/bulletin": guide("주보", "Bulletin",
-    ["예배 순서", "‘경배와 찬양’을 펼치면 곡 목록이 보여요. 성경 본문과 설교 제목도 확인하세요.", "Service order", "Expand Praise & Worship to see the song list. You can also find the Scripture passage and sermon title here."],
+    ["예배 순서", "‘경배와 찬양’을 펼쳐 곡별 링크를 열거나 YouTube에서 검색하세요. 성경 본문과 설교 제목도 볼 수 있어요.", "Service order", "Expand Praise & Worship to open song links or search YouTube. You can also find the Scripture passage and sermon title here."],
     ["광고와 일정", "광고에서 신청 링크를 열고, 달력에서 날짜를 눌러 행사 내용을 보세요.", "News and events", "Follow sign-up links in announcements or select a calendar date for details."],
-    ["나눔", "나눔 탭에서 설교를 돌아보며 질문을 읽어 보세요.", "Discussion", "Open the discussion tab for questions about the sermon."]),
+    ["나눔", "나눔 탭에서 질문을 읽어 보세요. ‘적용 노트 열기’가 보이면 답변을 비공개로 기록할 수 있어요.", "Discussion", "Read the questions under Sharing. When Open my responses is available, you can write a private response."]),
   sermonText: guide("영문 설교", "English sermon",
     ["본문 읽기", "설교 날짜와 제목을 확인하고 아래로 내려 전문을 읽으세요.", "Read", "Check the date and title, then scroll through the sermon."],
     ["주보로 돌아가기", "위쪽 ‘Back to bulletin’을 눌러 주보를 여세요.", "Return", "Select Back to bulletin above the title."]),
@@ -59,8 +62,10 @@ const guides = {
     ["일정 확인", "선택한 날짜의 일정에서 시간과 장소를 확인하세요.", "Plan ahead", "Check the listed times and locations for that day."]),
   "/community": guide("공동체", "Community",
     ["주일 출석", "주일 당일 셀프 출석이 열려 있으면 출석을 기록하고 완료 표시를 확인하세요.", "Sunday check-in", "When check-in is open on Sunday, mark your attendance and check for confirmation."],
+    ["순원을 위한 기도", "‘우리 순을 위한 기도’를 열면 다른 순원이 나눈 기도제목을 하나씩 볼 수 있어요. 기도 여부는 기록하지 않아요.", "Pray together", "Open Pray for our group to read one request at a time. We don’t record whether you pray."],
     ["모임 찾기", "나의 순이나 오늘의 기도회를 열어 모임별 기록을 확인하세요.", "Gatherings", "Open your group or the prayer meeting for gathering details."]),
   group: guide("나의 순", "My small group",
+    ["순원을 위한 기도", "‘우리 순을 위한 기도’를 열면 다른 순원이 나눈 기도제목을 하나씩 볼 수 있어요. 기도 여부는 기록하지 않아요.", "Pray together", "Open Pray for our group to read one request at a time. We don’t record whether you pray."],
     ["순원 보기", "현재 배정된 순과 순장, 순원을 확인하세요.", "People", "Check your assigned group, leader and members."],
     ["순모임", "출석은 모임 날짜를 선택하세요. 우리 순 기도제목은 출석과 관계없이 순원끼리 7일간 나눠요.", "Meetings", "Choose a meeting date to check in. Share prayers with your group for 7 days, even if absent."]),
   sharing: guide("기도제목 나눔", "Prayer sharing",
@@ -283,6 +288,11 @@ export function pageHelp(path: string, query: Query, items: readonly NavItem[], 
   }
   if (!member && (path === "/" || path === "/community" || path === "/space" || path.startsWith("/space/"))) {
     return signedIn ? pending : gettingStarted;
+  }
+  if (path === "/week-preview" && query.get("view") === "prayer") {
+    return guide("순 기도 미리보기", "Group prayer preview",
+      ["요일 선택", "요일을 바꾸고 ‘우리 순을 위한 기도’를 열어 첫 기도제목이 어떻게 달라지는지 살펴보세요.", "Choose a day", "Choose a day and reopen the reader to see the first request for that day."],
+      ["예시 선택", "나눔이 없거나 순 배정 전인 경우도 볼 수 있어요. 실제 순원 정보는 사용하지 않아요.", "Choose an example", "Try the empty and unassigned examples. All names and requests are fictional."]);
   }
   if (path === "/community") {
     if (query.has("attendance")) return guides.prayerAttendance;

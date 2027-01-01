@@ -11,7 +11,7 @@ const readPublishedHomeBulletin = cachedPublicRead(bulletinEditionTag, async sup
   const projected = projectHomeBulletin(data);
   if (!projected) throw new Error("Invalid public bulletin");
   return projected;
-}, "public-home-bulletin-v2");
+}, "public-home-bulletin-v3");
 
 export async function readHomeBulletin(): Promise<{ bulletin: HomeBulletin | null; state: "ready" | "empty" | "unavailable" }> {
   try {

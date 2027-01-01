@@ -12,6 +12,9 @@ import { MinistryWidgets, useHomeWidgets, WidgetSettings } from "@/components/ho
 import { useLanguage } from "@/components/language-provider";
 import { MemberStatusBoard } from "@/components/member-status-board";
 import { HomeScreenInstallGuide } from "@/components/member-space/navigation";
+import { HomeRecommendation } from "./home-recommendation";
+import { DailyPostcard } from "./postcards/daily-postcard";
+import { homeRecommendation, type RecommendationSource } from "@/lib/home-recommendation";
 import { WeeklyWave } from "./weekly-wave";
 import art from "./bulletin-art.module.css";
 import { WaveLine } from "@/components/wave-line";
@@ -28,10 +31,11 @@ function subscribeToSeattleDate(onChange: () => void) {
 }
 
 export function CommunityHome({
-  today: initialDate, edition, editionState, events, announcements, notes, birthdays, showCommunity, widgets, bulletinHref = "/bulletin", previewContext,
+  today: initialDate, edition, editionState, recommendationSource, events, announcements, notes, birthdays, showCommunity, widgets, bulletinHref = "/bulletin", previewContext,
 }: {
   widgets: HomeWidgets;
   previewContext?: ReactNode;
+  recommendationSource?: RecommendationSource | null;
   bulletinHref?: string;
   today: string;
   edition: Pick<HomeBulletin, "date" | "title"> | null;
@@ -56,6 +60,9 @@ export function CommunityHome({
     () => initialDate,
   );
   useHomeDayRefresh(initialDate, today);
+  const recommendation = visible("recommendation") && today === initialDate && recommendationSource !== undefined
+    ? homeRecommendation(today, recommendationSource, showCommunity)
+    : null;
   const todayDate = new Date(`${today}T12:00:00Z`);
   const todayLabel = todayDate.toLocaleDateString(locale, { dateStyle: "full", timeZone: "UTC" });
   const todayWeekday = todayDate.toLocaleDateString(locale, { weekday: "long", timeZone: "UTC" });
@@ -68,7 +75,7 @@ export function CommunityHome({
   const shortDate = (date: string) => dateFormat.format(new Date(`${date}T12:00:00Z`));
 
   return (
-    <main className={`main-content ${styles.home}`} lang={locale}>
+    <main className={`main-content ${styles.home}`} lang={locale} data-has-postcard={visible("recommendation") || undefined}>
       {previewContext}
       <header className={styles.heading}>
         <SeasonalGreeting>
@@ -84,6 +91,10 @@ export function CommunityHome({
         <WidgetSettings {...settings} />
       </header>
       <div className={styles.overview}>
+        {visible("recommendation") && <DailyPostcard today={today}>
+          {recommendation && <HomeRecommendation item={recommendation} />}
+        </DailyPostcard>}
+
         <Link className={`${styles.edition} ${art.cover} ${art.widget}`} data-month={edition?.date.slice(5, 7)} href={bulletinHref} prefetch={false}>
           {!edition && <WaveLine />}
           <span className={styles.editionMeta}>
