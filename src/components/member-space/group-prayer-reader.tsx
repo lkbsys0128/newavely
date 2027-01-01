@@ -58,22 +58,34 @@ export function PrayerWindow({ children, sample = false }: { children: ReactNode
       </button>
       <dialog id={id} ref={modal} aria-labelledby={title} className={styles.dialog}
         onClose={() => setOpen(false)} onClick={e => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
-        <div className={styles.sheet}>
-          <header className={styles.top}>
-            <h2 id={title}>{t("mxPrayTogether")}</h2>
-            <button type="button" className={styles.icon} aria-label={t("close")} onClick={() => modal.current?.close()}>
-              <X size={21} aria-hidden />
-            </button>
-          </header>
-          <div className={styles.content}>{open && children}</div>
-          <footer className={styles.footer}>
-            <small><LockKeyhole size={14} aria-hidden />{t(sample ? "mxPrayDemo" : "mxPrayPrivate")}</small>
-            <button className={styles.done} type="button" onClick={() => modal.current?.close()}>{t("mxPrayClose")}</button>
-          </footer>
-        </div>
+        <PrayerSheet titleId={title} sample={sample} close={() => modal.current?.close()}>
+          {open && children}
+        </PrayerSheet>
       </dialog>
     </div>
   );
+}
+
+// The postcard and the standalone reader each own one native dialog.
+export function PrayerSheet({ children, titleId, sample, close, back }: {
+  children: ReactNode; titleId: string; sample: boolean; close: () => void; back?: () => void;
+}) {
+  const { t } = useLanguage();
+  return <div className={styles.sheet}>
+    <header className={styles.top}>
+      <h2 id={titleId} tabIndex={-1}>{t("mxPrayTogether")}</h2>
+      <button type="button" className={styles.icon} aria-label={t("close")} onClick={close}>
+        <X size={21} aria-hidden />
+      </button>
+    </header>
+    <div className={styles.content}>{children}</div>
+    <footer className={styles.footer}>
+      <small><LockKeyhole size={14} aria-hidden />{t(sample ? "mxPrayDemo" : "mxPrayPrivate")}</small>
+      <button className={styles.done} type="button" onClick={back ?? close}>
+        {back && <ArrowLeft size={17} aria-hidden />}{t(back ? "mxPrayReturn" : "mxPrayClose")}
+      </button>
+    </footer>
+  </div>;
 }
 
 export function PrayerReading({ reading, refresh }: {
