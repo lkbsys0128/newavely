@@ -197,7 +197,10 @@ export function AttendanceMemberDialog({ member, events, selected, end, followup
   const { t, locale } = useLanguage();
   const title = useId();
   const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => { dialog.current?.showModal(); }, []);
+  useEffect(() => {
+    const node = dialog.current;
+    if (node && !node.open) node.showModal();
+  }, []);
   return <dialog ref={dialog} className={css.dialog} aria-labelledby={title} lang={locale} onClose={onClose}
     onClick={(event) => { if (event.currentTarget === event.target) event.currentTarget.close(); }}>
     <div className={css.dialogBody}>

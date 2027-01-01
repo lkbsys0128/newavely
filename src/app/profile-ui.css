@@ -290,8 +290,9 @@
   pointer-events: auto;
   width: min(100%, 320px);
   max-height: 100%;
-  overflow: auto;
-  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   padding: 18px;
   color: var(--ink);
   background: var(--surface-strong);
@@ -304,13 +305,20 @@
   overflow-wrap: anywhere;
   outline: none;
 }
+:root .profile-card-body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
 :root .profile-card header {
+  flex: none;
   display: grid;
-  grid-template-columns: 56px minmax(0, 1fr) 40px;
+  grid-template-columns: 56px minmax(0, 1fr) 44px;
   align-items: center;
   gap: 12px;
   font-size: 1.125rem;
 }
+:root .profile-card header strong { max-height: 35vh; overflow: auto; }
 :root .profile-card .member-avatar { width: 56px; height: 56px; }
 :root .profile-card button {
   background: transparent;
@@ -332,7 +340,7 @@
 :root .profile-card-note { border-top: 1px solid var(--line); padding-top: 13px; }
 :root .profile-card-note strong { font-size: .8125rem; color: var(--highlight-ink); }
 :root .profile-card p { margin: 5px 0 0; color: inherit; font: inherit; white-space: pre-wrap; }
-:root .profile-card > p { color: var(--secondary-ink); margin-top: 14px; }
+:root .profile-card-body > p { color: var(--secondary-ink); margin-top: 14px; }
 :root .profile-card button.profile-card-action {
   width: 100%;
   margin-top: 14px;

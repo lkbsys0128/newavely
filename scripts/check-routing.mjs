@@ -449,6 +449,62 @@ async function checkMemberCards(page) {
   }
 }
 
+async function checkAttendanceCard(page) {
+  const original = page.viewportSize();
+  const endpoint = base + "/api/member-card";
+  const requests = [];
+  const handler = route => {
+    requests.push(route.request().postDataJSON());
+    return route.fulfill({ json: {
+      name: "박예시 (Jonathan Christopher Lee)", group: "시애틀 다운타운 소망 1순",
+      ministries: ["예배준비팀", "찬양팀", "새가족팀", "안내팀", "미디어팀", "중보기도팀"],
+      message: "작은 일에도 감사하고 한 주 동안 서로를 위해 기도하기를 소망합니다. Have a wonderful and blessed week!",
+    } });
+  };
+  await page.route(endpoint, handler);
+  try {
+    const member = '[data-profile-id="fixture-1"]';
+    await visit(page, "/design-preview?view=attendance&eventId=worship-0", member);
+    const name = page.locator("#attendance-checklist " + member).first();
+    const card = page.locator("[data-profile-panel]");
+    const close = card.locator("header button");
+    const action = card.locator(".profile-card-action");
+    const overview = page.locator("dialog[open]").filter({ has: page.locator("h2 " + member) });
+    await name.click();
+    await page.mouse.move(1, 1);
+    await card.locator("dl").waitFor();
+
+    // Keyboard activation makes the browser's automatic dialog focus visible even in Chrome.
+    await action.press("Enter");
+    await overview.waitFor();
+    await card.waitFor({ state: "detached" });
+    await page.keyboard.press("Escape");
+    await overview.waitFor({ state: "detached" });
+    await card.waitFor({ state: "detached" });
+    assert.deepEqual(requests, [{ id: "fixture-1" }]);
+
+    await name.click();
+    await page.mouse.move(1, 1);
+    await card.locator("dl").waitFor();
+    await page.setViewportSize({ width: 568, height: 320 });
+    await action.scrollIntoViewIfNeeded();
+    for (const control of [action, close]) {
+      // A normal Playwright click would first scroll an offscreen control back into view.
+      assert.ok(await control.evaluate(el => {
+        const r = el.getBoundingClientRect();
+        return r.height >= 44 && [r.top + 2, r.bottom - 2].every(y =>
+          el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+      }), "The profile action and close button must both be reachable after scrolling");
+    }
+    await close.click();
+    await card.waitFor({ state: "detached" });
+    assert.equal(await overview.count(), 0);
+  } finally {
+    await page.setViewportSize(original);
+    await page.unroute(endpoint, handler);
+  }
+}
+
 async function checkRotation(page) {
   const original = page.viewportSize();
   const cdp = await page.context().newCDPSession(page);
@@ -888,6 +944,7 @@ await withRoutingServer(async () => {
         await checkMemberNotes(page, mobile);
         await checkMemberCards(page);
         if (mobile) {
+          await checkAttendanceCard(page);
           await checkRotation(page);
           await checkKeyboardReturn(page);
           await visit(page, "/design-preview?view=profile", ".self-profile-heading button");
