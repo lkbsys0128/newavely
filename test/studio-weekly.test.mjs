@@ -74,3 +74,20 @@ test("reject stale, forbidden, limited or partial weekly generations without ret
     assert.equal(item.requests.length,calls);
   }
 });
+
+test("weekly projection keeps complete location, time, conditions and group instructions",()=>{
+  const {summarizeSlide}=load(root+"slide-summary.ts");
+  const trip={title:"MT",theme:"trip",body:"RSVP 부탁드립니다!\n일시: 2027년 2월 4일 7:30PM\n장소: 빌딩 2 (123 Main St)"};
+  const slide=summarizeSlide(trip);
+  assert.equal(slide.body,"2027년 2월 4일 7:30PM\n빌딩 2 (123 Main St)\nRSVP 부탁드립니다.");
+  assert(slide.review && !slide.checked);
+  const fee=summarizeSlide({...trip,body:trip.body+"\n회비 30달러"});
+  assert.match(fee.body,/회비 30달러/);
+  const group=summarizeSlide({title:"순 배정",theme:"group",body:[
+    "오늘부터 2028년 순 시즌이 시작됩니다!",
+    "스크린에 보이는 순 편성표에서 본인의 이름을 확인하시고 해당 순장님을 찾아가 주시면 되겠습니다.",
+    "이번 순모임은 4개월 동안 진행되는데요. 교제의 기쁨을 누리시길 소망합니다!"
+  ].join("\n")});
+  assert.match(group.body,/2028년.*4개월.*\n.*편성표.*\n.*순장님/);
+  assert(group.review && !group.checked);
+});

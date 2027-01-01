@@ -78,8 +78,8 @@ const hints: Record<Theme, [string, string]> = {
   notice: ["제목과 안내를 짧게 적으세요.", "Use a short heading and message."],
 };
 
-function prepareEdition(rows: SlideProps["rows"], day: string, revision: number, demo: SlideProps["demo"] = false) {
-  const original = prepareSlides(rows, day);
+function prepareEdition(rows: SlideProps["rows"], day: string, revision: number, demo: SlideProps["demo"] = false, replay?:SlideProps["replay"]) {
+  const original = prepareSlides(rows, day).map((s,i)=>replay?.[i]?{...s,theme:replay[i].theme}:s);
   const orders = original.map(s => recommended(day, s.theme));
   const drafts: Slide[] = original.map(screenSlide).map(summarizeSlide)
     .map((s, i) => {
@@ -87,17 +87,17 @@ function prepareEdition(rows: SlideProps["rows"], day: string, revision: number,
         const scenes: Scene[] = ["lake","dove","friends"];
         return { ...s, composition:"print", artId:[107,108,102][i], frame:coverFrame(scenes[i] ?? "friends",!!s.url) };
       }
-      const demoArt = demo && getArt((demo === "abstract" ? [113,145,102] : [54,37,49])[i]);
+      const demoArt = demo && demo!=="weekly" && getArt((demo === "abstract" ? [113,145,102] : [54,37,49])[i]);
       return demoArt ? { ...s, theme:demoArt.theme, artId:demoArt.id, composition:"print" }
         : { ...s, composition: orders[i][0] };
     });
   return { original, drafts, orders, revision };
 }
 
-export default function SlideStudio({ demo, idea, day, revision, rows, teamArchive, confirmed, refreshing }: SlideProps) {
+export default function SlideStudio({ demo, replay, idea, day, revision, rows, teamArchive, confirmed, refreshing }: SlideProps) {
   const { t, locale } = useLanguage();
   const ko = locale === "ko";
-  const [edition, setEdition] = useState(() => prepareEdition(rows, day, revision, demo));
+  const [edition, setEdition] = useState(() => prepareEdition(rows, day, revision, demo, replay));
   const { original, drafts, orders } = edition;
   const [slides, setSlides] = useState<Slide[]>(() => demo==="ideas" && idea ? [idea.slide] : drafts);
   const [changes, setChanges] = useState<{ affected: number[]; conflicts: number[]; unmatched: number }>();
@@ -112,6 +112,7 @@ export default function SlideStudio({ demo, idea, day, revision, rows, teamArchi
   const [tool,setTool] = useState<"copy"|"type"|"design"|"miri">(demo ? "design" : "copy");
   const [layer,choose] = useState<Layer>("title");
   const [plans,setPlans]=useState<Record<number,Plan>>({});
+  const [batchUndo,setBatchUndo]=useState<{before:Slide[];after:Slide[]}>();
   const [undo,setUndo] = useState<{index:number;slide:Slide}>();
   const [position, setPosition] = useState(0);
   const [enlarged,setEnlarged] = useState(false);
@@ -128,12 +129,13 @@ export default function SlideStudio({ demo, idea, day, revision, rows, teamArchi
   // Keep the working deck across saves on this page. Wait for in-flight file
   // operations before switching editions so late results cannot replace it.
   if (edition.revision !== revision && !busy && !staging) {
-    const next = prepareEdition(rows, day, revision, demo);
+    const next = prepareEdition(rows, day, revision, demo, replay);
     const { slides: merged, ...diff } = updateSlides(edition, slides, next, changes);
     if (diff.unmatched) setBackups(previous => [...previous, {revision:edition.revision,file:workingFile(day, edition.revision, edition, slides, sanctuary)}]);
     setChanges(diff);
     setEdition(next);
     setPlans({});
+    setBatchUndo(undefined);
     setUndo(undefined);
     setSlides(merged);
     setDownloaded(undefined);
@@ -368,6 +370,23 @@ export default function SlideStudio({ demo, idea, day, revision, rows, teamArchi
         <QRCodeSVG value={s.url} size={320} level="M" marginSize={4} />
       </span>)}
     </div>
+    {(!demo || demo==="weekly" || demo===true) && slides.length>0 && <WeeklyBoard key={[day,revision,confirmed].join("-")}
+      day={day} revision={revision} confirmed={confirmed} demo={!!demo} locked={locked} large={sanctuary}
+      slides={slides} original={original} drafts={drafts} plans={plans} replay={replay?.map(item=>item.plan)}
+      validate={async (candidate,i)=>{
+        const buffer=document.createElement("canvas");
+        buffer.width=960;buffer.height=540;
+        return render(buffer,candidate,sanctuary,codes.current?.querySelector<SVGSVGElement>('[data-qr="'+i+'"] svg'),false,"light");
+      }}
+      apply={next=>{
+        setBatchUndo({before:slides,after:next});
+        setSlides(current=>current===slides?next:current);
+        setPosition(Math.max(0,next.findIndex((s,i)=>s!==slides[i])));
+        setUndo(undefined);setApproved(false);setStatus("");
+      }}
+      undo={batchUndo?.after===slides?()=>{
+        setSlides(batchUndo.before);setBatchUndo(undefined);setApproved(false);setStatus("");
+      }:undefined}/>}
     <div className={css.summary}>
       <strong>{day}　·　{ko ? "검수" : "Reviewed"} {checked} / {slides.length}</strong>
       <progress max={slides.length} value={checked} aria-label={ko ? "검수 진행률" : "Review progress"} />
@@ -481,13 +500,6 @@ export default function SlideStudio({ demo, idea, day, revision, rows, teamArchi
       </div>}
       {panel==="type" && <TypeTools slide={current} edit={edit} large={sanctuary} layer={layer} choose={choose}/>}
       {panel==="design" && <div className={css.tool}>
-        {slides.length>1 && <WeeklyBoard key={[day,revision,sanctuary].join("-")} slides={slides}
-          original={original} large={sanctuary} plans={plans} apply={(i,{frame,theme,artId,composition})=>{
-            if(locked||slides[i].finished)return;
-            setUndo({index:i,slide:slides[i]});
-            setPosition(i);setApproved(false);setStatus("");
-            setSlides(slides.map((s,j)=>i===j ? changeSlide(s,{frame,theme,artId,composition,photo:undefined,review:true},drafts[i]) : s));
-          }}/>}
         <DesignChooser remember={plan=>setPlans(prev=>({...prev,[position]:plan}))} key={[day,revision,position,confirmed,sanctuary].join("-")} slide={current} theme={idea?.theme ?? source.theme} initial={idea?.plan} day={day}
           revision={revision} index={position} large={sanctuary} live={!demo && confirmed} edit={edit}/>
         <CoverTools slide={current} edit={edit}/>
