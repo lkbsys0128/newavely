@@ -133,7 +133,35 @@ test("setlist permission, revisions, date locks and task state use the same tran
     assert.equal(draft.task.basis,"native-music:1");
     await db.exec("reset role");
     await db.exec(lyricsMigration);
+    const presenceMigration = read("db/162_worship_music_editors.sql");
+    assert.ok(schema.includes(presenceMigration.slice(presenceMigration.indexOf("-- A short lease")).trim()));
+    await db.exec("create schema supabase_migrations; create table supabase_migrations.schema_migrations (name text,version text,statements text[])");
+    await db.exec(presenceMigration);
+    const first = crypto.randomUUID(), secondTab = crypto.randomUUID(), manager = crypto.randomUUID();
+    const editors = (session,active=true,date=day) => get("select public.worship_music_editors($1,$2,$3) as value",[date,session,active]);
+    await db.exec("set role anon");
+    await assert.rejects(editors(first), /permission denied/);
+    for (const id of [pending,other]) {
+      await login(id);
+      await assert.rejects(editors(first),/forbidden/);
+    }
     await login(music);
+    await assert.rejects(db.exec("select * from app_private.worship_music_editors"),/permission denied/);
+    await assert.rejects(editors(first,true,prior),/week_read_only/);
+    await assert.rejects(editors(first,true,next),/week_read_only/);
+    assert.deepEqual(await editors(first),[]);
+    assert.deepEqual(await editors(secondTab),[]);
+    await editors(first,false);
+    await login(admin);
+    assert.deepEqual(await editors(manager),["Synthetic 1"]);
+    await login(music);
+    assert.deepEqual(await editors(secondTab),["Synthetic 0"]);
+    await editors(secondTab,false);
+    await login(admin);
+    assert.deepEqual(await editors(manager),[]);
+    await db.exec("reset role; update app_private.worship_music_editors set expires_at=now()-interval '1 second'");
+    await login(music);
+    assert.deepEqual(await editors(first),[]);
     assert.deepEqual(await plan(day),draft);
     assert.equal(draft.songs[0].partLyrics,undefined);
     const fixtureText="Synthetic line A\nSynthetic line B\n\nStandalone synthetic line";
@@ -166,11 +194,15 @@ test("setlist permission, revisions, date locks and task state use the same tran
     await login(admin);
     await assert.rejects(db.query("select worship_week($1,p_step=>'music',p_revision=>2,p_state=>'working')",[day]),/music_plan_required/);
     await db.query("select set_worship_week_open($1,true)",[next]);
+    assert.deepEqual(await editors(manager,true,next),[]);
     await login(music);
+    assert.deepEqual(await editors(first),[]);
     assert.equal((await save(next,0,false)).editable,true);
     await login(admin);
     await db.query("select set_worship_team_assignments($1,'{}'::text[],array['music'])",[music]);
+    assert.deepEqual(await editors(manager),[]);
     await login(music);
+    await assert.rejects(editors(first),/forbidden/);
     await assert.rejects(save(day,2,false),/forbidden/);
 
     await db.exec("reset role");
