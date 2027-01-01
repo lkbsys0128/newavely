@@ -957,6 +957,33 @@ async function checkGroupPrayerRefresh(page) {
   }
 }
 
+async function checkVisitHistory(page) {
+  const endpoint = base + "/api/member-space";
+  const warnings = [];
+  const onConsole = message => {
+    if (/key.*prop is being spread into JSX/i.test(message.text())) warnings.push(message.text());
+  };
+  let reads = 0;
+  const handler = route => {
+    if (route.request().postDataJSON().op !== "history") return route.abort();
+    if (++reads === 1) return route.fulfill({ json: { error: "unavailable" } });
+    return route.fulfill({ json: [{ date: "2026-12-27", title: "주일 예배", status: "present" }] });
+  };
+  page.on("console", onConsole);
+  await page.route(endpoint, handler);
+  try {
+    const retry = 'main [role="alert"] button';
+    await visit(page, "/design-preview?view=member-space&edit=attendance", retry);
+    await page.locator(retry).click();
+    await page.locator('main tbody time[datetime="2026-12-27"]').waitFor();
+    assert.equal(await page.locator("main tbody tr").count(), 1);
+    assert.deepEqual(warnings, []);
+  } finally {
+    page.off("console", onConsole);
+    await page.unroute(endpoint, handler);
+  }
+}
+
 async function checkMemberNotes(page, mobile) {
   const calls = [];
   await page.route(base + "/api/member-space", async route => {
@@ -1335,6 +1362,7 @@ await withRoutingServer(async () => {
         await checkAttendanceDeleteVisibility(page);
         await checkAttendanceByMember(page);
         await checkGroupPrayerRefresh(page);
+        await checkVisitHistory(page);
         await checkMemberNotes(page, mobile);
         await checkMemberCards(page);
         if (mobile) {
