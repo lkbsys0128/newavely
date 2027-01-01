@@ -579,6 +579,11 @@
   .edition h2 { margin-block-start: 6px; }
 }
 
+@media screen and (orientation: portrait) and (max-width: 520px) and (max-height: 730px) {
+  .home .edition[data-month] { padding-block-start: 12px; }
+  .edition[data-month] h2 { margin-block: 4px; font-size: 1.125rem; }
+}
+
 @media (max-width: 480px) {
   .notes :global(#dashboard-recent-notes .member-status-card) { grid-template-columns: minmax(0, 1fr); }
   .notes :global(.member-status-card time) { grid-row: 3; grid-column: 1; justify-self: start; white-space: normal; }
