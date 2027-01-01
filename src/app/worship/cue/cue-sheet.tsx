@@ -36,7 +36,7 @@ export function CueSheet({ initial, preview, canEditPrayer, myNames = [] }: {ini
     if (dirty && !window.confirm(t("wwDiscard"))) event.preventDefault();
   };
   useEffect(()=>{
-    if (preview || editing || day < current) return;
+    if (preview || editing || day < current || data.shared) return;
     let disposed = false;
     const stop = startVisiblePolling(async()=>{
       if (disposed || !navigator.onLine) return 60_000;
@@ -52,7 +52,7 @@ export function CueSheet({ initial, preview, canEditPrayer, myNames = [] }: {ini
       return 60_000;
     },60_000);
     return ()=>{ disposed=true; stop(); };
-  },[day,current,preview,editing]);
+  },[day,current,preview,editing,data.shared]);
   const previous=shiftWeek(day,-1), next=shiftWeek(day,1);
   const cues=worshipCues(data);
   const currentCueIndex=cues.findIndex(cue=>cueFocusKey(cue)===selectedCue);
@@ -81,16 +81,16 @@ export function CueSheet({ initial, preview, canEditPrayer, myNames = [] }: {ini
   }).format(new Date(day));
   return <section data-pwa-managed data-pwa-blocked={!!editing || dirty} className={`${board.board} ${css.sheet}`} lang={locale}>
     <nav className={board.workspaceNav}>
-      <Link href={worshipHref({team},day,preview)} prefetch={false} onNavigate={beforeNavigate}><ArrowLeft size={16} aria-hidden />
-        {t(team ? worshipTeams[team].title : "wwBackToBoard")}</Link>
+      <Link href={worshipHref(data.shared ? {} : {team},data.shared ? undefined : day,preview)} prefetch={false} onNavigate={beforeNavigate}><ArrowLeft size={16} aria-hidden />
+        {t(team && !data.shared ? worshipTeams[team].title : "wwBackToBoard")}</Link>
       {day!==current && <Link prefetch={false} href={cueHref(current,preview)} onNavigate={beforeNavigate}>{t("wwCurrent")}</Link>}
     </nav>
     <div data-help-row className={board.workspaceHeader}>
       <h1>{t("cueTitle")}<TitleHelp /></h1>
       <div className={board.date}>
-        {isSunday(previous) && <Link className={board.icon} href={cueHref(previous,preview)} aria-label={t("wwPrevious")} prefetch={false} onNavigate={beforeNavigate}><ChevronLeft size={18}/></Link>}
+        {!data.shared && isSunday(previous) && <Link className={board.icon} href={cueHref(previous,preview)} aria-label={t("wwPrevious")} prefetch={false} onNavigate={beforeNavigate}><ChevronLeft size={18}/></Link>}
         <time dateTime={day}>{date}</time>
-        {(next<=current || (early && next===shiftWeek(current,1))) && isSunday(next)
+        {!data.shared && (next<=current || (early && next===shiftWeek(current,1))) && isSunday(next)
           ? <Link className={board.icon} href={cueHref(next,preview)} aria-label={t("wwNext")} prefetch={false} onNavigate={beforeNavigate}><ChevronRight size={18}/></Link>
           : <span className={board.icon}/>}
       </div>

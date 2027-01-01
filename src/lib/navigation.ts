@@ -25,6 +25,7 @@ export type NavItem = {
   feature?: "memberExperience";
   duties?: readonly Duty[];
   worshipTeams?: readonly WorshipTeam[];
+  sharedWorship?: boolean;
   worshipOverview?: boolean;
 };
 
@@ -55,7 +56,7 @@ const registry: NavItem[] = [
 export const navItems = registry.filter(item => !item.feature);
 
 export function getVisibleNavItems(role: Role | null, access: readonly IndividualKey[] = [], memberExperience = false,
-  assignedTeams: readonly WorshipTeam[] = [], duties: readonly Duty[] = [],
+  assignedTeams: readonly WorshipTeam[] = [], duties: readonly Duty[] = [], sharedWorship = false,
 ) {
   const availableItems = memberExperience ? registry : navItems;
   if (!role) return availableItems.filter((item) => item.public);
@@ -73,9 +74,9 @@ export function getVisibleNavItems(role: Role | null, access: readonly Individua
     if (item.href === "/attendance" && (access.includes("attendanceCheck") || access.includes("attendanceManage"))) return [item];
     if (item.href === "/new-family" && access.includes("newFamily")) return [item];
     if (!item.requiredPermission || hasPermission(role, item.requiredPermission)) return [item];
-    if (item.href === "/worship" && (assignedTeams.length || duties.length || access.includes("pastoral"))) {
+    if (item.href === "/worship" && (assignedTeams.length || duties.length || sharedWorship || access.includes("pastoral"))) {
       return [{ ...item, worshipTeams: assignedTeams, ...(access.includes("pastoral") && { worshipOverview: true }),
-        ...(duties.length && { duties }) }];
+        ...(assignedTeams.length || sharedWorship ? { sharedWorship: true } : {}), ...(duties.length && { duties }) }];
     }
     return [];
   });
