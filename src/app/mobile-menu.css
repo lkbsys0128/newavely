@@ -500,11 +500,14 @@ html:has(#navigation-panel[open][data-mode="mobile"]), body:has(#navigation-pane
       min-width: 0;
     }
     /* A fixed rail must be anchored to the viewport, including seasonal themes. */
-    .editorial-shell:has(#navigation-panel[open][data-pinned="true"]) > .sidebar {
+    :root:has(#navigation-panel[open][data-pinned="true"]) .editorial-shell > .sidebar {
       transform: none;
       filter: none;
-      backdrop-filter: none;
-      -webkit-backdrop-filter: none;
+      /* The shared/seasonal styles can be bundled after this stylesheet.
+         A backdrop filter creates a fixed-position containing block; never
+         let it move the pinned rail into the content column. */
+      -webkit-backdrop-filter: none !important;
+      backdrop-filter: none !important;
       contain: none;
       will-change: auto;
     }
