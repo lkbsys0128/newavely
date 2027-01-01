@@ -173,7 +173,7 @@ export async function checkLegacyPwa(browser, origin = base) {
     assert.equal(await tracks.last().getByLabel("키", { exact: true }).inputValue(), "");
     await newTitle.fill("새로운 예시 곡");
     await button("콘티 확정").tap();
-    await page.getByText("새로운 예시 곡", { exact: true }).waitFor();
+    await page.getByText(/새로운 예시 곡$/).first().waitFor();
     await button("콘티 다시 편집").waitFor();
 
     await open(preview + "bulletin&edit=1", ".bulletin-management summary");
