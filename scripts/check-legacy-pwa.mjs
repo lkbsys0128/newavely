@@ -57,7 +57,16 @@ async function checkAnnouncementDialog(page, open) {
     await resize(393, 751);
     await tap(zoom);
     await dialog.locator('[data-zoom="true"]').waitFor();
-    await resize(782, 363);
+    const frame = dialog.getByRole("group").filter({ has: page.locator('[data-zoom="true"]') });
+    await frame.evaluate(el => {
+      el.scrollLeft = el.clientWidth * .75;
+      return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    });
+    for (const size of [[782, 363], [393, 751]]) {
+      await resize(...size);
+      assert.ok(await frame.evaluate(el => Math.abs(el.scrollLeft - el.clientWidth * .75) <= 2),
+        "Generated announcement lost its panned position on rotation");
+    }
     await tap(close);
     await dialog.waitFor({ state: "hidden" });
   } finally {
@@ -151,6 +160,9 @@ export async function checkLegacyPwa(browser, origin = base) {
     await open("/worship/preview?team=music&view=team&draft=1", "main");
     await button("콘티 편집").tap();
     const response = page.getByRole("combobox", { name: "결단 찬양", exact: true });
+    assert.equal(await response.evaluate(el => el.closest("fieldset").querySelector("button, input, select, textarea") === el), true);
+    assert.ok((await response.boundingBox()).height >= 44);
+    assert.ok(await response.evaluate(el => parseFloat(getComputedStyle(el).paddingInlineStart) >= 36));
     await response.selectOption({ label: "1. 예시 곡 A (G)" });
     const tracks = page.locator('form ol[class*="_songs"] > li');
     assert.equal(await tracks.count(), 3);
