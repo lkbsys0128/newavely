@@ -108,9 +108,9 @@
 .mx-agenda svg { color: var(--tone); }
 
 .mx .mx-note-history-search { width: 100%; margin: 0 0 12px; }
-.mx-note-history-filters { display: flex; column-gap: 22px; border-bottom: 1px solid var(--line); }
+.mx-note-history-filters { display: flex; flex-wrap: wrap; column-gap: 22px; border-bottom: 1px solid var(--line); }
 .mx .mx-note-history-filters button {
-  padding: 6px 0; min-width: 38px; font-size: .9375rem; font-weight: var(--font-weight-ui);
+  padding: 6px 4px; min-width: 44px; min-height: 44px; font-size: .9375rem; font-weight: var(--font-weight-ui);
   color: var(--secondary-ink); background: transparent; border-radius: 0;
 }
 .mx .mx-note-history-filters button[aria-pressed="true"] {

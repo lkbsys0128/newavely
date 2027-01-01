@@ -51,6 +51,19 @@ test("worship workspaces share the seven tasks, only link to valid views and pre
     "/worship/preview?pending=1&date=2026-12-20&team=music");
 });
 
+test("worship links keep the selected Sunday without URLSearchParams.size (Chrome 91)", t => {
+  t.mock.getter(URLSearchParams.prototype, "size", () => undefined);
+  const { worshipHref, cueHref, prayerHref } = loadTsModule("../src/lib/worship-workspaces.ts");
+  const sunday = "2026-12-20";
+  assert.equal(worshipHref({ team: "service" }, sunday), "/worship/teams/service?date=2026-12-20");
+  assert.equal(worshipHref({ team: "service", task: "ads" }, sunday),
+    "/worship/teams/service?date=2026-12-20&task=ads");
+  assert.equal(cueHref(sunday), "/worship/cue?date=2026-12-20");
+  assert.equal(prayerHref(sunday), "/worship?date=2026-12-20&prayer=1#prayer-leader");
+  assert.equal(worshipHref(), "/worship");
+  assert.equal(cueHref("2026-12-21"), "/worship/cue");
+});
+
 test("worship progress uses actual confirmation, publication and separate file and review states", () => {
   const { nextWorshipTask, worshipTaskProgress, worshipTaskStatus, worshipWaitsForAds } = loadTsModule("../src/lib/worship-progress.ts");
   const current = "2026-12-27";

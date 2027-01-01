@@ -75,6 +75,35 @@ async function checkAnnouncementDialog(page, open) {
   }
 }
 
+async function checkSundayDownloads(page) {
+  const service = page.locator('[data-team="service"]');
+  const files = page.locator("#worship-song-files");
+  async function downloadFor(day) {
+    const heading = service.locator(`[data-help-row] time[datetime="${day}"]`);
+    await heading.waitFor();
+    assert.equal(new URL(page.url()).searchParams.get("date"), day);
+    assert.equal(await files.getByRole("button", { name: /가사 TXT$/ }).count(), 4);
+    const [zip] = await Promise.all([
+      page.waitForEvent("download"),
+      files.getByRole("button", { name: "전체 다운로드 (ZIP)" }).tap(),
+    ]);
+    assert.equal(zip.suggestedFilename().normalize("NFC"), `${day}_찬양가사.zip`);
+    assert.equal(await zip.failure(), null);
+  }
+
+  // Follow hydrated links. The server-rendered href can still be correct on old Chrome.
+  await downloadFor("2026-12-27");
+  await service.getByRole("link", { name: "지난 주일", exact: true }).tap();
+  await downloadFor("2026-12-20");
+  await service.getByRole("link", { name: "예배 큐시트", exact: true }).tap();
+  await page.locator('li[id^="worship-"]').first().waitFor();
+  assert.equal(new URL(page.url()).searchParams.get("date"), "2026-12-20");
+  await page.locator('[data-help-row] time[datetime="2026-12-20"]').waitFor();
+  await page.getByRole("link", { name: "다음 주일", exact: true }).tap();
+  await page.locator('[data-help-row] time[datetime="2026-12-27"]').waitFor();
+  assert.equal(new URL(page.url()).searchParams.get("date"), "2026-12-27");
+}
+
 export async function checkLegacyPwa(browser, origin = base) {
   const context = await browser.newContext({
     viewport: { width: 320, height: 570 }, isMobile: true, hasTouch: true,
@@ -90,6 +119,7 @@ export async function checkLegacyPwa(browser, origin = base) {
       delete window.structuredClone;
       delete AbortSignal.timeout;
       delete AbortSignal.prototype.throwIfAborted;
+      delete URLSearchParams.prototype.size;
     });
     const page = await context.newPage();
     const errors = [];
@@ -159,14 +189,7 @@ export async function checkLegacyPwa(browser, origin = base) {
 
     await open("/worship/preview?team=service&view=team&date=2026-12-27", "#worship-song-files");
     await checkWidths("#worship-song-files header button", 120, 80);
-    const files = page.locator("#worship-song-files");
-    assert.equal(await files.getByRole("button", { name: /가사 TXT$/ }).count(), 4);
-    const [zip] = await Promise.all([
-      page.waitForEvent("download"),
-      files.getByRole("button", { name: "전체 다운로드 (ZIP)" }).tap(),
-    ]);
-    assert.equal(zip.suggestedFilename().normalize("NFC"), "2026-12-27_찬양가사.zip");
-    assert.equal(await zip.failure(), null);
+    await checkSundayDownloads(page);
 
     await open("/worship/preview?team=music&view=team", "main");
     await button("콘티 다시 편집").tap();

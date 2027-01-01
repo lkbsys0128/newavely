@@ -2,6 +2,7 @@ import { checkColdPhoto, checkMediaLoading } from "./check-media-loading.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { checkLegacyPwa } from "./check-legacy-pwa.mjs";
+import { checkP3CompactTargets } from "./check-p3-compact-targets.mjs";
 import { checkProfileNames } from "./check-profile-names.mjs";
 import { base, withRoutingServer } from "./routing-server.mjs";
 import { publicPages, spacePages, gatedPages, redirects, notFoundPages } from "./routing-cases.mjs";
@@ -353,8 +354,10 @@ async function checkWorkspaceTabs(page) {
     ["new-family", "new-family-roster", "new-family-insights"],
   ]) {
     const path = "/design-preview?view=" + view + "#";
-    const firstTab = ".page-view-tabs button:first-child";
-    const lastActive = ".page-view-tabs button:last-child[aria-pressed=true]";
+    // Streamed App Router markup can temporarily retain a hidden copy.
+    // Check only the visible navigation, and still require the correct active tab.
+    const firstTab = ".page-view-tabs:visible button:first-child:visible";
+    const lastActive = ".page-view-tabs:visible button:last-child[aria-pressed=true]:visible";
     const firstActive = firstTab + "[aria-pressed=true]";
     await visit(page, path + last, lastActive);
     const panel = page.locator(".page-view:visible").first();
@@ -1299,6 +1302,7 @@ await withRoutingServer(async () => {
   const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE, args: ["--no-sandbox", "--disable-dev-shm-usage"] } : { channel: "chrome" });
   try {
     await checkCompactFilters(browser);
+    await checkP3CompactTargets(browser);
     await checkProfileNames(browser);
     await checkLegacyPwa(browser);
     for (const [width, lang] of [[390, "ko"], [1280, "en"]]) {
