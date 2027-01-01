@@ -2987,6 +2987,13 @@ tbody tr:hover {
   overflow-wrap: anywhere;
 }
 
+@media (max-width: 360px) {
+  .new-family-management-modal .new-family-detail-list:lang(en) div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+}
+
 .new-family-side-form {
   border-top: 1px solid var(--line-soft);
   grid-template-columns: 1fr;

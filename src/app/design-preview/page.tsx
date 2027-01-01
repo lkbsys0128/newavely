@@ -309,7 +309,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
   if (view === "prayer") return <main className="main-content prayer-page"><PrayerMeetingPage
     meeting={{ id: "11111111-1111-4111-8111-111111111111", event_date: "2026-09-21", entries: [{ title: "기도", detail: "오프닝 기도" }, { title: "찬양", detail: "주님의 사랑" }, { title: "찬양", detail: "나의 안에 거하라" }, { title: "묵상/나눔", detail: "오늘 우리에게 주신 말씀\n감사한 순간과 함께 나누고 싶은 마음" }, { title: "기도", detail: "공동체를 위한 기도" }, { title: "마무리 기도", detail: "" }], version: 1, created_at: "2026-09-21T00:00:00Z", updated_at: "2026-09-21T00:00:00Z" }}
     history={[]} canEdit={edit === "1"} creating={edit === "1" && state !== "edit"} editingRequested={state === "edit"} today="2026-09-21" page={1} count={1} error="" /></main>;
-  if (view === "public-links") return <main className="main-content"><LinksPageContent user={null}
+  if (view === "public-links") return <main className="main-content"><LinksPageContent user={state === "admin" ? { role: "admin" } : null}
     importantLinks={[
       { id: "linktree", title: "뉴웨이브 링크트리", description: "공동체의 소식과 안내", url: "https://linktr.ee/ccsnewave", iconKey: "links" },
       { id: "website", title: "뉴웨이브 홈페이지", description: "예배와 공동체 소개", url: "https://ccsnewave.org", iconKey: "website" },

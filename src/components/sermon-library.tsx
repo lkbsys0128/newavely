@@ -38,7 +38,7 @@ export function SermonLibrary({ list, query, onQuery, onOpen, pending, selectedI
   return <section className={styles.library} aria-label={t("sermonRecent")} aria-busy={pending}>
     {list.length > 0 && <label className={styles.search}>
       <Search size={18} aria-hidden />
-      <input type="search" aria-label={t("sermonSearch")} placeholder={t("sermonSearch")}
+      <input type="search" aria-label={t("sermonSearch")} placeholder={locale === "en" ? "Date, title or preacher" : t("sermonSearch")}
         value={query} onChange={event => onQuery(event.target.value)} />
     </label>}
     {featured && <button type="button" className={styles.featured} {...openProps(featured)}>

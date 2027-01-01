@@ -227,6 +227,7 @@ dialog.reader {
   cursor: pointer;
 }
 .taskPanel .handoff label { margin-top: 6px; }
+.board .taskPanel .actions { flex-wrap: wrap; }
 .board .taskPanel .closeTask { padding-inline: 12px; color: var(--secondary-ink); }
 .panel { padding: 6px 0 16px calc(32px + var(--row-inset)); }
 .panel > small { display:block; margin-top: 8px; }
@@ -449,6 +450,9 @@ a.workspaceLink:hover { background: var(--interaction-hover); }
 @media (max-width: 420px) {
   .workspaceMeta .opening { margin-inline-start: 0; }
   .taskIndicators { max-width: 7.5rem; }
+  .prepTaskLink:lang(en) { grid-template-columns: minmax(0, 1fr) 16px; row-gap: 4px; }
+  .prepTaskLink:lang(en) .taskIndicators { display: flex; flex-wrap: wrap; gap: 4px 12px; max-width: none; text-align: start; }
+  .prepTaskLink:lang(en) > svg { grid-area: 1 / 2 / span 2; }
 }
 
 .editor .hostFields { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; padding-block:4px 10px; }

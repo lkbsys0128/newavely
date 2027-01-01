@@ -232,6 +232,14 @@
 .cueItemDetails summary span { margin-inline-end:auto; min-inline-size:0; overflow-wrap:anywhere; }
 .cueItemDetails summary time { color:var(--muted); font-size:.8125rem; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .cueItemDetails summary svg { flex:none; }
+@container (max-width: 340px) {
+  .sheet:lang(en) .cueItemDetails summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 2px;
+  }
+  .cueItemDetails:lang(en) summary svg { grid-area: 1 / 2 / span 2; }
+}
 .content h2, .owner { overflow-wrap:anywhere; }
 @container (max-width:540px) {
   .editFields { grid-template-columns:minmax(0,1fr); }

@@ -93,6 +93,10 @@
 }
 .fieldset input:focus-visible, .fieldset textarea:focus-visible { outline: 2px solid var(--accent); }
 .songHeader { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+@media (max-width: 360px) {
+  .songHeader { grid-template-columns: minmax(0, 1fr); }
+  .controls { justify-content: flex-end; }
+}
 .controls { gap: 4px; }
 .controls button { width: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; }
 .detail { margin-top: 6px; }
@@ -116,7 +120,14 @@
 .lyricToggle:hover { color: var(--ink); }
 
 .keyField { max-width:10rem; margin-block:8px 12px; }
-.section .actions { position:sticky; bottom:0; z-index:3; background:var(--surface); padding-block:12px max(12px,env(safe-area-inset-bottom)); border-top:1px solid var(--line); }
+.section .actions {
+  position: sticky;
+  bottom: calc(var(--landscape-height, 0px) + var(--mobile-dock-reserve, 0px));
+  z-index: 3;
+  background: var(--surface);
+  padding-block: 12px max(12px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+}
 :global(html[data-keyboard]) .section .actions { position:static; }
 
 .archiveHint { margin: 4px 0 10px; color: var(--secondary-ink); font-size: .875rem; line-height: 1.5; }
