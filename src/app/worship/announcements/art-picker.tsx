@@ -25,8 +25,8 @@ function Thumbnail({ id }: { id: number }) {
 }
 const normalize = (s: string) => s.toLowerCase().replace(/\s/g, "");
 
-export function ArtPicker({ selected, ko, choose }: {
-  selected?: number; ko: boolean; choose: (art: Artwork) => void;
+export function ArtPicker({ selected, ko, choose, seePreview }: {
+  selected?: number; ko: boolean; choose: (art: Artwork) => void; seePreview:()=>void;
 }) {
   const initial = selected ?? 1;
   const abstract = initial >= abstractId;
@@ -49,6 +49,7 @@ export function ArtPicker({ selected, ko, choose }: {
   return <div className={css.picker}>
     <div className={css.filters}>
       <strong>{label} · {catalog.length}</strong>
+      <button type="button" className="secondary-button" onClick={seePreview}>{ko?"큰 미리보기 보기":"See large preview"}</button>
       <select aria-label={ko ? "원화 유형" : "Artwork category"} value={subject}
         onChange={e => { setSubject(Number(e.target.value)); setPage(0); }}>
         <option value={-1}>{ko ? "모든 유형" : "All subjects"}</option>

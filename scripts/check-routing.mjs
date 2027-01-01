@@ -2,6 +2,7 @@ import { checkColdPhoto, checkMediaLoading } from "./check-media-loading.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { checkLegacyPwa } from "./check-legacy-pwa.mjs";
+import { checkP3CompactTargets } from "./check-p3-compact-targets.mjs";
 import { checkProfileNames } from "./check-profile-names.mjs";
 import { base, withRoutingServer } from "./routing-server.mjs";
 import { publicPages, spacePages, gatedPages, redirects, notFoundPages } from "./routing-cases.mjs";
@@ -353,8 +354,10 @@ async function checkWorkspaceTabs(page) {
     ["new-family", "new-family-roster", "new-family-insights"],
   ]) {
     const path = "/design-preview?view=" + view + "#";
-    const firstTab = ".page-view-tabs button:first-child";
-    const lastActive = ".page-view-tabs button:last-child[aria-pressed=true]";
+    // Streamed App Router markup can temporarily retain a hidden copy.
+    // Check only the visible navigation, and still require the correct active tab.
+    const firstTab = ".page-view-tabs:visible button:first-child:visible";
+    const lastActive = ".page-view-tabs:visible button:last-child[aria-pressed=true]:visible";
     const firstActive = firstTab + "[aria-pressed=true]";
     await visit(page, path + last, lastActive);
     const panel = page.locator(".page-view:visible").first();
@@ -401,6 +404,21 @@ async function checkGraduationDraft(page) {
   assert.equal(await panel.getByText(/3 명 · 저장되지 않은 변경|3 people · Unsaved changes/).count(),1);
   await save.click();
   await panel.getByText(/수료자 명단을 저장했습니다|Graduation list saved/).waitFor();
+  assert.equal(await panel.getAttribute("data-pwa-blocked"),"false");
+  await visit(page,"/design-preview?view=new-family&state=graduation-roster#new-family-graduates","#monthly-graduates-title");
+  const next = panel.getByRole("button",{name:/^(다음|Next)$/});
+  await next.click();
+  assert.match(await panel.getByText(/26–50 \/ 70/).textContent(),/26–50/);
+  const picked = await add.first().getAttribute("aria-label");
+  await add.first().click();
+  await panel.locator("details summary").click();
+  assert.ok(await panel.getByRole("button",{name:picked.replace(/^(추가|Add)/,lang=>lang==="Add"?"Remove":"제외")}).isVisible());
+  const status = panel.getByRole("combobox",{name:/^(상태|Status)$/});
+  await status.selectOption("archived");
+  assert.equal(await next.isDisabled(),true);
+  assert.equal(await panel.getByText(/1 명 · 저장되지 않은 변경|1 people · Unsaved changes/).count(),1);
+  page.once("dialog", dialog=>dialog.accept());
+  await panel.getByRole("button",{name:/변경 취소$|^Discard changes$/}).click();
   assert.equal(await panel.getAttribute("data-pwa-blocked"),"false");
 }
 
@@ -939,6 +957,33 @@ async function checkGroupPrayerRefresh(page) {
   }
 }
 
+async function checkVisitHistory(page) {
+  const endpoint = base + "/api/member-space";
+  const warnings = [];
+  const onConsole = message => {
+    if (/key.*prop is being spread into JSX/i.test(message.text())) warnings.push(message.text());
+  };
+  let reads = 0;
+  const handler = route => {
+    if (route.request().postDataJSON().op !== "history") return route.abort();
+    if (++reads === 1) return route.fulfill({ json: { error: "unavailable" } });
+    return route.fulfill({ json: [{ date: "2026-12-27", title: "주일 예배", status: "present" }] });
+  };
+  page.on("console", onConsole);
+  await page.route(endpoint, handler);
+  try {
+    const retry = 'main [role="alert"] button';
+    await visit(page, "/design-preview?view=member-space&edit=attendance", retry);
+    await page.locator(retry).click();
+    await page.locator('main tbody time[datetime="2026-12-27"]').waitFor();
+    assert.equal(await page.locator("main tbody tr").count(), 1);
+    assert.deepEqual(warnings, []);
+  } finally {
+    page.off("console", onConsole);
+    await page.unroute(endpoint, handler);
+  }
+}
+
 async function checkMemberNotes(page, mobile) {
   const calls = [];
   await page.route(base + "/api/member-space", async route => {
@@ -1284,6 +1329,7 @@ await withRoutingServer(async () => {
   const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE, args: ["--no-sandbox", "--disable-dev-shm-usage"] } : { channel: "chrome" });
   try {
     await checkCompactFilters(browser);
+    await checkP3CompactTargets(browser);
     await checkProfileNames(browser);
     await checkLegacyPwa(browser);
     for (const [width, lang] of [[390, "ko"], [1280, "en"]]) {
@@ -1316,6 +1362,7 @@ await withRoutingServer(async () => {
         await checkAttendanceDeleteVisibility(page);
         await checkAttendanceByMember(page);
         await checkGroupPrayerRefresh(page);
+        await checkVisitHistory(page);
         await checkMemberNotes(page, mobile);
         await checkMemberCards(page);
         if (mobile) {

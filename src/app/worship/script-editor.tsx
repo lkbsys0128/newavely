@@ -34,7 +34,7 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
   const host=hostSchema.safeParse(draft.host).data ?? hostFields(day,sermonInfo);
   const text=draft.script ?? "";
   const source=scriptSource(week);
-  const editable=current && week.editor && !!source && !materials?.sheetPending;
+  const editable=current && (week.editor || !!week.editableSteps?.includes("script")) && !!source && !materials?.sheetPending;
   const approved=editable && adsConfirmed(week) && canDraftFromSheet(week);
   const stale=!!text && host.source!==source;
   const rows=preview && materials?.digest==="revised" ? [...preview.slice(0,1),
@@ -135,9 +135,9 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
   if (!editable || (!editing && (!text || (stale && clean)))) return <>
     {stale && !approved && canDraftFromSheet(week) && <p role="status">{t("mcWaitReapproval")}</p>}
     {greetingWriter}
-    <WeeklyScript ai={writer} week={week} draft={draft} current={current} preview={rows}
+    {week.editor && <WeeklyScript ai={writer} week={week} draft={draft} current={current} preview={rows}
       reload={canDraftFromSheet(week) || materials?.managedAds?reload:sync}
-      edit={reading=>edit(reading.text,reading.host)} compare={setProposal}/>
+      edit={reading=>edit(reading.text,reading.host)} compare={setProposal}/>}
     {feedback}
     {editable && <button type="button" className={css.hostAction} disabled={busy} onClick={begin}>
       {t(text?"mcEditAgain":"mcManualStart")}
@@ -199,7 +199,7 @@ export function ScriptEditor({week,current,preview,sample,draft,clean,busy,onOve
       {writer}
     </details>}
     <ScriptText text={text} allowCopy={approved}/>
-    {week.tasks.script?.script && <details className={css.materialTools}
+    {week.editor && week.tasks.script?.script && <details className={css.materialTools}
       onToggle={e=>{if (e.currentTarget.open && !versions) void history();}}>
       <summary>{t("mcHistory")}</summary>
       {historyError && <p role="alert">{t("wwError")}</p>}

@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import { appModuleLoader } from "../../test/helpers/load-app-module.mjs";
 
 const [mode, expires, ...args] = process.argv.slice(2);
-const live = mode === "--preview";
+const weekly = mode === "--preview-week";
+const live = weekly || mode === "--preview";
 assert(live || mode === "--dry-run");
 assert(args.length > 0 && args.length <= 7);
 if (live) {
@@ -16,8 +17,8 @@ if (live) {
 }
 const load = appModuleLoader({ globals: { fetch } });
 const { brief, accepts } = load("src/app/worship/announcements/design-ideas.ts");
-const { proposeStudioDesign } = load("src/lib/bulletin-generation-server.ts");
-const allowed = new Set(["sky","desk","flowers","night","group","trip","letter"]);
+const { proposeStudioDesign, proposeStudioWeek } = load("src/lib/bulletin-generation-server.ts");
+const allowed = new Set(["sky","desk","scripture","flowers","night","group","trip","letter"]);
 const inputs = args.map(item => {
   const match = /^([a-z]+)-(\d{1,3})-(\d{1,4})-([01])([01])([01])$/.exec(item);
   assert(match);
@@ -29,6 +30,17 @@ const inputs = args.map(item => {
 });
 if (!live) {
   console.log(JSON.stringify(inputs));
+} else if (weekly) {
+  try {
+    assert(Date.now() < Number(expires));
+    const plans = await proposeStudioWeek(inputs);
+    assert(plans.length === inputs.length && plans.every((plan,i)=>accepts(inputs[i],plan)));
+    console.log("WEEK_RESULT", JSON.stringify(plans));
+  } catch (err) {
+    const known = ["quota","provider_error","rate_limit","incomplete_output","not_configured","TimeoutError"];
+    console.log("WEEK_STOP", known.find(e=>e===err?.message || e===err?.name) ?? "invalid_result");
+    process.exitCode=1;
+  }
 } else {
   for (const [i,input] of inputs.entries()) {
     if (Date.now()>=Number(expires)) break;

@@ -64,7 +64,14 @@ export function usePrivate<T>(actor: Actor, op: string, args: object = {}, poll:
     });
   }, [key, version, poll, delay]);
   const current = result?.key === key ? result : undefined;
-  return { ...current, refreshing: !!current && current.version !== version, reload: () => refresh((v) => v + 1) };
+  // Keep the request key internal when callers spread the result into JSX.
+  return {
+    data: current?.data,
+    elapsedMs: current?.elapsedMs,
+    error: current?.error,
+    refreshing: !!current && current.version !== version,
+    reload: () => refresh((v) => v + 1),
+  };
 }
 
 export function PrivateBoundary({ actor, children }: { actor: Actor; children: ReactNode }) {

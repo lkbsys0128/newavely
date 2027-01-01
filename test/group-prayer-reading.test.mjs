@@ -42,6 +42,21 @@ test("only other members' unexpired, nonblank topics set the reading and its nex
   for (const now of [undefined, "invalid"]) assert.equal(groupPrayerReading({ ...board, now }), null);
 });
 
+test("private reads pass response time to the reader without spreading React keys or stale timing", () => {
+  const response = { key: JSON.stringify([actor, "group_prayers", {}]), version: 0, data: board, elapsedMs: 1250 };
+  const { usePrivate } = appModuleLoader({ mocks: {
+    react: { useState: initial => [initial === undefined ? response : initial, () => {}], useEffect: () => {} },
+    "../language-provider": language, "../google-sign-in": {}, "../wave-line": {}, "@/components/page-help-button": {},
+  } })("src/components/member-space/common.tsx");
+  const current = usePrivate(actor, "group_prayers");
+  assert.equal(current.data, board);
+  assert.equal(current.elapsedMs, 1250);
+  assert.equal("key" in current, false);
+  const switched = usePrivate({ ...actor, member: "other" }, "group_prayers");
+  assert.equal(switched.data, undefined);
+  assert.equal(switched.elapsedMs, undefined);
+});
+
 test("delay in transit cannot expose an expired topic or extend the next deadline", () => {
   const expiring = { ...topic("A"), until: "2027-11-07T08:00:00.600Z" };
   const later = { ...topic("B"), until: "2027-11-07T08:00:04.500Z" };

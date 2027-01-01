@@ -80,16 +80,18 @@ function NavigationList({ items, onNavigate, date, task }: NavProps & { date?: s
   const activeTeam = worshipTeamForPath(pathname);
   const activeHost = pathname === "/worship" && task === "script";
   const worshipItem = items.find(item => item.href === "/worship");
-  const canViewWorshipOverview = Boolean(worshipItem && !worshipItem.worshipTeams);
+  const fullBoard = Boolean(worshipItem && !worshipItem.worshipTeams);
   const duties = worshipItem?.duties ?? [];
   const hostDuties = duties.filter(duty => duty.task === "script");
   const visibleTeams = visibleWorshipTeams(worshipItem);
   const weeklyTeams = visibleTeams.filter(team => tasksForWorshipView(team).length > 0);
-  const showWeeklyPrep = canViewWorshipOverview || weeklyTeams.length > 0 || hostDuties.length > 0;
+  const dutyOnly = !fullBoard && !weeklyTeams.length && !worshipItem?.worshipOverview;
+  const showWeeklyPrep = !dutyOnly || duties.length > 0;
   // Music shares its existing workspace. Only the weekly entry marks that route as current.
   const spaceTeams = visibleTeams.filter(team => team === "music" || tasksForWorshipView(team).length === 0);
   const inMinistryTeam = !activeTeam && spaceTeams.some(team => pathname === ministryTeamHref(team));
   const worshipDay = activeHref === "/worship" || inMinistryTeam || activeHref === "/sermons" ? date : undefined;
+  const overviewDay = dutyOnly && !duties.some(d => d.day === worshipDay) ? duties[0]?.day : worshipDay;
   const sections = groupNavItems(items);
 
   function renderHostLink(assignedDay?: string) {
@@ -144,13 +146,13 @@ function NavigationList({ items, onNavigate, date, task }: NavProps & { date?: s
               {showWeeklyPrep && <MinistryDisclosure className="nav-worship-teams" icon={ListChecks}
                 label={t("wwWeeklyPrep")} active={activeHref === "/worship" && !inMinistryTeam}>
                 <div className="nav-worship-team-links">
-                  {canViewWorshipOverview && <Link className="nav-worship-overview"
-                    href={worshipHref({}, worshipDay)} aria-current={activeHref === "/worship" && !activeTeam && !activeHost && pathname !== "/worship/cue" ? "page" : undefined}
-                    prefetch={false} onNavigate={onNavigate}><span>{t("wwOverview")}</span></Link>}
+                  <Link className="nav-worship-overview"
+                    href={worshipHref({}, overviewDay)} aria-current={activeHref === "/worship" && !activeTeam && !task && pathname !== "/worship/cue" ? "page" : undefined}
+                    prefetch={false} onNavigate={onNavigate}><span>{t("wwOverview")}</span></Link>
                   {weeklyTeams.length > 0 &&
                     <Link href={cueHref(worshipDay)} aria-current={pathname === "/worship/cue" ? "page" : undefined}
                       prefetch={false} onNavigate={onNavigate}><ClipboardList size={17} aria-hidden /><span>{t("cueTitle")}</span></Link>}
-                  {canViewWorshipOverview ? renderHostLink() : hostDuties.map(duty => renderHostLink(duty.day))}
+                  {fullBoard ? renderHostLink() : hostDuties.map(duty => renderHostLink(duty.day))}
                   {weeklyTeams.map(team => renderTeamLink(team, "prep"))}
                 </div>
               </MinistryDisclosure>}

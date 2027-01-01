@@ -32,6 +32,7 @@ const detailFields = ["scoreUrl", "referenceUrl"] as const;
 type Row = { id: string; song: WorshipSong };
 const toRows = (songs: WorshipSong[]): Row[] => songs.map((song, index) => ({ id: "saved-" + index, song }));
 type Props = {
+  hideArchive?: boolean;
   initial: WorshipMusicPlan;
   previous?: Task;
   preview?: boolean;
@@ -98,7 +99,7 @@ function CopySetlist({ day, songs, memo, disabled }: Pick<WorshipMusicPlan, "day
   </div>;
 }
 
-export function WorshipMusicEditor({ initial, previous, preview, onChange, onSaved }: Props) {
+export function WorshipMusicEditor({ initial, previous, preview, onChange, onSaved, hideArchive }: Props) {
   const { locale, t } = useLanguage();
   const [plan, setPlan] = useState(initial);
   const [rows, setRows] = useState(() => toRows(initial.songs));
@@ -232,7 +233,7 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
         }}><Pencil size={15} aria-hidden />{t(plan.ready ? "worshipMusicReopen" : "worshipMusicEdit")}</button></div>}
     </header>
     {editing && !preview && <MusicPresence day={plan.day} />}
-    {plan.editable && !editing && <p className={css.archiveHint}>{t("worshipSongArchiveEditHint")}</p>}
+    {plan.editable && !hideArchive && !editing && <p className={css.archiveHint}>{t("worshipSongArchiveEditHint")}</p>}
     {notice && <p role="status" className={css.feedback}>{t(notice)}</p>}
     {bulletinNotice && <p role="status" className={css.feedback}>{t(bulletinNotice)}</p>}
     {error && <div className={css.feedback} role="alert">{t(error)}</div>}
@@ -271,7 +272,7 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
           {response && <strong className={css.responseCurrent}>{worshipSongTitle(response.song.title) || t("worshipMusicUntitled")}</strong>}
           <span role="status" className={css.responseNotice}>{full ? t("worshipSongArchiveLimit") : responseNotice}</span>
         </div>
-        <WorshipArchivePicker preview={preview} canAdd={rows.length < worshipSongLimit} onPick={appendSong} />
+        {!hideArchive && <WorshipArchivePicker preview={preview} canAdd={rows.length < worshipSongLimit} onPick={appendSong} />}
         <ol className={css.songs}>
           {rows.map(({ id, song }, index) => <li key={id}>
             <div className={css.songHeader}>
