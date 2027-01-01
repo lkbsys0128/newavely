@@ -1,3 +1,4 @@
+import { PreviewContext } from "@/components/preview-context";
 import { StudioDemo } from "./studio-demo";
 import { HomeDemo } from "./home-demo";
 import { notFound } from "next/navigation";
@@ -15,5 +16,5 @@ export default async function Page({searchParams}:{searchParams:Promise<{date?:s
   const current = first === "1" ? "2027-01-03" : "2026-12-27";
   const day = typeof date === "string" && isSunday(date) && date <= shiftWeek(current, 1) ? date : current;
   const roleView=role==="owner" || role==="pastor" || role==="reader"?role:"editor";
-  return <main className="main-content"><ReviewDemo key={`${day}-${roleView}-${view}`} day={day} current={current} view={roleView} teamOnly={teamOnly === "1"} templateView={view === "templates"}/></main>;
+  return <main className="main-content"><PreviewContext worship /><ReviewDemo key={`${day}-${roleView}-${view}`} day={day} current={current} view={roleView} teamOnly={teamOnly === "1"} templateView={view === "templates"}/></main>;
 }

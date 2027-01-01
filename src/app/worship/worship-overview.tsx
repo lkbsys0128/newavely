@@ -37,11 +37,12 @@ export function WorshipOverview({ week, current, hrefFor, taskHrefFor, beforeNav
         <p className={css.nextTaskHint}>
           {needsAds ? t("wwNextAdsHint") : nextStatus && `${t(labels[next][1])} · ${t(nextStatus.label)}`}
         </p>
+        {next === "sermon" && <p className={css.sermonSummary}>{week.sermonInfo?.title || t("wwSermonMissing")}{week.sermonInfo?.passage && <small>{week.sermonInfo.passage}</small>}</p>}
         {nextStatus?.file && <small className={css.fileStatus}>{t(nextStatus.file)}</small>}
       </div>
       <Link className={css.nextTaskLink} href={taskHrefFor(next)}
         onNavigate={beforeNavigate} prefetch={false}>
-        {t(needsAds ? "wwReviewAdsAction" : "wwOpenTask")}<ArrowRight size={16} aria-hidden />
+        {t(needsAds ? "wwReviewAdsAction" : next === "sermon" && week.canSermon && week.sermon ? "wwSermonOpen" : "wwOpenTask")}<ArrowRight size={16} aria-hidden />
       </Link>
     </section>}
 
@@ -54,7 +55,7 @@ export function WorshipOverview({ week, current, hrefFor, taskHrefFor, beforeNav
         const { state, label, file } = worshipTaskStatus(week, key, current);
         return <Link key={key} href={taskHrefFor(key)} onNavigate={beforeNavigate} prefetch={false}
           className={css.prepTaskLink}>
-          <span className={css.detail}><strong>{t(key === "script" ? "wwScriptText" : labels[key][0])}</strong><small>{t(labels[key][1])}</small></span>
+          <span className={css.detail}><strong>{t(key === "script" ? "wwScriptText" : labels[key][0])}</strong><small>{t(labels[key][1])}</small>{key === "sermon" && <span className={css.sermonSummary}>{week.sermonInfo?.title || t("wwSermonMissing")}{week.sermonInfo?.passage && <small>{week.sermonInfo.passage}</small>}</span>}</span>
           <span className={css.taskIndicators}>
             <small className={css.progressState} data-state={state}>{t(label)}</small>
             {file && <small className={css.fileStatus}>{t(file)}</small>}

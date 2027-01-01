@@ -189,3 +189,13 @@
   .filters { gap: 2px; }
   .filters button { gap: 4px; padding-inline: 7px; }
 }
+
+.rowMeta time { color: var(--muted); white-space: nowrap; }
+.rowMeta .status { color: var(--ink); }
+.rowMeta .status[data-status="reviewing"] { color: var(--interaction-ink); }
+.rowMeta .status[data-status="resolved"] { color: var(--accent-3); }
+.formActions button, .closeDetail { min-height: 44px; scroll-margin-bottom: 16px; }
+.closeDetail { margin-top: 14px; }
+.result:empty { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.result[data-pending="true"] { color: var(--secondary-ink); }
+:root[data-keyboard] .workspace .formActions { scroll-margin-bottom: calc(var(--keyboard-bottom, 0px) + 16px); }

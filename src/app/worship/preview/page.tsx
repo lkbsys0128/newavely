@@ -1,3 +1,4 @@
+import { PreviewContext } from "@/components/preview-context";
 import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { LocalizedText } from "@/components/language-provider";
@@ -145,11 +146,10 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
   }
   if (params.view === "sermon") {
     const sermon = week.sermonInfo;
-    return <main className="main-content">
+    return <main className="main-content"><PreviewContext worship />
       <Link href={worshipHref({ task: "sermon" }, day, previewParams)} prefetch={false}>
         <LocalizedText id="wwStatus" />
       </Link>
-      <p><LocalizedText id="wwDemo" /></p>
       <time dateTime={day}>{day}</time>
       <h1>{sermon?.title}<TitleHelp /></h1>
       <p>{sermon?.passage}</p>
@@ -160,7 +160,7 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
     const missing = params.draft==="1";
     const mine = params.mine === "host" ? ["정유진"] : params.mine === "prayer" ? ["이하람"]
       : params.mine === "guest" ? ["김은서"] : [];
-    return <main className="main-content"><CueSheet canEditPrayer={week.canBulletin} key={day} myNames={mine}
+    return <main className="main-content"><PreviewContext worship /><CueSheet canEditPrayer={week.canBulletin} key={day} myNames={mine}
       preview={{...previewParams, ...(mine.length && {mine:params.mine!}), ...(params.assignee==="1" && {assignee:"1"})}} initial={{
       day, current, early:false, team:scoped, time:"14:00", draft:missing,
       cueSettings: { version:0, editable:week.editor, edits:params.assignee==="1" ? {
@@ -181,7 +181,7 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
   }
   if (params.view==="host" && task==="script") {
     const {text}=draftFromAnnouncements(notices,{...hostFields(day,week.sermonInfo),source:"sample"},"all","",true);
-    return <main className="main-content"><DutyReader preview initial={{task, day, assigned:[current],
+    return <main className="main-content"><PreviewContext worship /><DutyReader preview initial={{task, day, assigned:[current],
       history:[shiftWeek(current,-1),shiftWeek(current,-2)], published:params.pending==="1"?null:text}} /></main>;
   }
   // Exercise the same validation and fallback paths with fictitious data only.
@@ -206,7 +206,7 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
       title: song.title, downloadable: Boolean(worshipSongTextFile(song, index)),
     })),
   } : undefined;
-  return <main className="main-content">
+  return <main className="main-content"><PreviewContext worship />
     <WorshipBoard key={`${day}:${team ?? ""}:${task ?? ""}`} initial={week} current={current}
       team={team} task={task} musicPlan={musicPlan} songExports={songExports} previewSongs={songExports ? exampleSongs : undefined}
       prayer={week.canBulletin ? { initial: { name: params.draft === "1" ? "" : "이하람", rotation: "" }, canPublish: !!week.canManageOpening } : undefined}

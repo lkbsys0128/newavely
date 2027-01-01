@@ -1,5 +1,6 @@
 export const worshipMusicKo = {
   worshipSongArchiveFind: "지난 콘티에서 곡 찾기",
+  worshipSongArchiveEditHint: "콘티 편집에서 지난 콘티의 곡을 찾아 추가할 수 있어요.",
   worshipSongArchiveLoading: "지난 콘티 불러오는 중…",
   worshipSongArchivePick: "콘티에 추가",
   worshipSongArchivePicked: "편집 중인 콘티에 추가했어요.",
@@ -101,6 +102,7 @@ export const worshipMusicKo = {
 
 export const worshipMusicEn: Record<keyof typeof worshipMusicKo, string> = {
   worshipSongArchiveFind: "Find songs from past setlists",
+  worshipSongArchiveEditHint: "Edit the setlist to find and add songs from past setlists.",
   worshipSongArchiveLoading: "Loading past arrangements…",
   worshipSongArchivePick: "Add to setlist",
   worshipSongArchivePicked: "Added to the setlist you’re editing.",

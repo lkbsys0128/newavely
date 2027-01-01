@@ -121,7 +121,6 @@ export function GuestCover({ edition }: { edition: ReactNode }) {
         <WaveLine />
       </header>
       {edition}
-      <HomeScreenInstallGuide />
       <div className="mx-guest-access">
         <div className="mx-guest-sign-in">
           <Login viewer="guest" path="/" />
@@ -147,6 +146,7 @@ export function GuestCover({ edition }: { edition: ReactNode }) {
           ))}
         </nav>
       </div>
+      <HomeScreenInstallGuide />
     </section>
   );
 }

@@ -1,5 +1,5 @@
 .policy {
-  max-inline-size: 40rem;
+  max-inline-size: min(var(--reading-width), 40rem);
   margin-inline: auto;
   color: var(--ink);
   overflow-wrap: anywhere;
@@ -12,8 +12,8 @@
 
 .policy p {
   color: var(--secondary-ink);
-  font-size: .875rem;
-  line-height: 1.55;
+  font-size: .9375rem;
+  line-height: 1.65;
 }
 
 .policy a {
@@ -30,7 +30,7 @@
 
 .header h1 {
   margin-block: .25rem .75rem;
-  font-size: clamp(1.375rem, 4.8vw, 1.875rem);
+  font-size: var(--page-title-size);
   line-height: 1.28;
   font-weight: var(--font-weight-ui);
 }
@@ -129,9 +129,23 @@
 }
 
 .detailsBody > a {
-  justify-self: start;
+  justify-self: start; display: inline-flex; align-items: center; min-height: 44px;
 }
 
 .contents { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-block-start: 12px; }
 .contents a { display: inline-flex; align-items: center; min-height: 44px; }
 .retention h2, .disclosure { scroll-margin-top: calc(84px + env(safe-area-inset-top, 0px)); }
+
+.metadata a { display: inline-flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; }
+.metadata > div { align-items: center; }
+.detailsBody { gap: .75rem; }
+@media print {
+  .policy { max-inline-size: none; color: #111; }
+  .policy p, .rowDetail { color: #222; }
+  .policy a { color: #111; }
+  .contents, .chevron { display: none; }
+  .disclosure > summary, .retentionRow { break-inside: avoid; }
+  .disclosure > summary { break-after: avoid; }
+  .detailsBody { display: block; }
+  .detailsBody p { margin-block-end: .6rem; }
+}

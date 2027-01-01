@@ -187,6 +187,7 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
           setEditing(true); setNotice(undefined); setBulletinNotice(undefined); onChange(true, false);
         }}><Pencil size={15} aria-hidden />{t(plan.ready ? "worshipMusicReopen" : "worshipMusicEdit")}</button></div>}
     </header>
+    {plan.editable && !editing && <p className={css.archiveHint}>{t("worshipSongArchiveEditHint")}</p>}
     {notice && <p role="status" className={css.feedback}>{t(notice)}</p>}
     {bulletinNotice && <p role="status" className={css.feedback}>{t(bulletinNotice)}</p>}
     {error && <div className={css.feedback} role="alert">{t(error)}

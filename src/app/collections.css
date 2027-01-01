@@ -178,3 +178,11 @@
 @media (prefers-reduced-motion: reduce) {
   .mx .mx-record-links a { transition: none; }
 }
+
+.resource-row .resource-body { flex: 1; }
+.resource-row .resource-external { flex: none; color: var(--interaction-ink); }
+.resource-row > a { min-height: 72px; }
+@media (max-width: 360px) {
+  .resource-row > a { gap: 6px; }
+  .resource-row .resource-external { width: 14px; }
+}

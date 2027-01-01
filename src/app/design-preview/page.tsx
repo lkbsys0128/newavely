@@ -53,7 +53,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     return <main className="main-content management-content"><YearPractice scope="preview" owner /></main>;
   }
   if (view === "feedback") return <main className="main-content management-content">
-    <FeedbackPreview member={state === "member" || state === "member-empty"} empty={state === "empty" || state === "member-empty"} />
+    <FeedbackPreview member={state === "member" || state === "member-empty" || state === "member-failed"} empty={state === "empty" || state === "member-empty"} fail={state === "member-failed"} />
   </main>;
   if (view === "group-years" && (state === "leaders" || state === "board" || state === "review")) {
     const first = "가온 예림 도윤 소현 은우 서준 하람 지유 선우 민서 하늘 시윤 연우 지훈 준서 유나 현우 수빈 다온 지안 나래".split(" ");

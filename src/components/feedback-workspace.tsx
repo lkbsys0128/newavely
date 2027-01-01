@@ -3,7 +3,7 @@
 import { MemberName } from "@/components/member-name";
 import { TitleHelp } from "@/components/page-help-button";
 import { Bug, ChevronDown, CircleHelp, Lightbulb, MessageSquare, Search, Send } from "lucide-react";
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { createAdminFeedbackMessage, updateAdminFeedbackMessage, type ActionState } from "@/app/actions";
 import type { AppUser } from "@/lib/app-page-data";
 import type { MessageKey } from "@/lib/i18n";
@@ -64,13 +64,13 @@ function FeedbackComposer({ createAction, canReview, hostSkillRequest }: { creat
   const { t } = useLanguage();
   const [draft, setDraft] = useState(()=>hostSkillRequest?{...emptyDraft,title:t("aiSkillHostRequestSubject")}:emptyDraft);
   const [result, submit, pending] = useActionState(async (previous: ActionState, data: FormData) => {
-    const next = await createAction(previous, data);
+    const next = await createAction(previous, data).catch(() => ({ ok: false, message: t("feedbackFormError") }));
     if (next.ok) setDraft(emptyDraft);
     return next;
   }, emptyState);
 
   return <section id="feedback-create" className={`${css.compose} feedback-compose-panel`} aria-label={t("viewCompose")}>
-    <form action={submit} className={`management-form ${css.form}`}>
+    <form action={submit} className={`management-form ${css.form}`} aria-busy={pending}>
       <fieldset className={css.categories} disabled={pending}>
         <legend>{t("feedbackKind")}</legend>
         <div className={css.choices}>
@@ -104,7 +104,7 @@ function FeedbackComposer({ createAction, canReview, hostSkillRequest }: { creat
           <Send size={16} aria-hidden />{t(pending ? "feedbackSending" : "feedbackSend")}
         </button>
       </div>
-      <FeedbackResult result={result} success={canReview ? "feedbackSentAdmin" : "feedbackSent"} />
+      <FeedbackResult result={result} pending={pending} success={canReview ? "feedbackSentAdmin" : "feedbackSent"} />
     </form>
   </section>;
 }
@@ -171,21 +171,23 @@ function FeedbackRow({ message, canReview, date, updateAction, onSaved }: {
 }) {
   const { t } = useLanguage();
   const [visited, setVisited] = useState(false);
+  const details = useRef<HTMLDetailsElement>(null);
+  const summary = useRef<HTMLElement>(null);
   const { icon: Icon, label } = categories[message.category];
 
   return <li>
-    <details name="feedback-thread" className={css.thread} onToggle={event => { if (event.currentTarget.open) setVisited(true); }}>
-      <summary className={css.row}>
+    <details ref={details} name="feedback-thread" className={css.thread} onToggle={event => { if (event.currentTarget.open) setVisited(true); }}>
+      <summary ref={summary} className={css.row}>
         <Icon className={css.categoryIcon} size={19} aria-hidden />
         <span className={css.rowHeading}>
           <span className={css.rowMeta}>
-            {t(label)}
             <span className={css.status} data-status={message.status}>{t(statuses[message.status])}</span>
+            <time dateTime={message.createdAt}>{date}</time>
           </span>
           <strong>{message.title}</strong>
           <span className={css.rowDate}>
+            {t(label)}
             {canReview && <span><MemberName inline id={message.reporterMemberId} name={message.reporterName} /> · {message.reporterGroupName}</span>}
-            <time dateTime={message.createdAt}>{date}</time>
           </span>
         </span>
         <ChevronDown className={css.arrow} size={17} aria-hidden />
@@ -195,6 +197,11 @@ function FeedbackRow({ message, canReview, date, updateAction, onSaved }: {
         {canReview
           ? <FeedbackReview message={message} updateAction={updateAction} onSaved={onSaved} />
           : message.adminNote && <div className={css.note}><strong>{t("feedbackNote")}</strong><p>{message.adminNote}</p></div>}
+        <button className={`secondary-button ${css.closeDetail}`} type="button" onClick={() => {
+          if (details.current) details.current.open = false;
+          summary.current?.focus({ preventScroll: true });
+          summary.current?.scrollIntoView({ block: "nearest" });
+        }}>{t("close")}</button>
       </div>}
     </details>
   </li>;
@@ -210,7 +217,7 @@ function FeedbackReview({ message, updateAction, onSaved }: {
   const { status, note } = draft ?? { status: message.status, note: message.adminNote };
   const changed = status !== message.status || note.trim() !== message.adminNote.trim();
   const [result, submit, pending] = useActionState(async (previous: ActionState, data: FormData) => {
-    const next = await updateAction(previous, data);
+    const next = await updateAction(previous, data).catch(() => ({ ok: false, message: t("feedbackFormError") }));
     if (next.ok) {
       setDraft(null);
       onSaved();
@@ -218,7 +225,7 @@ function FeedbackReview({ message, updateAction, onSaved }: {
     return next;
   }, emptyState);
 
-  return <form action={submit} className={`management-form ${css.form} ${css.review}`}
+  return <form action={submit} aria-busy={pending} className={`management-form ${css.form} ${css.review}`}
     onSubmit={event => { if (!changed || pending) event.preventDefault(); }}>
     <input type="hidden" name="id" value={message.id} />
     <label className={css.field}>
@@ -236,14 +243,20 @@ function FeedbackReview({ message, updateAction, onSaved }: {
     <div className={css.formActions}>
       <button className="secondary-button" type="submit" disabled={!changed || pending}>{t(pending ? "feedbackUpdating" : "feedbackUpdate")}</button>
     </div>
-    {!result.ok && <FeedbackResult result={result} success="feedbackUpdated" />}
+    <FeedbackResult result={result.ok ? emptyState : result} pending={pending} success="feedbackUpdated" pendingKey="feedbackUpdating" />
   </form>;
 }
 
-function FeedbackResult({ result, success }: { result: ActionState; success: MessageKey }) {
+function FeedbackResult({ result, success, pending = false, pendingKey = "feedbackSending" }: {
+  result: ActionState; success: MessageKey; pending?: boolean; pendingKey?: MessageKey;
+}) {
   const { locale, t } = useLanguage();
-  if (!result.message) return null;
-  return <p className={css.result} data-ok={result.ok} role={result.ok ? "status" : "alert"}>
-    {result.ok ? t(success) : locale === "ko" ? result.message : t("feedbackFormError")}
-  </p>;
+  return <>
+    <p className={css.result} data-pending={pending} role="status">
+      {pending ? t(pendingKey) : result.ok && result.message ? t(success) : ""}
+    </p>
+    {!pending && !result.ok && result.message && <p className={css.result} data-ok="false" role="alert">
+      {locale === "ko" ? result.message : t("feedbackFormError")}
+    </p>}
+  </>;
 }
