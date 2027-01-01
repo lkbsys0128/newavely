@@ -15049,6 +15049,7 @@ $$;
 revoke all on function public.member_profile_card(uuid,text) from public,anon,authenticated,service_role;
 grant execute on function public.member_profile_card(uuid,text) to authenticated;
 
+-- 162_legacy_role_helper_execute.sql
 -- These session identity and role helpers are used by authenticated RLS policies.
 -- Unauthenticated public content and capability-based prayer RPCs are separate.
 -- Preserve the two application roles' existing effective EXECUTE privileges,
