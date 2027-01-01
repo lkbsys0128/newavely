@@ -1,4 +1,4 @@
-import { checkMediaLoading } from "./check-media-loading.mjs";
+import { checkColdPhoto, checkMediaLoading } from "./check-media-loading.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { checkLegacyPwa } from "./check-legacy-pwa.mjs";
@@ -297,6 +297,53 @@ async function checkCueDraftPreview(page, mobile) {
   }
 }
 
+async function checkCompactFilters(browser) {
+  const context = await browser.newContext({
+    viewport: { width: 320, height: 568 }, reducedMotion: "reduce", serviceWorkers: "block",
+  });
+  try {
+    await context.addCookies([
+      { url: base, name: "newavely-locale", value: "en" },
+      { url: base, name: "newavely-text-size", value: "large" },
+    ]);
+    await context.route("**/*", route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
+    const page = await context.newPage();
+    const fits = async locator => assert.ok(await locator.evaluate(el =>
+      document.documentElement.scrollWidth <= document.documentElement.clientWidth &&
+      el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1));
+
+    await visit(page, "/design-preview?view=new-family", ".new-family-stage-hint");
+    assert.equal(await page.locator("main h1").innerText(), "Newcomers");
+    await fits(page.locator(".new-family-stage-hint"));
+    await page.getByRole("button", { name: "More filters" }).click();
+    await page.locator(".new-family-filter-options select").first().selectOption("archived");
+    await page.keyboard.press("Escape");
+    const archived = page.locator('[data-stage="archived"][aria-pressed="true"]');
+    await archived.waitFor();
+    assert.ok(await archived.evaluate(el => el.getBoundingClientRect().right <= el.parentElement.getBoundingClientRect().right + 1));
+
+    await visit(page, "/worship/preview/announcements?view=studio", "#approved-slides");
+    const trigger = page.getByRole("button", { name: /^Select announcement/ });
+    const picker = page.getByRole("dialog", { name: "Select announcement" });
+    await trigger.click();
+    await picker.waitFor();
+    await page.keyboard.press("Escape");
+    await picker.waitFor({ state: "hidden" });
+    assert.ok(await trigger.evaluate(el => document.activeElement === el));
+    await trigger.press("Enter");
+    const choice = picker.getByRole("button", { name: /newcomer welcome gathering/ });
+    await choice.waitFor();
+    await fits(choice);
+    await choice.click();
+    await picker.waitFor({ state: "hidden" });
+    assert.match(await trigger.innerText(), /newcomer welcome gathering/);
+    await fits(trigger);
+    assert.equal(await page.locator('#approved-slides [data-pwa-blocked="true"]').count(), 0);
+  } finally {
+    await context.close();
+  }
+}
+
 async function checkWorkspaceTabs(page) {
   for (const [view, first, last] of [
     ["calendar", "calendar-month", "calendar-list"],
@@ -519,6 +566,9 @@ async function checkAnnouncementOrder(page) {
   // Wait for the drag sensor to measure the list and announce each target.
   const live = panel.locator("[aria-live]");
   await live.filter({ hasText: before[0] }).waitFor({ state: "attached" });
+  // dnd-kit installs its keyboard listener in a separate task after announcing pickup.
+  await panel.locator("li[data-dragging]").waitFor();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await page.keyboard.press("ArrowDown");
   await live.filter({ hasText: before[1] }).waitFor({ state: "attached" });
   await page.keyboard.press("Space");
@@ -678,6 +728,8 @@ async function checkRotation(page) {
   }
 
   try {
+    await rotate(portrait);
+    await checkColdPhoto(page, rotate, reachable);
     await rotate(portrait);
     for (const [view, trigger, panel] of [
       ["members", ".member-list-table .table-action", "#member-detail"],
@@ -1194,6 +1246,7 @@ async function checkGuestLandscapeHelp(page) {
 await withRoutingServer(async () => {
   const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE, args: ["--no-sandbox", "--disable-dev-shm-usage"] } : { channel: "chrome" });
   try {
+    await checkCompactFilters(browser);
     await checkProfileNames(browser);
     await checkLegacyPwa(browser);
     for (const [width, lang] of [[390, "ko"], [1280, "en"]]) {

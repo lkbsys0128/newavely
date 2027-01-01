@@ -136,10 +136,11 @@ export async function proposeSlideCopy(input: {title:string; body:string; lines:
 // Design-only endpoint. Its caller supplies a closed, non-textual brief.
 export async function proposeStudioDesign(input: import("../app/worship/announcements/design-ideas").DesignBrief) {
   const schema = z.object({
-    scene:z.enum(["dove","lake","friends","hands","city","bow","bloom"]),
+    scene:z.enum(input.sceneOptions),
     palette:z.enum(["original","butter","rose","cobalt","pine"]),
-    font:z.enum(["italic","poster"]), size:z.number().int(),overlap:z.number().int(),
-    graphic:z.number().int(), editorial:z.number().int(), pick:z.enum(["A","B","C"]),
+    font:z.enum(["italic","poster"]), size:z.number().int().min(75).max(100),overlap:z.number().int().min(0).max(65),
+    graphic:z.literal(input.graphicOptions.map(a=>a.id)),
+    editorial:z.literal(input.editorialOptions.map(a=>a.id)), pick:z.enum(["A","B","C"]),
   }).strict();
   const result=await structuredResponse(credentials(),"newave_design",schema,input,1400,[
     "Art direct three distinct 16:9 contemporary Korean young adult church announcement slides.",

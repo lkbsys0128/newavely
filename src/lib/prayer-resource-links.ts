@@ -1,8 +1,6 @@
 import { safeSourceUrl } from "./prayer-source-search";
 import { naverScorePageUrl } from "./prayer-score-page";
-import { isPrayerImageLink } from "./prayer-image-link";
-
-const temporaryQuery = /(?:^|[-_])(?:expires?|signature|token|policy|credential|auth)(?:$|[-_])|^(?:x-amz-|x-goog-|ossaccesskeyid|key-pair-id)/i;
+import { hasTemporaryQuery, isPrayerImageLink } from "./prayer-image-link";
 
 export function lyricTrackUrl(value: string): URL | null {
   if (!safeSourceUrl(value)) return null;
@@ -42,7 +40,7 @@ function isDownloadReference(url: URL) {
 export function publicScoreReference(value: string) {
   if (!safeSourceUrl(value)) return null;
   const url = new URL(value);
-  if (url.port || url.hostname.endsWith(".local") || lyricTrackUrl(value) || [...url.searchParams.keys()].some((key) => temporaryQuery.test(key))
+  if (url.port || url.hostname.endsWith(".local") || lyricTrackUrl(value) || hasTemporaryQuery(url)
     || /(^|\.)(duranno\.com|fondant\.kr|cgntv\.net)$/.test(url.hostname)) return null;
   try { if (isDownloadReference(url)) return null; }
   catch { return null; }
@@ -65,7 +63,7 @@ export function scoreImageProblem(value: string) {
   if (!safeSourceUrl(value)) return "invalid_url" as const;
   const url = new URL(value);
   if (url.port || url.hash) return "invalid_url" as const;
-  if ([...url.searchParams.keys()].some((key) => temporaryQuery.test(key))) return "expired_asset_url" as const;
+  if (hasTemporaryQuery(url)) return "expired_asset_url" as const;
   if (!isPrayerImageLink(value)) return "unsupported_resource_type" as const;
   return null;
 }

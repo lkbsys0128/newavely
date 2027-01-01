@@ -67,3 +67,41 @@ test("AI receives only approved abstract signals and fails closed on quota, acce
   invalid=true;assert.equal((await run()).error,"offline");invalid=false;
   calls=0;changed=true;assert.equal((await run()).error,"changed");assert.equal(calls,1);
 });
+
+test("design cues distinguish schedules and invitations from greetings",()=>{
+  const cues=(title,body)=>brief({...slide,title,body},"auto");
+  for(const text of ["온라인으로 시청하시는 여러분","오신 분은 표시 장소에 모여 주시기 바랍니다","두 시간 동안"]) {
+    assert.equal(cues("환영",text).hasTime,false);
+  }
+  for(const text of ["오후 6시반","저녁7시와 9시","오전 열한 시","9:30","6PM","6 p.m.","자정"]) {
+    assert.equal(cues("모임",text).hasTime,true);
+  }
+  assert.equal(cues("새가족 환영","지난주에 등록해주신 분을 환영해요").signUp,false);
+  assert.equal(cues("새가족 등록 안내","예배 후 웰컴팀으로 오세요").signUp,true);
+  assert.equal(cues("모임","참가 신청을 부탁드립니다").signUp,true);
+});
+
+test("the real request schema limits artwork to this brief without transmitting source text",async()=>{
+  let provider;
+  const mock=appModuleLoader({globals:{
+    process:{env:{BULLETIN_AI_ENABLED:"true",OPENAI_API_KEY:"dummy",BULLETIN_AI_MODEL:"test"}},
+    fetch:async(_url,init)=>{
+      const payload=JSON.parse(init.body);
+      provider=payload;
+      return Response.json({status:"completed",output:[{type:"message",content:[
+        {type:"output_text",text:JSON.stringify(studioPlan("trip"))},
+      ]}]});
+    },
+  }});
+  const {proposeStudioDesign}=mock("src/lib/bulletin-generation-server.ts");
+  const input=brief(slide,"quiet");
+  await proposeStudioDesign(input);
+  const schema=provider.text.format.schema;
+  assert.equal(provider.store,false);
+  assert.equal(schema.additionalProperties,false);
+  assert.deepEqual(schema.properties.scene.enum,[...input.sceneOptions]);
+  for(const key of ["graphic","editorial"]) {
+    assert.deepEqual(schema.properties[key].enum,Array.from(input[key+"Options"],a=>a.id));
+  }
+  assert(!/수련회|테스트명|22일|example|private|내부용/.test(provider.input));
+});

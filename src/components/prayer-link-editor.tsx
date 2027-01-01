@@ -1,5 +1,6 @@
 "use client";
 
+import { isTemporaryScoreLink, temporaryScoreMessage } from "@/lib/prayer-image-link";
 import { useState } from "react";
 import { ExternalLink, Link2, Search, X } from "lucide-react";
 import { PrayerSourcePicker } from "./prayer-source-picker";
@@ -17,7 +18,8 @@ type Props = {
 export function PrayerLinkEditor({ url = "", text = "", bible, label, disabled, onChange, displayMode, onDisplayModeChange }: Props) {
   const [mode, setMode] = useState<"search" | "manual">(text || (url && !parseBibleLink(url)) ? "manual" : "search");
   const [draftText, setDraftText] = useState(text);
-  const validUrl = safePrayerSourceUrl(url);
+  const temporary = isTemporaryScoreLink(url, displayMode);
+  const validUrl = !temporary && safePrayerSourceUrl(url);
   return <div className="prayer-link-editor">
     <div className="prayer-link-modes" role="group" aria-label={`${label} 링크 입력 방식`}>
       <button type="button" aria-pressed={mode === "search"} disabled={disabled} onClick={() => setMode("search")}><Search size={15} />검색</button>
@@ -31,7 +33,7 @@ export function PrayerLinkEditor({ url = "", text = "", bible, label, disabled, 
           onChange={(event) => { setDraftText(event.target.value); onChange(url, event.target.value); }} /></label>
         <label><span>링크 주소</span><input aria-label={`${label} 링크 주소`} type="url" value={url} maxLength={2000} placeholder="https://" disabled={disabled}
           onChange={(event) => onChange(event.target.value.trim(), draftText)} aria-invalid={Boolean(url && !validUrl)} /></label>
-        {url && !validUrl ? <p role="status" className="prayer-link-error">올바른 HTTPS 링크를 입력해주세요.</p> : null}
+        {url && !validUrl ? <p role="status" className="prayer-link-error">{temporary ? temporaryScoreMessage : "올바른 HTTPS 링크를 입력해주세요."}</p> : null}
         {validUrl ? <div className="prayer-attached-source"><a href={url} target="_blank" rel="noopener noreferrer"><ExternalLink size={15} />{draftText.trim() || "링크 보기"}</a>
           <button type="button" className="prayer-icon-button" disabled={disabled} title="링크 제거" aria-label={`${label} 링크 제거`} onClick={() => { setDraftText(""); onChange("", ""); }}><X size={16} /></button></div> : null}
       </div>}

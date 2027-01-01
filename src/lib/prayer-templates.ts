@@ -1,11 +1,11 @@
 import { z } from "zod";
-import { prayerEntrySchema, serializePrayerEntry, type PrayerEntry } from "./prayer-meetings";
+import { writablePrayerEntrySchema, serializePrayerEntry, type PrayerEntry } from "./prayer-meetings";
 
 export const prayerTemplateSchema = z.object({
   id: z.string().uuid().nullable(),
   version: z.number().int().min(0),
   name: z.string().trim().min(1, "템플릿 이름을 입력해주세요.").max(80),
-  entries: z.array(prayerEntrySchema).min(1).max(100),
+  entries: z.array(writablePrayerEntrySchema).min(1).max(100),
   clearContents: z.boolean().default(true),
   clearPrayerNames: z.boolean().default(true),
 });

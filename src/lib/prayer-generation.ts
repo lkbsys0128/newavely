@@ -2,6 +2,7 @@ import { z } from "zod";
 import { bibleBooks, buildBibleLink } from "./bible-links";
 import { prayerEntrySchema, prayerMeetingSchema, type PrayerEntry } from "./prayer-meetings";
 import { safeSourceUrl } from "./prayer-source-search";
+import { isTemporaryScoreLink, temporaryScoreMessage } from "./prayer-image-link";
 import { isPrayerLyricsUrl } from "./prayer-resource-links";
 import { prayerProgressMessages, type PrayerProgressStage } from "./ai-generation-progress";
 
@@ -85,13 +86,16 @@ export function isDevotionalHost(value: string) {
   } catch { return false; }
 }
 
+const scoreImage = sourceUrl.refine((value) => !isDevotionalHost(value), "생명의삶 출처는 악보 링크로 넣을 수 없습니다.")
+  .refine((value) => !isTemporaryScoreLink(value, "image"), temporaryScoreMessage);
+
 const verifiedSongSchema = z.object({
   requestedTitle: singleLine(120),
   title: singleLine(120),
   artist: singleLine(120),
   lyricsUrl: sourceUrl.refine(isPrayerLyricsUrl, "지원되는 가사 제공처의 곡 페이지 주소가 필요합니다."),
-  scoreImageUrl: sourceUrl.refine((value) => !isDevotionalHost(value), "생명의삶 출처는 악보 링크로 넣을 수 없습니다."),
-  additionalScoreImageUrls: z.array(sourceUrl.refine((value) => !isDevotionalHost(value))).max(8).optional(),
+  scoreImageUrl: scoreImage,
+  additionalScoreImageUrls: z.array(scoreImage).max(8).optional(),
   scoreSourceUrl: sourceUrl,
   scoreKey: singleLine(40).optional(),
   lyricsVerified: z.literal(true),
