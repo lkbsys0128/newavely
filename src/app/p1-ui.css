@@ -8,8 +8,6 @@
 .onboarding-progress li[aria-current=step] { color:var(--accent); font-weight:var(--font-weight-ui); }
 .onboarding-progress li[aria-current=step] span { background:var(--interaction-solid); color:var(--interaction-solid-ink); border-color:var(--interaction-solid); }
 .onboarding-public-link { display:flex; align-items:center; justify-content:center; min-height:44px; margin-top:12px; color:var(--accent); }
-.nav-preferences .nav-site-season { border-top:1px solid var(--line); padding-block:8px; gap:8px; }
-.nav-site-season .nav-preference-label { font-size:var(--ui-meta-size); }
 .self-profile-account-management { margin-top:20px; padding-top:16px; border-top:1px solid var(--line); }
 .self-profile .self-profile-values dd { min-width:0; overflow-wrap:anywhere; }
 .self-profile .self-profile-values button, .self-profile .self-profile-identity button:not(.title-help) { min-height:44px; }

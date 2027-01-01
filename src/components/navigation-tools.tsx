@@ -69,9 +69,6 @@ function NavigationTools({ initialTextSize, canManageSeasonal, expanded, onToggl
             </div>
           </div>
         </div>
-        {canManageSeasonal && <div className="nav-preference nav-site-season" role="group" aria-label={t("seasonalGlobal")}>
-          <span className="nav-preference-label">{t("seasonalGlobal")}</span><div className="nav-preference-track"><SeasonalThemeControl compact /></div>
-        </div>}
         <div className="nav-preference nav-text-size" role="group" aria-labelledby="nav-text-size-label">
           <span id="nav-text-size-label">{t("textSize")}</span>
           <div className="nav-text-size-options">
@@ -82,6 +79,10 @@ function NavigationTools({ initialTextSize, canManageSeasonal, expanded, onToggl
             ))}
           </div>
         </div>
+        {canManageSeasonal && <div className="nav-preference nav-site-season" role="group" aria-label={t("seasonalGlobal")}>
+          <span className="nav-preference-label">{t("seasonalGlobal")}</span>
+          <div className="nav-preference-track"><SeasonalThemeControl compact /></div>
+        </div>}
       </div>
     </section>
   );

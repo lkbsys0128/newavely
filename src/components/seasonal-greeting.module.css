@@ -162,6 +162,32 @@
   }
 }
 
+/* On short phones leave space for the complete edition above the fixed waterfront.
+   Keep the right-hand focal point and let longer greetings grow naturally. */
+@media screen and (orientation: portrait) and (max-width: 520px) and (max-height: 730px) {
+  .banner { margin-block-end: var(--greeting-gap, 12px); }
+  .banner .landscape, .banner[data-member] .landscape {
+    min-height: 27vh;
+    min-height: 27svh;
+    align-content: center;
+    padding: 12px var(--mobile-gutter);
+    background-image: linear-gradient(to right, var(--sky) 37%, transparent 70%), var(--landscape);
+    background-size: 100% 100%, 80% auto;
+    background-position: right 64%;
+  }
+  .banner .message { margin-block-end: 8px; font-size: min(6.5vw, 24px); }
+  .banner:lang(en) .message { font-size: min(5.75vw, 22px); }
+}
+
+/* The guest heading and the long English date can both wrap at large text sizes.
+   Give that extra line room without clipping the verse or shrinking the type. */
+@media screen and (orientation: portrait) and (max-width: 340px) and (max-height: 600px) {
+  .banner:not([data-member]) .landscape {
+    min-height: 23vh;
+    min-height: 23svh;
+  }
+}
+
 /* The guest heading now precedes the artwork. Keep the verse above the fixed scenery. */
 @media screen and (orientation: landscape) and (max-height: 600px) {
   .banner:not([data-member]) { margin-block-start: 0; }

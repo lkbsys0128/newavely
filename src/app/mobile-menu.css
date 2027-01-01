@@ -251,6 +251,8 @@ html:has(#navigation-panel[open][data-mode="mobile"]), body:has(#navigation-pane
 
 #navigation-panel[open] .nav-preferences-appearance { display: contents; }
 #navigation-panel[open] .nav-preference { display: grid; gap: 4px; min-width: 0; }
+#navigation-panel[open] .nav-preference[aria-labelledby="nav-language-label"] { min-width: 56px; }
+#navigation-panel[open] .nav-tool-language { flex-grow: 1; }
 #navigation-panel[open] .nav-text-size { flex: 1 0 140px; grid-template-columns: minmax(0, 1fr); }
 #navigation-panel[open] .nav-preference > span {
   display: block;
@@ -300,16 +302,44 @@ html:has(#navigation-panel[open][data-mode="mobile"]), body:has(#navigation-pane
 #navigation-panel[open] .nav-preferences [data-tooltip]::after { display: none; }
 #navigation-panel[open] .seasonal-setting-error { top: auto; bottom: calc(100% + 7px); }
 
+/* Keep the owner-only setting apart from preferences for this device. */
+#navigation-panel[open] .nav-site-season {
+  flex: 1 0 100%;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  border-block-start: 1px solid var(--line);
+  padding-block-start: 8px;
+}
+#navigation-panel[open] .nav-site-season > span {
+  font-size: var(--ui-meta-size);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+#navigation-panel[open] .nav-site-season .nav-tool-seasonal {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 96px;
+  padding: 0 8px;
+  font-size: var(--ui-meta-size);
+  cursor: pointer;
+}
+#navigation-panel[open] .nav-site-season .nav-tool-seasonal:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 @media (max-width: 382px) {
   #navigation-panel[open] { --menu-gutter: 16px; }
 }
 
-@media (max-width: 365px) {
-  #navigation-panel[open] .nav-text-size {
-    flex-basis: 100%;
-    grid-template-columns: auto minmax(140px, 1fr);
-    align-items: center;
-    gap: 8px;
+@media (max-width: 340px) {
+  #navigation-panel[open] .nav-preferences-controls {
+    --menu-gutter: 10px;
+    gap: 8px 4px;
   }
 }
 

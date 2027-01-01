@@ -582,7 +582,7 @@ const ko = {
   signOutFailed: "연결을 확인하고 다시 시도해 주세요.",
   signOutRetry: "다시 시도", signOutDone: "로그아웃되었습니다.", signOutReturning: "홈으로 이동합니다.",
   dark: "다크 모드", light: "라이트 모드", switchLight: "라이트 모드로 변경", switchDark: "다크 모드로 변경",
-  seasonal: "계절 테마", seasonalAuto: "교회력에 따라 자동", seasonalOn: "켜기", seasonalOff: "끄기",
+  seasonal: "계절 테마", seasonalAuto: "교회력에 따라 자동", seasonalOn: "켜짐", seasonalOff: "꺼짐",
   seasonalGlobal: "전체 사이트 계절 테마", seasonalSaveError: "설정을 저장하지 못했습니다. 다시 시도해주세요.",
   seasonalPersonal: "내 화면 계절 테마", seasonalDefault: "사이트 기본 설정", seasonalReaderDisabled: "설교 읽기 화면에서는 계절 테마가 꺼집니다.",
   seasonalConflict: "다른 최고관리자가 변경했습니다. 새로고침 후 다시 시도해주세요.",

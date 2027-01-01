@@ -921,6 +921,38 @@ async function checkHomeGreeting(page, mobile) {
     mobile ? ["12.31", "목요일"] : ["01.01", "Friday"]);
 }
 
+async function checkCompactHome(page) {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.clock.setFixedTime(new Date("2026-12-31T12:00:00Z"));
+  await page.evaluate(() => localStorage.setItem("newavely-seasonal-personal-v1", "on"));
+  await page.context().addCookies([{ url: base, name: "newavely-text-size", value: "large" }]);
+  for (const path of ["/", "/design-preview?view=member-home"]) {
+    const link = 'main a[href="/bulletin"][data-month="12"]';
+    await visit(page, path, link);
+    await page.locator(".christmas-foreground").waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    // Measure before focusing the link. Browser auto-scroll would mask a collision.
+    const clearance = await page.locator(link).evaluate(el =>
+      document.querySelector(".christmas-foreground").getBoundingClientRect().top - el.getBoundingClientRect().bottom);
+    assert.equal(await page.evaluate(() => scrollY), 0);
+    assert.ok(clearance >= 8, `${path} has only ${clearance}px above the waterfront`);
+  }
+  await page.locator("#header-menu-button").click();
+  await page.locator(".nav-preferences-toggle").click();
+  const language = page.locator(".nav-tool-language");
+  for (let i = 0; i < 2; i++) {
+    await language.click();
+    const fits = await page.locator(".nav-preferences").evaluate(el =>
+      [...el.querySelectorAll("button, select, .nav-preference")].every(control => {
+        const r = control.getBoundingClientRect();
+        return r.width >= 44 && r.height >= 44 && r.left >= 0 && r.right <= innerWidth &&
+          r.bottom <= innerHeight && control.scrollWidth <= control.clientWidth + 1;
+      }));
+    assert.ok(fits, "Preferences must fit after switching languages");
+  }
+  await page.keyboard.press("Escape");
+}
+
 async function checkGuestLandscapeHelp(page) {
   await page.clock.setFixedTime(new Date("2027-12-31T12:00:00Z"));
   const help = page.locator('.mx-guest-title button[aria-controls="page-help"]:enabled');
@@ -997,6 +1029,7 @@ await withRoutingServer(async () => {
         await checkHomeLists(page);
         await checkAttendanceHomeWidget(page);
         await checkGuestLandscapeHelp(page);
+        await checkCompactHome(page);
         assert.deepEqual(errors, []);
         console.log("Routing passed:", width, lang);
       } catch (error) {
