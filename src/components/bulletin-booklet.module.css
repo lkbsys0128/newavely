@@ -16,13 +16,9 @@
   --book-face: BulletinSans, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
   --book-rule: color-mix(in srgb, var(--ink) 16%, transparent);
   --book-accent: var(--accent);
-  --book-ink: #173348;
   --font-weight-ui: 600;
   font-family: var(--book-face);
   letter-spacing: -.018em;
-}
-:global([data-theme="dark"]) .booklet {
-  --book-ink: #fbf8ef;
 }
 :root .booklet :global(.web-bulletin-title) { border: 0; padding: 0; container-type: inline-size; }
 .cover {
@@ -31,7 +27,7 @@
   --horizon: calc(30cqi + 6px);
   padding: 0 clamp(16px, 5cqi, 32px) var(--horizon);
   color: var(--book-ink);
-  background: linear-gradient(var(--sky-top), var(--sky-base) calc(100% - 30cqi));
+  background: var(--book-sky);
   --secondary-ink: var(--book-ink);
   --highlight-ink: var(--book-ink);
   --muted: var(--book-ink);
@@ -46,33 +42,7 @@
   background: var(--book-image) center bottom / 100% auto no-repeat;
 }
 
-/* Use the printed Sunday even for archive views. The gradient ends at the
-   top of each 10:3 scene. Embedded SVGs inherit the app's color scheme. */
-:global([data-theme="dark"]) .booklet .cover {
-  --sky-top: #112139;
-  --sky-base: #23365c;
-}
-.cover[data-month="01"] {
-  --book-image: url("/newave/bulletin/january.svg");
-  --horizon: calc(28cqi + 6px);
-  --book-ink: #142e45;
-  background: linear-gradient(#d9e9f6, #fff2e6 67%);
-}
-:global([data-theme="dark"]) .cover[data-month="01"] {
-  --book-ink: #f7f9ff;
-  background: linear-gradient(#112239, #233f62 calc(100% - 28cqi), #efb494 calc(100% - 14cqi));
-}
-.cover[data-month="02"] { --book-image: url("/newave/bulletin/february.svg"); --sky-top: #f9e6ea; --sky-base: #f6d6d4; }
-.cover[data-month="03"] { --book-image: url("/newave/bulletin/march.svg"); --sky-top: #e6e1fa; --sky-base: #ead9ed; }
-.cover[data-month="04"] { --book-image: url("/newave/bulletin/april.svg"); --sky-top: #dbf1f8; --sky-base: #b7dfe6; }
-.cover[data-month="05"] { --book-image: url("/newave/bulletin/may.svg"); --sky-top: #e2f4ed; --sky-base: #c2e8dc; }
-.cover[data-month="06"] { --book-image: url("/newave/bulletin/june.svg"); --sky-top: #d5f2fb; --sky-base: #93d6e4; }
-.cover[data-month="07"] { --book-image: url("/newave/bulletin/july.svg"); --sky-top: #fff1d1; --sky-base: #ffd6a7; }
-.cover[data-month="08"] { --book-image: url("/newave/bulletin/august.svg"); --sky-top: #ece6fc; --sky-base: #aaa2d2; }
-.cover[data-month="09"] { --book-image: url("/newave/bulletin/september.svg"); --sky-top: #edead6; --sky-base: #f9e9bd; }
-.cover[data-month="10"] { --book-image: url("/newave/bulletin/october.svg"); --sky-top: #ffe8d9; --sky-base: #f6ceb5; }
-.cover[data-month="11"] { --book-image: url("/newave/bulletin/november.svg"); --sky-top: #fff2d6; --sky-base: #ffe2ad; }
-.cover[data-month="12"] { --book-image: url("/newave/bulletin/december.svg"); --sky-top: #dbe5f5; --sky-base: #8faacb; }
+.cover[data-month="01"] { --horizon: calc(28cqi + 6px); }
 .imprint {
   display: flex;
   align-items: center;
