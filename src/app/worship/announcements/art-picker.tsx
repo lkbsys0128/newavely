@@ -1,3 +1,4 @@
+import { FadeImage } from "@/components/fade-image";
 import { useState } from "react";
 import { artNumber, catalog, coverSeries, subjects, type Artwork } from "./art-catalog";
 import { typefaces } from "./free-layout";
@@ -7,15 +8,20 @@ const abstractId = 101;
 const abstractFilter = 8;
 const perSeries = 10;
 const perSheet = 12;
-function thumbnail(id: number) {
-  if (id >= abstractId) {
-    const n = id-abstractId;
-    return {backgroundImage:`url("/newave/slides/collection/covers-${Math.floor(n/perSeries)}.webp")`,
-      backgroundSize:"500% 200%", backgroundPosition:(n%5)*25+"% "+(n%perSeries<5 ? 0 : 100)+"%"};
-  }
-  const n = id-1;
-  return {backgroundImage:`url("/newave/slides/collection/sheet-${Math.floor(n/perSheet)}.webp")`,
-    backgroundPosition:(n%4)*100/3+"% "+Math.floor(n%perSheet/4)*50+"%"};
+function Thumbnail({ id }: { id: number }) {
+  const abstract = id >= abstractId;
+  const columns = abstract ? 5 : 4;
+  const rows = abstract ? 2 : 3;
+  const perPage = columns * rows;
+  const index = id - (abstract ? abstractId : 1);
+  const sheet = abstract ? "covers" : "sheet";
+  return <span aria-hidden>
+    <FadeImage src={`/newave/slides/collection/${sheet}-${Math.floor(index / perPage)}.webp`}
+      alt="" unoptimized width={columns * 16} height={rows * 9} style={{
+        width: columns * 100 + "%", height: rows * 100 + "%",
+        left: -(index % columns) * 100 + "%", top: -Math.floor(index % perPage / columns) * 100 + "%",
+      }} />
+  </span>;
 }
 const normalize = (s: string) => s.toLowerCase().replace(/\s/g, "");
 
@@ -70,7 +76,7 @@ export function ArtPicker({ selected, ko, choose }: {
       {matches.slice(start,start+size).map(art => {
         return <button key={art.id} type="button" aria-pressed={selected===art.id}
           title={art.subject+" · "+typefaces[art.face]} onClick={()=>choose(art)}>
-          <span aria-hidden style={thumbnail(art.id)} />
+          <Thumbnail id={art.id} />
           <b>{artNumber(art.id)} · {ko ? art.name : art.caption}</b>
           <small>{ko ? art.subject : subjects[art.group][1]}</small>
         </button>;

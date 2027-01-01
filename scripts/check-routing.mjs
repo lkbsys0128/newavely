@@ -1,3 +1,4 @@
+import { checkMediaLoading } from "./check-media-loading.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { checkLegacyPwa } from "./check-legacy-pwa.mjs";
@@ -1049,6 +1050,7 @@ await withRoutingServer(async () => {
       try {
         if (mobile) await checkDestinations(page);
         await checkReader(page, mobile);
+        await checkMediaLoading(page, mobile);
         if (mobile) await checkDock(page);
         await checkWorkspaceTabs(page);
         await checkMyCues(page);

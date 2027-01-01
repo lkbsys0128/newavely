@@ -83,10 +83,12 @@
 }
 .gallery button span {
   aspect-ratio: 16 / 9;
-  background: var(--surface) no-repeat;
-  background-size: 400% 300%;
+  position: relative;
+  overflow: hidden;
+  background: var(--soft);
   border-radius: 4px;
 }
+.gallery button span img { position: absolute; max-width: none; }
 @media (max-width: 480px) {
   .gallery { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
   .gallery button { font-size: .8rem; }
@@ -191,15 +193,15 @@
 }
 .proof::backdrop { background: rgb(0 0 0 / 76%); }
 .proof .switcher, .proof .actions { margin: 6px; }
-.proofFrame { overflow: auto; max-height: calc(94dvh - 120px); overscroll-behavior: contain; }
-.proofFrame canvas { display: block; width: 100%; height: auto; }
+.proofFrame { background: #14161a; overflow: auto; max-height: calc(94dvh - 120px); overscroll-behavior: contain; }
+.proofFrame canvas { transition: opacity 200ms ease-out; display: block; width: 100%; height: auto; }
 .proofFrame[data-zoom=true] canvas { width: 1920px; max-width: none; }
 .proofFrame[aria-busy=true] canvas { opacity: .4; }
 
 .slidePicker { grid-column:1/-1; min-width:0; }
 .slideList { display:none; }
 .enlargedPreview { width:min(96vw,1280px); max-width:none; max-height:94dvh; padding:12px; background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:var(--radius-surface); overflow:auto; }
-.enlargedPreview canvas { display:block; width:100%; height:auto; max-height:calc(86dvh - 64px); object-fit:contain; }
+.enlargedPreview canvas { background:#14161a; display:block; width:100%; height:auto; max-height:calc(86dvh - 64px); object-fit:contain; }
 .enlargedPreview button { min-height:44px; margin-left:auto; display:flex; }
 .enlargedPreview::backdrop { background:rgb(0 0 0 / .65); }
 @media (min-width:980px) {

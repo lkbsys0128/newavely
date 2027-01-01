@@ -1,4 +1,6 @@
 "use client";
+
+import { MediaImage } from "./media-image";
 import { MemberNames } from "@/components/member-name";
 import { TitleHelp } from "@/components/page-help-button";
 import { BulletinNotes } from "./member-space/notes";
@@ -169,7 +171,7 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
           : row.person ? <span className="web-bulletin-person">{typeof viewer === "object" ? <MemberNames names={row.person} inline={worshipRow && isWorshipPraiseRow(source) && !!row.body.trim()} /> : row.person}</span> : null;
         const contentBlock = body || link || image ? <div className="web-bulletin-row-content">
           {inlineScripture && (body || link) ? <div className="web-bulletin-scripture">{body}{link}</div> : <>{body}{link}</>}
-          {image ? <img src={image} alt={row.title} loading="lazy" referrerPolicy="no-referrer" /> : null}
+          {image ? <MediaImage src={image} alt={row.title} /> : null}
         </div> : null;
         if (worshipRow && isWorshipPraiseRow(source) && row.body.trim()) {
           return <details className="web-bulletin-row web-bulletin-order web-bulletin-praise" key={`${date}-${row.id}`}>

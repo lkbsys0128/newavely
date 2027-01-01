@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState, useTransition } from "react";
-import Image from "next/image";
+import { FadeImage } from "@/components/fade-image";
 import { useRouter } from "next/navigation";
 import { UserRound, Cross, Church, BookOpen, Fish, Wheat, Grape, Heart, HandHeart, Flame, Sunrise, Rainbow, Anchor, Crown, Star, Gift, Music, ShieldCheck, Footprints, Lamp, Sprout, Check, Pencil, X, type LucideIcon } from "lucide-react";
 import { useLanguage } from "./language-provider";
@@ -54,7 +54,7 @@ export function MemberAvatar({ value, size = "small" }: { value?: unknown; size?
   const [failedSrc, setFailedSrc] = useState<string>();
   if (illustration && failedSrc !== illustration.src) {
     return <span className={`member-avatar member-avatar-art ${size}`} data-avatar-frame={frame} aria-hidden="true">
-      <Image src={illustration.src} width={256} height={256} alt="" unoptimized onError={() => setFailedSrc(illustration.src)} />
+      <FadeImage src={illustration.src} width={256} height={256} alt="" unoptimized onError={() => setFailedSrc(illustration.src)} />
     </span>;
   }
 
