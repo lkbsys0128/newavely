@@ -148,6 +148,25 @@ export async function checkLegacyPwa(browser, origin = base) {
     await addsOne(page.locator('button[data-tone][class*="_preset"]').first(), 'button[aria-label^="파트 편집"]');
     await addsOne(button("곡 추가"), 'form ol[class*="_songs"] > li');
 
+    await open("/worship/preview?team=music&view=team&draft=1", "main");
+    await button("콘티 편집").tap();
+    const response = page.getByRole("combobox", { name: "결단 찬양", exact: true });
+    await response.selectOption({ label: "1. 예시 곡 A (G)" });
+    const tracks = page.locator('form ol[class*="_songs"] > li');
+    assert.equal(await tracks.count(), 3);
+    assert.equal(await tracks.last().getByLabel("3. 결단 찬양").inputValue(), "예시 곡 A");
+    await tracks.last().getByLabel("키", { exact: true }).fill("D");
+    assert.equal(await tracks.first().getByLabel("키", { exact: true }).inputValue(), "G");
+    await button("초안 저장").tap();
+    await page.getByText("결단 찬양", { exact: true }).waitFor();
+    await button("콘티 편집").tap();
+    page.once("dialog", dialog => dialog.accept());
+    await response.selectOption({ label: "2. 기존 예시 곡 (D)" });
+    assert.equal(await tracks.count(), 3);
+    assert.equal(await tracks.last().getByLabel("3. 결단 찬양").inputValue(), "기존 예시 곡");
+    await button("콘티 확정").tap();
+    await button("콘티 다시 편집").waitFor();
+
     await open(preview + "bulletin&edit=1", ".bulletin-management summary");
     await page.locator(".bulletin-management summary").first().tap();
     await button("만들기").tap();

@@ -2,6 +2,10 @@ import type { Task } from "./weekly-worship";
 import type { WorshipPartLyrics } from "./worship-song-flow";
 
 export const worshipSongLimit = 20;
+export const worshipTitleLimit = 120;
+// Keep the stored marker shared with the cue sheet, bulletin and archive SQL.
+const responsePrefix = "설교 후 찬양: ";
+export const responseTitleLimit = worshipTitleLimit - responsePrefix.length;
 export type WorshipSong = {
   title: string; key: string; flow: string; scoreUrl: string; referenceUrl: string; partLyrics?: WorshipPartLyrics[];
 };
@@ -31,4 +35,18 @@ export function isNativeWorshipMusic(task?: Pick<Task, "basis">) {
 // The same song can appear again with a different arrangement after the sermon.
 export function worshipSongTitle(title: string) {
   return title.replace(/^설교\s*후\s*찬양\s*[:：]\s*/, "");
+}
+
+export function isResponseSong(song: WorshipSong) {
+  const title = song.title.trim();
+  return worshipSongTitle(title) !== title;
+}
+
+export function copyResponseSong(song: WorshipSong): WorshipSong | null {
+  const title = song.title.trim();
+  if (!title || title.length > responseTitleLimit || isResponseSong(song)) return null;
+  return {
+    ...song, title: responsePrefix + title,
+    ...(song.partLyrics && { partLyrics: song.partLyrics.map(part => ({ ...part })) }),
+  };
 }

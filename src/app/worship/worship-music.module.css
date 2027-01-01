@@ -79,7 +79,22 @@
 .headerTitle .copy > span { flex-basis: 100%; }
 .copy > span:empty { display: none; }
 .fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 10px; }
-.fieldset > button { justify-self: start; }
+.addSongs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.addSongs select {
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding-inline: 12px 34px;
+  color: var(--accent);
+  font-size: .875rem;
+  font-weight: var(--font-weight-ui);
+  text-overflow: ellipsis;
+}
+.addSongs select:disabled { color: var(--secondary-ink); }
+.responseTitle { color: var(--accent); font-weight: var(--font-weight-ui); }
+.responseNotice { font-size: .875rem; color: var(--secondary-ink); overflow-wrap: anywhere; }
+.responseNotice:empty { display: none; }
 .fieldset label { display: grid; gap: 4px; min-width: 0; font-size: .875rem; }
 .fieldset input, .fieldset textarea, .copy textarea {
   min-width: 0;
