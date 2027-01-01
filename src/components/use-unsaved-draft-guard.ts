@@ -3,6 +3,12 @@
 import { useLayoutEffect } from "react";
 import { holdPwaUpdate } from "@/lib/pwa-update";
 
+declare global {
+  interface Window {
+    __newavelyDraftPopstate?: (event: PopStateEvent) => void;
+  }
+}
+
 function page(url: URL) {
   return url.origin + url.pathname + url.search;
 }
@@ -59,12 +65,12 @@ function watchDraftNavigation() {
   };
   window.addEventListener("beforeunload", unload);
   window.addEventListener("hashchange", rememberHash);
-  window.addEventListener("popstate", traverse, true);
+  window.__newavelyDraftPopstate = traverse;
   document.addEventListener("click", click, true);
   return () => {
     window.removeEventListener("beforeunload", unload);
     window.removeEventListener("hashchange", rememberHash);
-    window.removeEventListener("popstate", traverse, true);
+    if (window.__newavelyDraftPopstate === traverse) delete window.__newavelyDraftPopstate;
     document.removeEventListener("click", click, true);
   };
 }

@@ -70,6 +70,19 @@ export async function checkP5Accessibility(browser, { base, localOnly }) {
     await page.locator("a.brand:visible").first().click();
     await page.waitForURL(url => url.pathname === "/");
     assert.equal(decisions, 2, "Confirmed departure must navigate");
+    // Return to the planner, edit again, then exercise a real same-document
+    // history traversal. Next must not unmount the draft before the decision.
+    await page.goBack();
+    await page.getByRole("button", { name: "Copy live groups", exact: true }).filter({ visible: true }).first().click();
+    await page.locator('[data-pwa-blocked="true"]:visible').first().waitFor();
+    accept = false;
+    const forwardDialog = page.waitForEvent("dialog", { predicate: dialog => dialog.type() === "confirm" });
+    await page.evaluate(() => history.forward());
+    await forwardDialog;
+    await page.waitForURL(original);
+    assert.equal(decisions, 3, "History traversal must present one confirmation");
+    assert.ok(await page.locator('[data-pwa-blocked="true"]:visible').first().isVisible(), "Cancel keeps the dirty editor mounted");
+    accept = true;
     await page.goto(base + "/design-preview?view=groups", { waitUntil: "domcontentloaded" });
     const range = page.locator('[class*="period"] select:visible').first();
     await range.waitFor();
@@ -86,14 +99,14 @@ export async function checkP5Accessibility(browser, { base, localOnly }) {
     accept = false;
     const scriptUrl = page.url();
     await page.locator("a.brand:visible").first().click();
-    assert.equal(decisions, 3, "Script draft must present one confirmation");
+    assert.equal(decisions, 4, "Script draft must present one confirmation");
     assert.equal(page.url(), scriptUrl);
     assert.equal(await script.inputValue(), updated, "Cancel preserves typed script");
     accept = true;
     await page.locator("a.brand:visible").first().click();
     await page.waitForURL(url => url.pathname === "/");
-    assert.equal(decisions, 4);
-    console.log("P5: language switching, saved text scaling, compact dates, touch targets and unsaved planner/script navigation passed.");
+    assert.equal(decisions, 5);
+    console.log("P5: language switching, saved text scaling, compact dates, touch targets and unsaved planner/script and history navigation passed.");
   } finally {
     await context.close();
   }
