@@ -11,7 +11,7 @@ export function worshipLyricSections(song: WorshipSongExport) {
   });
 }
 
-export function worshipSongTextFile(song: WorshipSongExport, index: number) {
+export function worshipSongTextFile(song: WorshipSongExport, index: number, separator = " - ") {
   const sections = worshipLyricSections(song).map(({ label, text }) => `[${label}]\n${text}`);
   if (!sections.length) return null;
 
@@ -19,5 +19,5 @@ export function worshipSongTextFile(song: WorshipSongExport, index: number) {
     .join("").replace(/[<>:"/\\|?*]/g, " ").replace(/\s+/g, " ")
     .trim().replace(/\.+$/, "").trimEnd();
   const position = String(index + 1).padStart(2, "0");
-  return { filename: `${position}${title ? " - " + title : ""}.txt`, text: sections.join("\n\n") + "\n" };
+  return { filename: `${position}${title ? separator + title : ""}.txt`, text: sections.join("\n\n") + "\n" };
 }

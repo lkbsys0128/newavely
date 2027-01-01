@@ -3,8 +3,8 @@ const crc = Uint32Array.from({length:256}, (_, i) => {
   return i;
 });
 
-// Store already compressed PNGs as UTF-8 entries. This avoids uploading the archive.
-export function pngZip(files: { name:string; data:ArrayBuffer }[]) {
+// Store entries with UTF-8 filenames locally, without uploading the archive.
+export function storedZip(files: { name:string; data:ArrayBuffer }[]) {
   const body: BlobPart[] = [], index: BlobPart[] = [];
   let offset=0, length=0;
   for (const file of files) {
