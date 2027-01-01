@@ -59,15 +59,6 @@
   overflow-wrap: anywhere;
 }
 
-.apply.apply {
-  padding: 8px 12px;
-  min-height: 44px;
-  border-radius: var(--radius-control);
-  overflow-wrap: anywhere;
-}
-
-.apply.apply:is(:hover, :active) { background: var(--interaction-hover); }
-
 .target {
   scroll-margin-top: calc(88px + env(safe-area-inset-top));
   outline-offset: 4px;

@@ -1,5 +1,6 @@
 "use client";
 
+import { MemberName } from "@/components/member-name";
 import { useId, useRef, useState } from "react";
 import { CalendarCheck, Check, Heart, X } from "lucide-react";
 import type { Actor } from "@/lib/member-space";
@@ -131,7 +132,7 @@ export function PrayerAttendance({ actor, prayer, inline = false, dateSelected =
           {!item.roster.length && <p>{t("mxNoRecords")}</p>}
           {item.roster.map((person) => (
             <div className="mx-tools" key={person.id}>
-              <span>{personLabel(person)}{person.selfReported && <small>{t("mxPrayerSelfRecorded")}</small>}</span>
+              <span><MemberName id={person.id} name={person.name} />{person.group && " · " + person.group}{person.selfReported && <small>{t("mxPrayerSelfRecorded")}</small>}</span>
               {item.canRecord && person.id !== actor.member && person.selfReported && (
                 <button type="button" disabled={mutation.busy}
                   aria-label={`${personLabel(person)} · ${t("mxAddAttendee")}`} onClick={() => confirmAttendee(person)}>
@@ -159,7 +160,7 @@ export function PrayerAttendance({ actor, prayer, inline = false, dateSelected =
             choose={(person) => change("prayer_attendance_grant", person, t("mxPrayerAttendanceGranted"))} />
           {item.delegates?.map((person) => (
             <div className="mx-tools" key={person.id}>
-              <span>{personLabel(person)}</span>
+              <span><MemberName id={person.id} name={person.name} />{person.group && " · " + person.group}</span>
               <button type="button" disabled={mutation.busy} onClick={() => {
                 if (confirm(`${personLabel(person)}\n${t("mxPrayerAttendanceRevokeAsk")}`)) {
                   change("prayer_attendance_revoke", person, t("mxPrayerAttendanceRevoked"));
@@ -211,7 +212,7 @@ function PersonMatches({ actor, prayer, purpose, busy, selected, choose, query }
     const marked = selected?.some((entry) => entry.id === person.id && !entry.selfReported);
     return (
       <div className="mx-tools" key={person.id}>
-        <span>{personLabel(person)}</span>
+        <span><MemberName id={person.id} name={person.name} />{person.group && " · " + person.group}</span>
         {marked ? <small>{t("mxConfirmed")}</small> : (
           <button type="button" disabled={busy} aria-label={`${personLabel(person)} · ${t(purpose === "attendance" ? "mxAddAttendee" : "mxPrayerAttendanceGrant")}`} onClick={() => choose(person)}>
             {purpose === "attendance" && <Check size={16} aria-hidden />}

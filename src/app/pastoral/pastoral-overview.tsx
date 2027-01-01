@@ -1,5 +1,6 @@
 "use client";
 
+import { MemberName } from "@/components/member-name";
 import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { useState } from "react";
@@ -34,7 +35,7 @@ function MemberCare({ lists }: { lists: CareLists }) {
     {people.length ? <ul className={css.list}>
       {people.slice(0, expanded ? undefined : previewSize).map(person => <li key={person.id}>
         <Link prefetch={false} href={`/members/${person.id}`} className={css.row}>
-          <span className={css.person}><strong>{person.name}</strong><small>{person.group || t("atUnassigned")}</small></span>
+          <span className={css.person}><strong><MemberName inline id={person.id} name={person.name} /></strong><small>{person.group || t("atUnassigned")}</small></span>
           {person.dates.length > 0 && <small className={css.dates}>
             {person.dates.map(date => dateFormat.format(new Date(date))).join(" · ")}
           </small>}

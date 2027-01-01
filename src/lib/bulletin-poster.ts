@@ -1,3 +1,4 @@
+import { suggest } from "../app/worship/announcements/slide-series";
 import type { BulletinRow } from "./bulletin-content";
 import { translatedBulletinRow } from "./bulletin-translation";
 
@@ -67,4 +68,19 @@ export function bulletinCard(source: BulletinRow, locale: "ko" | "en") {
     }
   }
   return result(plain);
+}
+
+// Alternate a landscape print with a pair of different sizes. A lone print
+// always fills the available space without changing the priority order.
+export function bulletinPrint(index: number, count: number, subject: string) {
+  const layout = index % 3 === 0 || (index % 3 === 1 && index === count - 1)
+    ? "wide" : index % 6 === 1 || index % 6 === 5 ? "snapshot" : "portrait";
+  const theme = suggest(subject);
+  const asset = theme === "notice" ? ["sky", "print/letter", "letter", "print/sky"][index % 4]
+    : (theme === "table" || theme === "group") && layout !== "wide" ? "group"
+    : ["letter", "sky", "desk"].includes(theme) ? theme : "print/" + theme;
+  const focus = asset === "group" || asset === "desk" ? "0%"
+    : ["mission", "giving"].includes(theme) ? "20%"
+    : ["course", "recruit", "night"].includes(theme) ? "85%" : "50%";
+  return { layout, asset, focus };
 }

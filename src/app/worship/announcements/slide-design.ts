@@ -1,4 +1,7 @@
-import { editions, editionFor, editionNames, editionRegions, isEdition } from "./slide-series";
+import { getArt } from "./art-catalog";
+import { artRegions, artContrast } from "./art-layout";
+import { freeRegions, type Frame } from "./free-layout";
+import { editions, suggest, editionNames, editionRegions, isEdition } from "./slide-series";
 import { alternateRegions, paintAlternate, type Composition } from "./slide-variants";
 import { posterRegions, posterFaces, paintPoster } from "./slide-posters";
 import type { AnnouncementRow } from "@/lib/announcements";
@@ -16,28 +19,14 @@ export const themes = {
 } as const;
 export type Theme = keyof typeof themes;
 export type Slide = {
+  artId?: number; frame?: Frame; finished?: string; miri?: string;
   title: string; body: string; theme: Theme; url: string;
   posterDay?: string; composition?: Composition; photo?: string;
+  typography?: "bulletin";
   phase: "start" | "end"; review: boolean; checked: boolean;
 };
 
-export function suggest(title: string, category = ""): Theme {
-  const edition = editionFor(title);
-  if (edition) return edition;
-  const s = (title + " " + category).normalize("NFKC").replace(/\s+/g, "").toLowerCase();
-  if (/새가족|새신자|newcomer/.test(s)) {
-    if (/만찬/.test(s)) return "group";
-    return /환영|소개|수료|welcome/.test(s) ? "flowers" : "desk";
-  }
-  if (/송별|전출|타주이주|마지막인사|인사드|팀장.*인사|감사인사|축복|farewell/.test(s)) return "letter";
-  if (/예배환영|환영인사|welcometo|^환영|^welcome/.test(s)) return "sky";
-  if (/순개편|순배정|순편성|순모임|친교|소그룹|smallgroup/.test(s)) return "group";
-  if (/mt|수련회|수양회|캠프|아웃팅|retreat/.test(s)) return "trip";
-  if (/기도회|예배|송구영신|성찬|부활절|worship|prayer/.test(s)) return "night";
-  if (/생일|축하|결혼|birthday/.test(s)) return "flowers";
-  if (/감사|간식|thanks/.test(s)) return "letter";
-  return "notice";
-}
+export { suggest };
 
 export function qrTarget(value: string) {
   try {
@@ -101,7 +90,7 @@ const families = {
   body: "NWBody", bold: "NWBody", serif: "NWSerif", round: "NWRound", italic: "NWItalic", poster: "NWPoster",
 };
 export type Face = keyof typeof faces;
-const font = (face: Face, size: number) => faces[face] + " " + size + "px " + families[face];
+export const font = (face: Face, size: number) => faces[face] + " " + size + "px " + families[face];
 const extraFace: Partial<Record<Theme, Face[]>> = {
   sky: ["italic"], desk: ["round"], night: ["italic", "serif"],
   trip: ["poster"], group: ["italic","serif"], letter: ["italic","serif"],
@@ -135,6 +124,7 @@ export function screenSlide(slide: Slide): Slide {
 
 const cream = "#fffbee", pine = "#104938", navy = "#0b1a59";
 export type Region = {
+  ornament?: "stamp" | "rule" | "italic";
   text: string; x: number; y: number; width: number; height: number;
   max: number; min: number; face: Face; color: string; tracking: number; centered: boolean;
 };
@@ -340,10 +330,12 @@ function balance(text: string, lines: string[], measure: (s: string) => number) 
   return best;
 }
 
-function fit(ctx: Context, box: Region) {
+function fit(ctx: Context, box: Region, typography?: Slide["typography"]) {
   const { text, width, height, face, min, tracking } = box;
   for (let size = box.max; ; size = Math.max(min, size - 3)) {
-    const family = font(face, size) + ", NWBody, sans-serif";
+    const family = typography === "bulletin"
+      ? `${face === "body" ? 400 : 700} ${size}px BulletinSans, sans-serif`
+      : font(face, size) + ", NWBody, sans-serif";
     const spacing = size * tracking + "px";
     ctx.font = family;
     ctx.letterSpacing = spacing;
@@ -366,22 +358,31 @@ function fit(ctx: Context, box: Region) {
           y: box.y + dy + ((m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) || 0) / 2,
         };
       });
-      if (positions.every(p => p.fits)) return { family, spacing, color: box.color, positions };
+      if (positions.every(p => p.fits)) return { family, spacing, color: box.color, positions, ornament:box.ornament, center:box.y };
     }
     if (size === min) return null;
   }
 }
 
-export function layout(ctx: Context, slide: Slide, sanctuary = false) {
-  const { title, body } = slide;
-  if (!title.trim() || !body.trim() || title.length > 120 || body.length > 600) return null;
-  const { boxes, qr } = slide.composition && slide.composition !== "print" ? alternateRegions(slide, sanctuary)
+function textRegions(slide:Slide,sanctuary:boolean) {
+  if (slide.frame) return freeRegions(slide);
+  const art = slide.artId && getArt(slide.artId);
+  if (art && (!slide.composition || slide.composition === "print")) return artRegions(slide,art,sanctuary);
+  return slide.composition && slide.composition !== "print" ? alternateRegions(slide, sanctuary)
     : isEdition(slide.theme) ? editionRegions(slide, slide.theme, sanctuary)
     : usesPoster(slide, sanctuary) ? posterRegions(slide)
     : sanctuary ? sanctuaryRegions(slide) : regions(slide);
+}
+
+export function layout(ctx: Context, slide: Slide, sanctuary = false) {
+  const { title, body } = slide;
+  if (title.length > 120 || body.length > (slide.frame ? 10000 : 600)) return null;
+  if (slide.frame ? !(title.trim() || body.trim()) : !title.trim() || !body.trim()) return null;
+  const { boxes, qr } = textRegions(slide,sanctuary);
   const parts = [];
   for (const box of boxes) {
-    const fitted = fit(ctx, box);
+    if (box.width <= 0 || box.height <= 0) return null;
+    const fitted = fit(ctx, box, slide.typography);
     if (!fitted) return null;
     parts.push(fitted);
   }
@@ -403,30 +404,71 @@ function wave(ctx: Context) {
 }
 
 // The preview and PNG share this exact 1920 × 1080 drawing pass.
-export function drawSlide(ctx: Context, slide: Slide, art?: HTMLImageElement, qr?: CanvasImageSource, sanctuary = false) {
+export function drawSlide(ctx: Context, slide: Slide, art?: HTMLImageElement, qr?: CanvasImageSource, sanctuary = false, preview = false) {
   const block = layout(ctx, slide, sanctuary);
-  if (!block) return false;
-  if ((needsArt(slide.theme) && !art) || (slide.url && !qr)) throw Error("asset");
+  if (!block && !preview) return false;
+  const design = slide.artId && getArt(slide.artId);
+  if ((!art && (design ? design.id !== 100 : needsArt(slide.theme))) || (slide.url && !qr)) throw Error("asset");
   ctx.save();
   const alternate = slide.composition && slide.composition !== "print";
   if (alternate) paintAlternate(ctx, slide, art);
-  else if (art && usesPoster(slide, sanctuary)) paintPoster(ctx, slide, art);
+  else if (design) {
+    if (art) {
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(art, 0, 0, 1920, 1080);
+      if (!slide.frame) artContrast(ctx, design, sanctuary);
+    } else wave(ctx);
+  }
+  else if (art && !slide.frame && usesPoster(slide, sanctuary)) paintPoster(ctx, slide, art);
   else if (art) ctx.drawImage(art, 0, 0, 1920, 1080);
   else wave(ctx);
-  if (sanctuary && !alternate && !isEdition(slide.theme)) projectionContrast(ctx, slide.theme, art);
+  if (slide.frame?.light) {
+    ctx.save();
+    ctx.globalAlpha = Math.abs(slide.frame.light) / 100;
+    ctx.fillStyle = slide.frame.light < 0 ? "#081425" : "#fffcf5";
+    ctx.fillRect(0,0,1920,1080);
+    ctx.restore();
+  } else if (!design && !slide.frame && sanctuary && !alternate && !isEdition(slide.theme)) projectionContrast(ctx, slide.theme, art);
+  // Show the blocks that still fit while editing. Never export a partial slide.
+  const visible = block ?? (() => {
+    const { boxes, qr } = textRegions(slide,sanctuary);
+    const parts = boxes.flatMap(box => {
+      const part = box.width > 0 && box.height > 0 && fit(ctx,box);
+      return part ? [part] : [];
+    });
+    return {parts,qr};
+  })();
   ctx.textBaseline = "alphabetic";
   ctx.textAlign = "left";
-  for (const part of block.parts) {
+  for (const part of visible.parts) {
     ctx.font = part.family;
     ctx.letterSpacing = part.spacing;
     ctx.fillStyle = part.color;
-    for (const { line, x, y } of part.positions) ctx.fillText(line, x, y);
+    for (const { line, x, y } of part.positions) {
+      if (part.ornament === "stamp" && part.positions.length === 1) {
+        const width = ctx.measureText(line).width;
+        ctx.save();
+        ctx.translate(x + width/2, part.center);
+        ctx.rotate(-.04);
+        ctx.fillRect(-width/2-21,-31,width+42,62);
+        ctx.fillStyle = ["#FFF7E5","#FFE5A0","#FFD9E9"].includes(part.color) ? "#102348" : "#FFF7E5";
+        ctx.fillText(line,-width/2,y-part.center);
+        ctx.restore();
+      } else {
+        if (part.ornament === "rule" && part.positions.length === 1) {
+          const end = x + ctx.measureText(line).width;
+          if (end < 1730) ctx.fillRect(end+20,part.center-2,78,4);
+          if (x > 230) ctx.fillRect(x-98,part.center-2,78,4);
+        }
+        ctx.fillText(line,x,y);
+      }
+    }
   }
   if (qr && slide.url) {
-    const [x, y, size] = block.qr;
+    const [x, y, size] = visible.qr;
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(qr, x, y, size, size);
   }
   ctx.restore();
-  return true;
+  return !!block;
 }

@@ -652,7 +652,7 @@ export async function getAuditLogs(supabase: SupabaseClient, filters = defaultAu
     }
   }
 
-  const memberSummaryById = new Map<string, string>();
+  const memberSummaryById = new Map<string, AuditLog["memberSummaries"][number]>();
   if (memberIds.size > 0) {
     const { data: members, error: membersError } = await supabase
       .from("members")
@@ -663,7 +663,9 @@ export async function getAuditLogs(supabase: SupabaseClient, filters = defaultAu
 
     for (const member of (members ?? []) as DbAuditMemberSummary[]) {
       const group = Array.isArray(member.groups) ? member.groups[0] : member.groups;
-      memberSummaryById.set(member.id, `${member.name ?? "이름 없음"} · ${group?.name ?? "미배정"}`);
+      memberSummaryById.set(member.id, member.name
+        ? { id: member.id, name: member.name, group: group?.name ?? "미배정" }
+        : `이름 없음 · ${group?.name ?? "미배정"}`);
     }
   }
 

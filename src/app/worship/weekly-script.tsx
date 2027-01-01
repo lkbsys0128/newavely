@@ -5,7 +5,7 @@ import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
 import type { Update, Week } from "@/lib/weekly-worship";
 import { adsConfirmed, canDraftFromSheet, canPrepareScript, scriptSource, type Notice } from "@/lib/worship-materials";
-import { draftFromAnnouncements, hostFields, incomplete, type Host } from "@/lib/worship-mc";
+import { draftFromAnnouncements, hostFields, incomplete, sermonGreetingPlaceholder, hasSermon, type Host } from "@/lib/worship-mc";
 import { preparePendingScript } from "./prepare-script";
 import { hostDraft } from "./actions";
 import { ScriptText } from "./script-reader";
@@ -78,7 +78,7 @@ export function WeeklyScript({week,draft,current,preview,reload,edit,compare,ai}
     {ai}
     <details className={css.materialTools} open={!confirmed || !!previous}>
       <summary>{t("mcBasic")}</summary>
-      {confirmed && incomplete.test(reading.text) ? <p role="alert">{t("mcCheckOriginal")}</p> :
+      {confirmed && incomplete.test(hasSermon(reading.host) ? reading.text : reading.text.replace(sermonGreetingPlaceholder,"")) ? <p role="alert">{t("mcCheckOriginal")}</p> :
         <button type="button" className={css.hostAction} onClick={()=>changed ? compare(reading) : edit(reading)}>
           {changed ? t("mcCompare") : previous ? (ko?"현재 문구로 최신 광고 확인":"Confirm matching copy") : t("mcUseBasic")}
         </button>}

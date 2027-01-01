@@ -1,5 +1,5 @@
 import { introduce } from "../../agent/newavely-worship-host/scripts/reading";
-import { divider, draftFromAnnouncements, hostFields, incomplete, isItem, sameFacts, scriptIssue, updateGreeting, type Host } from "./worship-mc";
+import { divider, draftFromAnnouncements, hostFields, hasSermon, incomplete, isItem, sameFacts, scriptDraftIssue, updateGreeting, type Host } from "./worship-mc";
 import { announcementRosters } from "./worship-rosters";
 import { polishCandidates, polishSources, privacyCheck, scheduleAndLinks } from "./worship-mc-polish";
 import type { Notice } from "./worship-materials";
@@ -21,7 +21,7 @@ function preservesDetails(source:string,spoken:string) {
 
 // Every input line comes from the verified snapshot. Neither the caller's draft
 // nor the private portions of the ceremonial sections are included in the request.
-export function prepareScript(day:string,source:string,sermon:Pick<Host,"title"|"passage">,rows:Notice[],confirmed=true) {
+export function prepareScript(day:string,source:string,sermon:Pick<Host,"title"|"passage"> | null | undefined,rows:Notice[],confirmed=true) {
   const base=draftFromAnnouncements(rows,{...hostFields(day,sermon),source},"all","",confirmed);
   const {host,text}=base;
   const blocks=text.split("\n\n");
@@ -72,8 +72,9 @@ export function prepareScript(day:string,source:string,sermon:Pick<Host,"title"|
     }
   }
   items.sort((a,b)=>Number(a.id)-Number(b.id));
-  const input:ScriptInput={day,title:host.title,passage:host.passage,items};
-  return {base,input,introductions,protectedHost,confirmed};
+  const sermonReady=hasSermon(host);
+  const input:ScriptInput={day,title:sermonReady?host.title:"",passage:sermonReady?host.passage:"",items};
+  return {base,input,introductions,protectedHost,confirmed,sermonReady};
 }
 
 type Plan = ReturnType<typeof prepareScript>;
@@ -98,6 +99,12 @@ function checkLine(row:Line, spoken:string, privateSpeech:(text:string)=>boolean
   }
 }
 
+export function validGreetingTopic(greeting:string,title:string,privateSpeech:(text:string)=>boolean) {
+  return !!greeting && greeting.length<=100 && /[가-힣]/.test(greeting) &&
+    !/[\n"'“”‘’]|인사 나누|양옆|https?:|@|\d/.test(greeting) && !invalid.test(greeting) &&
+    !incomplete.test(greeting) && !privateSpeech(greeting) && !(title.length>=6 && greeting.includes(title));
+}
+
 // Start a retry with the verified paragraphs only. A second response cannot
 // replace a passing paragraph, even if it includes that paragraph's ID.
 export function reviewScriptReply(plan:Plan,reply:ScriptResponse,previous?:Review,overwrite=false):Review {
@@ -105,12 +112,10 @@ export function reviewScriptReply(plan:Plan,reply:ScriptResponse,previous?:Revie
   const original=base.text.split("\n\n");
   const protect=privacyCheck(plan.protectedHost);
   const privateSpeech=(s:string)=>protect(s.replace(/하나님|주님|예수님|성도님들?/g,""));
-  const review:Review={blocks:new Map(previous?.blocks),greeting:previous?.greeting,issues:[]};
+  const review:Review={blocks:new Map(previous?.blocks),greeting:plan.sermonReady?previous?.greeting:undefined,issues:[]};
   const greeting=reply.greeting.trim();
-  if (!review.greeting) {
-    if (reply.warnings.length || !greeting || greeting.length>100 || !/[가-힣]/.test(greeting) ||
-        /[\n"'“”‘’]|인사 나누|양옆|https?:|@|\d/.test(greeting) || invalid.test(greeting) ||
-        privateSpeech(greeting) || (greeting.includes(input.title) && input.title.length>=6)) {
+  if (plan.sermonReady && !review.greeting) {
+    if (reply.warnings.length || !validGreetingTopic(greeting,input.title,privateSpeech)) {
       review.issues.push({index:1,reason:reply.warnings.length?"mcUncertainLine":"mcInvalidLine"});
     } else review.greeting=greeting;
   }
@@ -137,11 +142,11 @@ export function reviewScriptReply(plan:Plan,reply:ScriptResponse,previous?:Revie
 
 export function assembleScript(plan:Plan,review:Review,rows:Notice[] | undefined) {
   const {base}=plan;
-  const host={...base.host,greeting:review.greeting ?? base.host.greeting};
+  const host={...base.host,greeting:plan.sermonReady ? review.greeting ?? base.host.greeting : ""};
   const blocks=base.text.split("\n\n");
   for (const [index,block] of review.blocks) blocks[index]=block;
   const text=updateGreeting(blocks.join("\n\n"),base.host,host);
-  if (plan.confirmed ? scriptIssue(host,text,rows) :
+  if (plan.confirmed ? scriptDraftIssue(host,text,rows) :
       (!text.startsWith("할렐루야!") || !text.trim() || text.length>30000 ||
        blocks.length!==base.text.split("\n\n").length)) return null;
   // Pending drafts deliberately retain [확인 필요] placeholders. Only the

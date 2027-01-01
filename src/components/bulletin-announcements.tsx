@@ -1,5 +1,6 @@
 "use client";
 
+import { MemberNames } from "@/components/member-name";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { ChevronLeft, ChevronRight, Clock3, ExternalLink, Pin, X, ZoomIn, ZoomOut } from "lucide-react";
 import { PageShare } from "@/components/prayer-share";
@@ -9,7 +10,8 @@ import { announcementStatus, groupAnnouncements, validAnnouncementDate } from "@
 import { pacificCalendarToday } from "@/lib/bulletin-calendar";
 import { validPlan, customPoster } from "@/lib/poster-plan";
 import { announcementHash, linkedAnnouncement } from "@/lib/bulletin-tabs";
-import { bulletinCard } from "@/lib/bulletin-poster";
+import Image from "next/image";
+import { bulletinCard, bulletinPrint } from "@/lib/bulletin-poster";
 import styles from "./bulletin-announcements.module.css";
 
 type View = "posters" | "list";
@@ -33,14 +35,19 @@ function BulletinImage({ src, title, onError }: { src: string; title: string; on
     referrerPolicy="no-referrer" onError={onError} />;
 }
 
+function posterSource(row: BulletinRow, day: string) {
+  const plan = validPlan(row.poster) && row.poster.day === day &&
+    (!row.poster.background || customPoster(row)) ? row.poster : undefined;
+  const image = !customPoster(row) && safeBulletinUrl(row.image, true);
+  return { plan, image };
+}
+
 function Artwork({ card, day, large = false }: { card: Card; day: string; large?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
   const { art: { title, body }, subject, row } = card;
-  const plan = validPlan(row.poster) && row.poster.day === day &&
-    (!row.poster.background || customPoster(row)) ? row.poster : undefined;
-  const image = !customPoster(row) && safeBulletinUrl(row.image, true);
+  const { plan, image } = posterSource(row, day);
   useEffect(() => {
     const node = canvas.current;
     if (!node || failed || image) return;
@@ -129,11 +136,11 @@ function Status({ row, today }: { row: BulletinRow; today: string }) {
   </span>;
 }
 
-function FullText({ row }: { row: BulletinRow }) {
+function FullText({ row, memberProfiles = false }: { row: BulletinRow; memberProfiles?: boolean }) {
   const { t } = useLanguage();
   const url = safeBulletinUrl(row.url);
   return <>
-    {row.person && <p className={styles.person}>{row.person}</p>}
+    {row.person && <p className={styles.person}>{memberProfiles ? <MemberNames names={row.person} freeText /> : row.person}</p>}
     {row.body && <p className={styles.body}>{row.body}</p>}
     {url && <a className={styles.cta} href={url} target="_blank" rel="noopener noreferrer">
       {row.linkLabel?.trim() || t("bulletinAnnouncementDetails")}<ExternalLink size={16} aria-hidden />
@@ -141,8 +148,8 @@ function FullText({ row }: { row: BulletinRow }) {
   </>;
 }
 
-export function BulletinAnnouncements({ rows, date, sharePublished = false, active = true, followLinks = false }: {
-  rows: BulletinRow[]; date?: string; sharePublished?: boolean; active?: boolean; followLinks?: boolean;
+export function BulletinAnnouncements({ rows, date, memberProfiles = false, sharePublished = false, active = true, followLinks = false }: {
+  rows: BulletinRow[]; date?: string; memberProfiles?: boolean; sharePublished?: boolean; active?: boolean; followLinks?: boolean;
 }) {
   const { t, locale } = useLanguage();
   const ko = locale === "ko";
@@ -222,12 +229,18 @@ export function BulletinAnnouncements({ rows, date, sharePublished = false, acti
     return <section className={styles.group} aria-label={title}>
       {!posters && <h3>{title} <span>{items.length}</span></h3>}
       <div className={posters ? styles.grid : styles.list}>
-        {items.map(source => {
+        {items.map((source, position) => {
           const item = bulletinCard(source, locale);
-          return <article key={source.id} className={styles.item}>
+          const print = posters && active ? bulletinPrint(position, items.length, item.subject) : null;
+          const { plan, image } = posterSource(item.row, day);
+          return <article key={source.id} className={styles.item} data-layout={print?.layout}>
             <button type="button" className={styles.open} aria-haspopup="dialog" data-tab-swipe=""
               onClick={() => select(source)}>
-              {posters && active && <Artwork key={artKey(item)} card={item} day={day} />}
+              {print && (plan || image ? <Artwork key={artKey(item)} card={item} day={day} /> :
+                <span className={styles.scene} data-scene={print.asset}>
+                  <Image unoptimized loading={position === 0 ? "eager" : "lazy"} src={`/newave/slides/${print.asset}.webp`}
+                    width={960} height={540} alt="" style={{ objectPosition: print.focus }} />
+                </span>)}
               <span className={styles.caption}>
                 <span className={styles.copy}>
                   <Status row={item.row} today={today} />
@@ -275,7 +288,7 @@ export function BulletinAnnouncements({ rows, date, sharePublished = false, acti
         <div className={styles.content} aria-live="polite">
           <Status row={row} today={today} />
           <h4 id={heading}>{row.title}</h4>
-          <FullText row={row} />
+          <FullText row={row} memberProfiles={memberProfiles} />
           <div className={styles.actions}>
             {share(row)}
             <button type="button" aria-label={ko ? "이전 광고" : "Previous announcement"} disabled={!index} onClick={() => select(ordered[index-1])}><ChevronLeft size={20} aria-hidden /></button>

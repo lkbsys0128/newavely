@@ -13,6 +13,7 @@ import { useLanguage } from "@/components/language-provider";
 import { MemberStatusBoard } from "@/components/member-status-board";
 import { HomeScreenInstallGuide } from "@/components/member-space/navigation";
 import { HomeRecommendation } from "./home-recommendation";
+import { DailyPostcard } from "./postcards/daily-postcard";
 import { homeRecommendation, type RecommendationSource } from "@/lib/home-recommendation";
 import { WeeklyWave } from "./weekly-wave";
 import { BulletinLandscape } from "./bulletin-landscape";
@@ -88,6 +89,10 @@ export function CommunityHome({
         <WidgetSettings {...settings} />
       </header>
       <div className={styles.overview}>
+        {visible("recommendation") && <DailyPostcard today={today}>
+          {recommendation && <HomeRecommendation item={recommendation} />}
+        </DailyPostcard>}
+
         <Link className={styles.edition} href={bulletinHref} prefetch={false}>
           <BulletinLandscape />
           <WaveLine />
@@ -104,8 +109,6 @@ export function CommunityHome({
         <HomeScreenInstallGuide />
 
         {edition && announcements.length > 0 && <WeeklyWave day={edition.date} items={announcements} bulletinHref={bulletinHref} />}
-
-        {recommendation && <HomeRecommendation item={recommendation} />}
 
         {(showAgenda || showBirthdays) && <div className={styles.dates} data-pair={showAgenda && showBirthdays}>
           {showAgenda && <section className={styles.agenda} aria-labelledby="home-agenda-title">

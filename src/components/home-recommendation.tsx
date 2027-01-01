@@ -24,7 +24,7 @@ export function HomeRecommendation({ item, onActivate }: {
   const content = <>
     <Icon size={21} strokeWidth={1.7} aria-hidden />
     <span>
-      <small>{t("homeRecommendation")}</small>
+      <small>{t("homeWeeklyLink")}</small>
       <strong>{t(label)}</strong>
     </span>
     <ChevronRight size={18} aria-hidden />

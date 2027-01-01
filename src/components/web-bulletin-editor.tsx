@@ -9,7 +9,7 @@ import { BulletinTimeField } from "./bulletin-time-field";
 import { useRouter } from "next/navigation";
 import { ArrowUp, ArrowDown, Plus, Trash2, X, Eye, Pencil, Save, Send } from "lucide-react";
 import type { PublicLink } from "@/lib/public-links";
-import { prayerSlot, isResponseSongRow, responseSongRow, isScriptureRow, emptyBulletinContent, newBulletinRow, withCongregationLabel, type BulletinContent } from "@/lib/bulletin-content";
+import { bulletinStaffForDate, prayerSlot, isResponseSongRow, responseSongRow, isScriptureRow, emptyBulletinContent, newBulletinRow, withCongregationLabel, type BulletinContent } from "@/lib/bulletin-content";
 import type { Bulletin } from "@/lib/bulletin";
 import { PrayerBiblePicker } from "./prayer-bible-picker";
 import { BulletinAnnouncementSync } from "./bulletin-announcement-sync";
@@ -43,6 +43,7 @@ export function WebBulletinEditor({ manager = true, publishable = manager, sync 
   const [content, setContent] = useState<BulletinContent>(() => {
     const next = structuredClone(bulletin?.draft_content || bulletin?.content || emptyBulletinContent());
     next.sections[0].rows = next.sections[0].rows.map(row => prayerSlot(0, row) ? row : withCongregationLabel(row));
+    if (copy || !bulletin) next.sections[4].rows = bulletinStaffForDate(next.sections[4].rows, date, true);
     if (copy) {
       for (const row of next.sections[1].rows) {
         if (customPoster(row)) row.image = "";
@@ -123,7 +124,13 @@ export function WebBulletinEditor({ manager = true, publishable = manager, sync 
       <section className="web-bulletin-edit-section" hidden={activeSection !== -1}>
       <div className="bulletin-upload-fields"><label>주보 제목<input value={title} maxLength={120} onChange={e => { setModified(true); setTitle(e.target.value); }} /></label>
         <label>날짜<input type="date" value={date} disabled={generating} readOnly={Boolean(bulletin) && !copy} onChange={e => { setModified(true); const day = e.target.value;
-          if (roster?.names.length) setContent(old => applyPrayerRoster(old, day, roster, date));
+          setContent(old => {
+            const next = roster?.names.length ? applyPrayerRoster(old, day, roster, date) : structuredClone(old);
+            if (day && day.slice(0, 4) !== date.slice(0, 4)) {
+              next.sections[4].rows = bulletinStaffForDate(next.sections[4].rows, day, true);
+            }
+            return next;
+          });
           setDate(day); }} /></label>
         <BulletinTimeField label={locale === "ko" ? "예배 시간" : "Worship time"} value={content.time}
           onChange={time => update(next => { next.time = time; })} /></div>

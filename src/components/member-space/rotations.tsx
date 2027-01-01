@@ -1,5 +1,6 @@
 "use client";
 
+import { MemberName } from "@/components/member-name";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowLeftRight, ArrowUp, Bell, Check, ChevronLeft, ChevronRight, LockKeyhole, Plus, Search, UsersRound, X } from "lucide-react";
 import { CollectionHeading } from "../collection-heading";
@@ -90,7 +91,7 @@ function Schedule({ list, today, run, busy }: { list: Rotation; today: string; r
     <dl className={styles.pair}>
       {list.pair.map(({day,name},index) => <div key={day}>
         <dt>{rotationCaption(list, index, locale)} <time dateTime={day}>{day.slice(5).replace("-", "/")}</time></dt>
-        <dd>{name ?? (ko ? "연결 해제" : "Unlinked")}</dd>
+        <dd>{name ? <MemberName name={name} /> : (ko ? "연결 해제" : "Unlinked")}</dd>
       </div>)}
     </dl>
     <section className={styles.hero}>
@@ -118,7 +119,7 @@ function Schedule({ list, today, run, busy }: { list: Rotation; today: string; r
         const date = formatTurn(turn.day, locale);
         return <li key={turn.day} data-mine={me}>
           <time dateTime={turn.day}>{turn.day.slice(0,4) !== visible[0].day.slice(0,4) && turn.day.slice(0,4)+" "}{date}</time>
-          <strong>{name(turn.pos)}</strong>
+          <strong>{list.people[turn.pos-1].name ? <MemberName id={list.people[turn.pos-1].id} name={name(turn.pos)} /> : name(turn.pos)}</strong>
           {me && <span>{ko ? "나" : "Me"}</span>}
           <div className={styles.spacer} />
           {mine.length > 0 && others.length > 0 && available.includes(turn) && <button
@@ -145,7 +146,7 @@ function RequestQueue({ list, busy, run }: { list: Rotation; busy: boolean; run:
   const pair = (q: Rotation["requests"][number], after = false) => <div className={styles.requestDates}>
     {[q.requester, q.partner].map((pos,i) => <span key={pos}>
       <small>{ko ? i ? "상대방" : "요청자" : i ? "Partner" : "From"}</small>
-      <strong>{list.people[pos-1].name ?? (ko ? "연결 해제" : "Unlinked")}</strong>
+      <strong>{list.people[pos-1].name ? <MemberName id={list.people[pos-1].id} name={list.people[pos-1].name!} /> : (ko ? "연결 해제" : "Unlinked")}</strong>
       {formatTurn(i === Number(after) ? q.original : q.proposed,locale)}
     </span>)}
   </div>;
@@ -218,7 +219,7 @@ function QtCalendar({ list, today, available, onSwap }: {
         const content = <>
           {range.map(date => <time key={date} dateTime={date} data-adjacent={!inMonth(date)}
             aria-current={date === today ? "date" : undefined}>{Number(date.slice(-2))}</time>)}
-          {turn && <span>{name}{mine && (ko ? " · 나" : " · Me")}</span>}
+          {turn && <span>{name && list.people[turn.pos-1].name ? <MemberName id={list.people[turn.pos-1].id} inline={available.includes(turn)} name={name} /> : name}{mine && (ko ? " · 나" : " · Me")}</span>}
         </>;
         const cell = {
           style: { gridColumn: `${column+1} / span ${range.length}` },
@@ -269,7 +270,8 @@ function Exchange({ list, mine, others, start, run, close, busy }: {
   const ko = locale === "ko";
   const [first, setFirst] = useState(start.pos === list.mine ? start.day : mine[0].day);
   const [second, setSecond] = useState(start.pos !== list.mine ? start.day : others[0].day);
-  const partner = list.people[others.find(o => o.day === second)!.pos-1].name;
+  const other = list.people[others.find(o => o.day === second)!.pos-1];
+  const partner = other.name && <MemberName id={other.id} name={other.name} />;
   const options = (turns: Turn[]) => turns.map(turn => <option key={turn.day} value={turn.day}>
     {turn.day.slice(0,4)} · {formatTurn(turn.day, locale)} · {list.people[turn.pos-1].name}
   </option>);
@@ -282,8 +284,8 @@ function Exchange({ list, mine, others, start, run, close, busy }: {
       <strong>{ko ? "나" : "Me"} · {formatTurn(second, locale)}</strong>
       <strong>{partner} · {formatTurn(first, locale)}</strong>
     </div>
-    <p>{ko ? partner + "님과 미리 합의하셨나요? 관리자가 승인하면 순서가 바뀌고 두 사람에게 알림이 가요."
-      : "Has " + partner + " agreed? Only admin approval changes the dates and notifies both of you."}</p>
+    <p>{ko ? <>{partner}님과 미리 합의하셨나요? 관리자가 승인하면 순서가 바뀌고 두 사람에게 알림이 가요.</>
+      : <>Has {partner} agreed? Only admin approval changes the dates and notifies both of you.</>}</p>
   </Confirm>;
 }
 
@@ -345,12 +347,12 @@ function Roster({ kind, today, list, close, run, busy }: {
       const included = people.some(person => p.id === person.id);
       return <button className={styles.soft} key={p.id} disabled={included || people.length>=100}
         onClick={() => {setPeople([...people,p]); setResults(undefined); setQuery("");}}>
-        {included ? <Check size={16} /> : <Plus size={16} />}{p.name}{participantTag(p)}{p.group && " · " + p.group}
+        {included ? <Check size={16} /> : <Plus size={16} />}{p.name && <MemberName inline id={p.id} name={p.name} />}{participantTag(p)}{p.group && " · " + p.group}
       </button>;
     })}
     <ol className={styles.rows}>
       {people.map((p,i) => <li key={p.id}>
-        <small>{i+1}</small><strong>{p.name || (ko ? "연결 해제" : "Unlinked")}{participantTag(p)}</strong>
+        <small>{i+1}</small><strong>{p.name ? <MemberName id={p.id} name={p.name} /> : (ko ? "연결 해제" : "Unlinked")}{participantTag(p)}</strong>
         <div className={styles.spacer} />
         <button disabled={!i} aria-label={p.name + (ko ? " 위로" : " up")} onClick={() => move(i,-1)}><ArrowUp size={16}/></button>
         <button disabled={i === people.length-1} aria-label={p.name + (ko ? " 아래로" : " down")} onClick={() => move(i,1)}><ArrowDown size={16}/></button>
@@ -365,7 +367,7 @@ function Roster({ kind, today, list, close, run, busy }: {
     {confirm && <Confirm title={ko ? "이 순서로 시작할까요?" : "Start this rotation?"}
       close={() => setConfirm(false)} busy={busy} action={ko ? list ? "동의받고 변경" : "명단 만들기" : list ? "Agreed, replace" : "Create"}
       submit={() => run("save_rotation",{p_start:start,p_members:people.map(p => p.id),p_consent:!!list})}>
-      <strong>{start} · {people.map(p=>p.name).join(" → ")}</strong>
+      <strong>{start} · {people.map((p,i) => <span key={p.id}>{i > 0 && " → "}{p.name && <MemberName id={p.id} name={p.name} />}</span>)}</strong>
       {list && <p>{ko ? "기존 일정과 교환 내역이 새 순서로 대체돼요. 변경되는 분들께 미리 동의를 받으셨나요?" : "All upcoming turns and swaps will be replaced. Has everyone affected agreed?"}</p>}
       <p>{ko ? "새 명단에 있는 분만 일정을 보고 알림을 받아요. 명단에서 빠지면 관리자도 열람할 수 없어요." : "Only listed participants receive updates and have access, including admins."}</p>
     </Confirm>}

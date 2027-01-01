@@ -5,6 +5,7 @@ import { BookOpen, X } from "lucide-react";
 import { BulletinLandscape } from "@/components/bulletin-landscape";
 import { BulletinSongList } from "@/components/bulletin-song-list";
 import { HomeRecommendation } from "@/components/home-recommendation";
+import { DailyPostcard } from "@/components/postcards/daily-postcard";
 import { useLanguage } from "@/components/language-provider";
 import { TitleHelp } from "@/components/page-help-button";
 import { WaveLine } from "@/components/wave-line";
@@ -62,6 +63,7 @@ export function WeekPreview({ initialDay }: { initialDay: number }) {
         </button>;
       })}
     </div>
+    <DailyPostcard today={dates[day]} />
     <section className={home.edition}>
       <BulletinLandscape />
       <WaveLine />

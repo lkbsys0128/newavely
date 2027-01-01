@@ -1,6 +1,7 @@
 import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { LocalizedText } from "@/components/language-provider";
+import { adsConfirmed, scriptAdsSource } from "@/lib/worship-materials";
 import { draftFromAnnouncements, hostFields } from "@/lib/worship-mc";
 import { prepareScript, reviewScriptReply, assembleScript } from "@/lib/worship-script-ai";
 import { notFound } from "next/navigation";
@@ -33,7 +34,7 @@ const exampleSongs = [
 
 export default async function Preview({ searchParams }: { searchParams: Promise<{
   cue?: string; ready?: string; assignee?: string; mine?: string;
-  view?: string; draft?: string; partial?: string; changed?: string; first?: string; wrongWeek?: string; pending?: string; date?: string; team?: string; task?: string;
+  view?: string; draft?: string; partial?: string; changed?: string; first?: string; wrongWeek?: string; pending?: string; noSermon?: string; greeting?: string; date?: string; team?: string; task?: string;
 }> }) {
   if (process.env.NODE_ENV !== "development" && process.env.VERCEL_ENV !== "preview") notFound();
   const params=await searchParams;
@@ -54,6 +55,8 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
     ...(wrongWeek && { wrongWeek: "1" }),
     ...((params.changed==="1" || params.changed==="0") && {changed:params.changed}),
     ...(params.pending === "1" && { pending: "1" }),
+    ...(params.noSermon === "1" && { noSermon: "1" }),
+    ...(params.greeting === "1" && { greeting: "1" }),
     ...((params.view === "read" || params.view === "editor") && { view: params.view }),
     ...(assignedTeam && { view: "team" }),
   };
@@ -83,13 +86,13 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
   const week:Week = {
     day, sourceRevision:1, editor:!assignedTeam && params.view!=="read" && day >= current,
     canManageOpening:!assignedTeam && params.view!=="read" && params.view!=="editor", nextOpen:false,
-    canBulletin: !assignedTeam && params.view !== "read", canImport:!assignedTeam, canSermon:!assignedTeam, sermon:"ready", sermonInfo:{title:"세상의 빛",passage:"마태복음 5:14-16"},
+    canBulletin: !assignedTeam && params.view !== "read", canImport:!assignedTeam, canSermon:!assignedTeam, ...(params.noSermon==="1" ? {sermonInfo:null} : {sermon:"ready" as const,sermonInfo:{title:"세상의 빛",passage:"마태복음 5:14-16"}}),
     bulletin:ready || day < current ? "published" : "draft", checked:saturday+"T21:00:00-08:00",
     materials:{tab:"sample",sermonZip:"sample",...(ready && {adsZip:"sample"}),count:notices.length,digest:"sample",
       ...(wrongWeek && {sheetError:true,sheetIssue:"wrong_week" as const})},
     basis:{ads:"sample",bulletin:"sample",sermonSlides:"sample",adSlides:"sample",script:"sample"},
     tasks:{
-      sermon:sample("done","김하늘","14:12"),
+      sermon:sample(params.noSermon==="1" ? "todo" : "done","김하늘","14:12"),
       music:{...sample(params.draft==="1" ? "working" : "done","이하람","20:32"),basis:"native-music:1"},
       ads:day >= current && params.pending==="1" ? sample("review","박지안","21:15")
         : {...sample("done","박지안","21:15","이번 주 광고를 확인했습니다."),basis:"sample"},
@@ -103,6 +106,16 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
     week.materials = { managedAds: true, sheetError: true, ...(params.partial === "1" && { driveError: true }) };
     week.tasks = {};
     week.basis = {bulletin:"sample"};
+  }
+  if (params.greeting==="1" && params.view==="editor" && task==="script" && !wrongWeek && day===current) {
+    // Saved placeholder from before the sermon was entered, plus a hand edit.
+    const confirmed=adsConfirmed(week);
+    const source=confirmed?"before-sermon":`draft:${week.sourceRevision}:before-sermon`;
+    const {text,host}=draftFromAnnouncements(notices,{...hostFields(day),source,adsSource:scriptAdsSource(week)},"all","",confirmed);
+    const script={...sample("review","정유진","14:05"),basis:"before-sermon",host,
+      script:text.replace("예배 후 웰컴 데스크에서 만나요.","예배 후 웰컴 데스크에서 직접 인사 나눌게요.")};
+    week.tasks.script=script;
+    week.versions=[script];
   }
   if (params.view==="editor" && task==="script" && !wrongWeek && day===current &&
       (params.changed==="1" || params.changed==="0")) {

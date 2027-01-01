@@ -1,5 +1,6 @@
 "use client";
 
+import { MemberName } from "@/components/member-name";
 import { useLanguage } from "./language-provider";
 import Link from "next/link";
 import { useId, useState } from "react";
@@ -44,7 +45,7 @@ export function MemberAttendanceRates({ members, events, groupView = false }: { 
       <thead><tr><th scope="col">{t("rateMember")}</th><th scope="col">{t("atWorshipShort")}</th><th scope="col">{t("atGroup")}</th></tr></thead>
       <tbody>{visible.map((member) => {
         const rates = memberAttendanceRates(member, events, start, end > today ? today : end)!;
-        return <tr key={member.id}><th scope="row">{groupView ? <Link href={`/members/${member.id}`}>{member.displayName}</Link> : member.displayName}</th>
+        return <tr key={member.id}><th scope="row">{groupView ? <Link href={`/members/${member.id}`}><MemberName inline id={member.id} name={member.displayName} /></Link> : <MemberName id={member.id} name={member.displayName} />}</th>
           {rates.map((rate) => <RateCell key={rate.title} rate={rate} />)}</tr>;
       })}</tbody></table></div>}
     <p className="member-rate-footnote">{t("rateFootnote")}</p>

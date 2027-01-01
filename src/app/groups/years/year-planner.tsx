@@ -1,5 +1,6 @@
 "use client";
 
+import { MemberName } from "@/components/member-name";
 import { DndContext, DragOverlay, MouseSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors } from "@dnd-kit/core";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -18,7 +19,7 @@ function useCopy() {
   return (ko: string, en: string) => locale === "ko" ? ko : en;
 }
 
-export function Dialog({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
+export function Dialog({ title, memberId, close, children }: { title: string; memberId?: string; close: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const element = dialog.current!;
@@ -26,7 +27,7 @@ export function Dialog({ title, close, children }: { title: string; close: () =>
     return () => element.close();
   }, []);
   return <dialog ref={dialog} className={css.dialog} aria-label={title} onCancel={close}>
-    <div className={css.bar}><h2>{title}</h2>
+    <div className={css.bar}><h2>{memberId ? <MemberName id={memberId} name={title} /> : title}</h2>
       <EditorCloseButton onClick={close}/>
     </div>
     {children}
@@ -57,9 +58,9 @@ function Archive({ history }: { history: History }) {
       return <section key={group.id} className={css.column}>
         <div className={css.bar}><h2>{group.name} · {members.length}</h2>
           <small>{text("출석률","Attendance")} {group.rate === null ? "–" : group.rate + "%"}</small></div>
-        <p>{text("순장","Leader")} · {group.leaderName ?? "–"}</p>
+        <p>{text("순장","Leader")} · {group.leaderName ? <MemberName id={group.leaderId} name={group.leaderName} /> : "–"}</p>
         {members.filter(m => m.id !== group.leaderId).map(m =>
-          <div className={css.entry} key={m.id}>{m.name}
+          <div className={css.entry} key={m.id}><MemberName id={m.id} name={m.name} />
             {m.role === "assistant" && <small>{text("부순장","Deputy")}</small>}
           </div>)}
       </section>;
@@ -299,7 +300,7 @@ export function YearPlanner({ initial, preview, practice, draftOnly = initial.dr
         const person = people.get(row.id)!;
         const duplicate = (nameCounts.get(person.name) ?? 0) > 1;
         return <DraggablePerson key={row.id} id={row.id} leader={row.duty === "staff"} onClick={() => edit(row)}>
-          <span>{person.name}{duplicate && <small> · {person.id.slice(0,6)}</small>}</span>
+          <span><MemberName inline id={person.id} name={person.name} />{duplicate && <small> · {person.id.slice(0,6)}</small>}</span>
           {!group && <small>{current(row.id) ?? label("")}</small>}
           {group && row.duty !== "member" && <strong data-duty={row.duty}>{dutyLabel[row.duty]}</strong>}
           {attendance && <AttendanceMark attendance={attendance} id={row.id} />}
@@ -310,6 +311,12 @@ export function YearPlanner({ initial, preview, practice, draftOnly = initial.dr
         <Plus size={15} aria-hidden/>{t("planAddMembers")}
       </button>}
     </DropGroup>;
+  }
+
+  function roster(rows: Assignment[]) {
+    return rows.map(({id, duty}, i) => <span key={id}>
+      {i > 0 && ", "}<MemberName id={id} name={people.get(id)?.name ?? ""} />{duty !== "hold" && " ("+dutyLabel[duty]+")"}
+    </span>);
   }
 
   const selectedArchive = state.archives.find(a => a.id === archive?.id);
@@ -504,7 +511,7 @@ export function YearPlanner({ initial, preview, practice, draftOnly = initial.dr
         </div>
       </form>
     </Dialog>}
-    {editing && selected && <Dialog title={selected.name} close={() => edit(null)}>
+    {editing && selected && <Dialog memberId={selected.id} title={selected.name} close={() => edit(null)}>
       <p>{text("현재","Now")} · {current(selected.id) ?? label("")} · {selected.id.slice(0,6)}</p>
       <label>{text("배정할 순","Destination")}<select value={destination(editing)}
         onChange={event => edit(changeDestination(editing,event.target.value))}>
@@ -531,7 +538,7 @@ export function YearPlanner({ initial, preview, practice, draftOnly = initial.dr
         {text("비활성 등 제외 인원 소속 복구","Restore links for excluded records")} · {recovery.excluded}</p>
       <h3>{text("권한 변경","Access changes")} · {recovery.changes.length}</h3>
       {recovery.changes.map(({name,from,to},i) => <div className={css.roleChange} key={i}>
-        <span>{name}</span><span>{dutyLabel[from]} → {dutyLabel[to]}</span>
+        <span><MemberName name={name} /></span><span>{dutyLabel[from]} → {dutyLabel[to]}</span>
       </div>)}
       <p>{text("출석 기록은 유지됩니다. 이전 기도제목의 공유는 다시 열리지 않습니다.",
         "Attendance is kept. Previous prayer requests stay private.")}</p>
@@ -552,7 +559,7 @@ export function YearPlanner({ initial, preview, practice, draftOnly = initial.dr
         const person = people.get(row.id)!;
         const same = row.group === current(row.id);
         return <div className={css.roleChange} key={row.id}>
-          <span>{person.name}{(nameCounts.get(person.name) ?? 0) > 1 && " · "+row.id.slice(0,6)}</span>
+          <span><MemberName id={person.id} name={person.name} />{(nameCounts.get(person.name) ?? 0) > 1 && " · "+row.id.slice(0,6)}</span>
           <span>{same ? row.group+" · "+dutyLabel[row.duty] : (current(row.id) ?? dutyLabel.hold)+" → "+(row.group || dutyLabel.hold)}</span>
         </div>;
       })}
@@ -561,15 +568,14 @@ export function YearPlanner({ initial, preview, practice, draftOnly = initial.dr
       {result.changes.map(r => {
         const person = people.get(r.id)!;
         return <div key={r.id} className={css.roleChange}>
-          <span>{person.name}{(nameCounts.get(person.name) ?? 0) > 1 && " · "+r.id.slice(0,6)}</span>
+          <span><MemberName id={person.id} name={person.name} />{(nameCounts.get(person.name) ?? 0) > 1 && " · "+r.id.slice(0,6)}</span>
           <span>{dutyLabel[person.role as "member" | "staff" | "assistant"]} → {dutyLabel[r.duty === "hold" ? "member" : r.duty]}</span>
         </div>;
       })}
       <details open={!live}>
         <summary>{t("planFullRoster")}</summary>
-        {draft.names.map(name => <p key={name}><b>{name}</b> · {draft.rows.filter(r => r.group === name)
-          .map(r => people.get(r.id)?.name+" ("+dutyLabel[r.duty]+")").join(", ")}</p>)}
-        {!!result.held && <p>{dutyLabel.hold} · {draft.rows.filter(r => r.duty === "hold").map(r => people.get(r.id)?.name).join(", ")}</p>}
+        {draft.names.map(name => <p key={name}><b>{name}</b> · {roster(draft.rows.filter(r => r.group === name))}</p>)}
+        {!!result.held && <p>{dutyLabel.hold} · {roster(draft.rows.filter(r => r.duty === "hold"))}</p>}
       </details>
       {draft.rows.some(r => r.duty === "staff" && people.get(r.id)?.role === "welcome") &&
         <p>{text("웰컴팀원은 순장으로 배정해도 웰컴팀 권한을 유지합니다. 순원 정보 수정과 출석 체크 권한은 추가되지 않습니다.",

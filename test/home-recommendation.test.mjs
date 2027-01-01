@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { statSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { load } from "cheerio";
@@ -7,8 +8,37 @@ import { appModuleLoader } from "./helpers/load-app-module.mjs";
 
 const app = appModuleLoader({ globals: { crypto: globalThis.crypto } });
 const { homeRecommendation } = app("src/lib/home-recommendation.ts");
+const { dailyPostcard } = app("src/lib/daily-postcard.ts");
 const { pacificCalendarToday } = app("src/lib/bulletin-calendar.ts");
 const source = { date: "2026-12-27", sharing: true, songs: true, apply: true, reflect: true };
+
+test("each Seattle date has one localized postcard, even before the anchor or on leap day", () => {
+  const sequence = ["greeting", "thanks", "prayer", "rest", "word", "care"];
+  for (const offset of [-367, -1, 0, 1, 365, 424, 425]) {
+    const themes = new Set();
+    for (let i = offset; i < offset + 6; i++) {
+      const day = new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10);
+      const card = dailyPostcard(day);
+      assert.equal(card.id, sequence[((i % 6) + 6) % 6]);
+      assert.equal(card.id, dailyPostcard(day).id);
+      assert.ok(card.ko.question.includes("\n") && card.en.question.endsWith("?"));
+      assert.ok(statSync("public/newave/postcards/" + card.id + ".webp").size < 20000);
+      themes.add(card.id);
+    }
+    assert.equal(themes.size, 6);
+  }
+  for (const invalid of ["", "2027-02-29", "2027-01-01T00:00:00Z"]) assert.equal(dailyPostcard(invalid), null);
+});
+
+test("midnight switches cards once across both short and long Seattle days", () => {
+  const card = time => dailyPostcard(pacificCalendarToday(new Date(time))).id;
+  for (const [start, end] of [["2027-03-14T08:00:00Z", "2027-03-15T07:00:00Z"],
+    ["2027-11-07T07:00:00Z", "2027-11-08T08:00:00Z"]]) {
+    assert.notEqual(card(Date.parse(start) - 1), card(start));
+    assert.equal(card(start), card(Date.parse(end) - 1));
+    assert.notEqual(card(start), card(end));
+  }
+});
 
 test("one suggestion follows Seattle calendar days, including year and daylight saving boundaries", () => {
   for (const [date, kind, href] of [
@@ -68,7 +98,7 @@ test("home eligibility is a public projection of reader-visible content, never c
   assert.deepEqual({ ...project().recommendation }, hidden);
 });
 
-test("the registered home offers one optional, localized link between news and the agenda", () => {
+test("one optional postcard above the bulletin keeps the weekly link inside the dialog", () => {
   let locale = "ko";
   const read = appModuleLoader({ mocks: {
     "@/components/page-help-button": { TitleHelp: () => null },
@@ -90,12 +120,23 @@ test("the registered home offers one optional, localized link between news and t
   })));
   for (locale of ["ko", "en"]) {
     const $ = render({});
-    const items = $('#install-test, main a[href="/bulletin#news"], main a[href="/bulletin#apply"], #home-agenda-title');
-    assert.deepEqual(items.map((_, el) => $(el).attr("id") || $(el).attr("href")).get(),
-      ["install-test", "/bulletin#news", "/bulletin#apply", "home-agenda-title"]);
-    assert.equal(items.eq(2).find("strong").text(), translate(locale, "homeRecommendationApply"));
+    const items = $('button[data-postcard], main a[href="/bulletin"], #install-test, main a[href="/bulletin#news"], #home-agenda-title');
+    assert.deepEqual(items.map((_, el) => $(el).attr("id") || $(el).attr("href") || $(el).attr("data-postcard")).get(),
+      ["care", "/bulletin", "install-test", "/bulletin#news", "home-agenda-title"]);
+    const postcard = dailyPostcard("2026-12-31");
+    const button = $("button[data-postcard]");
+    assert.equal(button.length, 1);
+    assert.equal(button.attr("data-postcard"), postcard.id);
+    assert.equal(button.find("strong").text(), postcard[locale].question);
+    const panel = $("dialog").filter((_, el) => $(el).attr("id") === button.attr("aria-controls"));
+    assert.equal(panel.find("textarea").attr("autocomplete"), "off");
+    assert.equal(panel.find("textarea").text(), "");
+    assert.equal(panel.find('a[href="/bulletin#apply"] strong').text(), translate(locale, "homeRecommendationApply"));
     assert.equal($("#home-options button[aria-pressed=true] span").filter((_, el) =>
       $(el).text() === translate(locale, "homeRecommendation")).length, 1);
     assert.equal(render({ showCommunity: false })('a[href="/bulletin#apply"]').length, 1);
+    const empty = render({ today: "2027-01-01", edition: null, recommendationSource: null, showCommunity: false });
+    assert.equal(empty('button[data-postcard="greeting"]').length, 1);
+    assert.equal(empty("dialog a").length, 0);
   }
 });

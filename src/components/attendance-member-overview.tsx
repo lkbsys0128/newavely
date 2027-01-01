@@ -1,5 +1,6 @@
 "use client";
 
+import { MemberName } from "@/components/member-name";
 import Link from "next/link";
 import { Check, MessageSquare, X, Minus } from "lucide-react";
 import { createPortal } from "react-dom";
@@ -153,7 +154,7 @@ export function AttendanceMemberTrigger({ member, events, selected, end, onOpen,
     };
   }, [position]);
   function preview(event: PointerEvent<HTMLButtonElement>) {
-    if (event.pointerType !== "mouse" || member.attendanceHistoryHidden) return;
+    if (event.pointerType !== "mouse" || member.attendanceHistoryHidden || (event.target as Element).closest("[data-profile-name]")) return;
     cancelTimer();
     const button = event.currentTarget;
     timer.current = setTimeout(() => {
@@ -174,13 +175,13 @@ export function AttendanceMemberTrigger({ member, events, selected, end, onOpen,
   });
   return <>
     <button type="button" className={className} lang={locale} aria-haspopup="dialog" aria-label={[member.displayName, t("atOpenOverview"), hasNote ? t("atNote") : ""].filter(Boolean).join(" · ")}
-      onPointerEnter={preview} onPointerLeave={leave} onClick={() => { dismiss(); onOpen(); }}>
-      <span className={css.memberName}>{member.displayName}</span>
+      onPointerEnter={preview} onPointerOver={event => { if ((event.target as Element).closest("[data-profile-name]")) dismiss(); }} onPointerLeave={leave} onClick={() => { dismiss(); onOpen(); }}>
+      <MemberName inline className={css.memberName} id={member.id} name={member.displayName} />
       {hasNote && <MessageSquare size={15} aria-hidden className={css.noteIcon} />}
     </button>
     {position && createPortal(<aside className={css.hoverCard} style={position} lang={locale} data-attendance-hover
       aria-label={t("atMemberOverview")} onPointerEnter={cancelTimer} onPointerLeave={leave}>
-      <strong>{member.displayName}</strong>
+      <strong><MemberName id={member.id} name={member.displayName} /></strong>
       <AttendanceOverview member={member} events={events} selected={selected} end={end} />
     </aside>, document.body)}
   </>;
@@ -196,12 +197,15 @@ export function AttendanceMemberDialog({ member, events, selected, end, followup
   const { t, locale } = useLanguage();
   const title = useId();
   const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => { dialog.current?.showModal(); }, []);
+  useEffect(() => {
+    const node = dialog.current;
+    if (node && !node.open) node.showModal();
+  }, []);
   return <dialog ref={dialog} className={css.dialog} aria-labelledby={title} lang={locale} onClose={onClose}
     onClick={(event) => { if (event.currentTarget === event.target) event.currentTarget.close(); }}>
     <div className={css.dialogBody}>
       <header className={css.dialogHeader}>
-        <div><h2 id={title}>{member.displayName}</h2><p className={css.muted}>{member.groupName}</p></div>
+        <div><h2 id={title}><MemberName id={member.id} name={member.displayName} /></h2><p className={css.muted}>{member.groupName}</p></div>
         <button type="button" className="secondary-button" onClick={() => dialog.current?.close()}>{t("atClose")}</button>
       </header>
       <AttendanceOverview member={member} events={events} selected={selected} end={end} followup={followup}

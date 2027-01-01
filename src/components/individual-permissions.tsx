@@ -1,6 +1,7 @@
 "use client";
 
 
+import { MemberName } from "@/components/member-name";
 import { X } from "lucide-react";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { submitIndividualChange } from "@/app/permissions/actions";
@@ -95,7 +96,7 @@ export function AccessDialog({ choice, close }: {choice:AccessChoice; close:(mes
         <h2 id="access-title">{t(label[action])}</h2>
         <button className={styles.action} disabled={busy} aria-label={t("close")} onClick={() => close()}><X size={20}/></button>
       </header>
-      <div><strong>{target.name} · {t(roleViewLabels[target.role])}</strong>
+      <div><strong><MemberName id={target.id} name={target.name} /> · {t(roleViewLabels[target.role])}</strong>
         <h3>{t(permissionName(key))}</h3><p>{t("pcKeep")}</p>
         {hint && <p>{t(hint)}</p>}
         {item?.reason && <p>{t("pcReason")}: {item.reason}</p>}

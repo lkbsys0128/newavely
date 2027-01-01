@@ -2,7 +2,8 @@
 .toolbar, .controls, .detailHeading { display: flex; align-items: center; gap: 8px; }
 .toolbar { justify-content: space-between; margin-bottom: 18px; flex-wrap: wrap; }
 .toolbar h3, .detailHeading h3 { margin: 0; font-size: 17px; font-weight: var(--font-weight-ui); }
-.controls button { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; height: 36px; padding: 0; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+.calendar .toolbar h3 { font: 700 1.1875rem/1.4 var(--book-face, system-ui, sans-serif); padding: 0; border: 0; }
+.controls button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
 .controls .todayButton { padding: 0 10px; font-size: 13px; }
 .controls button:hover, .day:hover { background: var(--interaction-hover); }
 .controls button:active, .day:active { transform: translateY(1px); }

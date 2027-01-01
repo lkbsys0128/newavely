@@ -1,5 +1,6 @@
 "use client";
 
+import { MemberName } from "@/components/member-name";
 import { useState } from "react";
 import { ArrowRight, Check, Search, X } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
@@ -85,7 +86,7 @@ export function PeoplePicker({ state, draft, group, apply, cancel, copy, attenda
             return <button key={person.id} className={css.candidate} aria-pressed={checked} disabled={limit && !checked}
               onClick={() => toggle(person.id)}>
               <span className={css.tick} aria-hidden>{checked && <Check size={15}/>}</span>
-              <span>{person.name}{duplicate && <small> · {person.id.slice(0,6)}</small>}</span>
+              <span><MemberName inline id={person.id} name={person.name} />{duplicate && <small> · {person.id.slice(0,6)}</small>}</span>
               <small>{selectedName ? "→ "+selectedName : from ? t("planAlready")+" · "+from : current}</small>
               {attendance && <AttendanceMark attendance={attendance} id={person.id} />}
             </button>;
@@ -99,12 +100,13 @@ export function PeoplePicker({ state, draft, group, apply, cancel, copy, attenda
           {count > 0 && <button onClick={() => setIds([])}>{t("planClear")}</button>}
         </div>
         {!count && <p>{t("planNone")}</p>}
-        <div className={css.picks}>{ids.map((id,i) => <button key={id} onClick={() => toggle(id)}
-          aria-label={t("planClear")+" · "+(batch[i] ?? memberName(id))}>
-          <span>{batch[i] ?? memberName(id)}</span>
+        <div className={css.picks}>{ids.map((id,i) => <div key={id} className={css.pick}>
+          <MemberName id={id} name={people.get(id)?.name ?? ""}>{batch[i] ?? memberName(id)}</MemberName>
           {attendance && <AttendanceMark attendance={attendance} id={id} />}
-          <X size={16} aria-hidden/>
-        </button>)}</div>
+          <button type="button" onClick={() => toggle(id)} aria-label={t("planClear")+" · "+(batch[i] ?? memberName(id))}>
+            <X size={16} aria-hidden/>
+          </button>
+        </div>)}</div>
         {action}
       </aside>
     </div>
