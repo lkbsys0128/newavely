@@ -1,7 +1,7 @@
 "use client";
 
 import { MemberNames } from "@/components/member-name";
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ChevronLeft, ChevronRight, Clock3, ExternalLink, Pin, X, ZoomIn, ZoomOut } from "lucide-react";
 import { PageShare } from "@/components/prayer-share";
 import { useLanguage } from "./language-provider";
@@ -85,6 +85,67 @@ function onBackdrop(event: React.MouseEvent<HTMLDialogElement>) {
   return event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom;
 }
 
+// The frame pans horizontally, but the dialog scrolls vertically below its sticky toolbar.
+function preservePosterFocus(frame: HTMLDivElement, dialog: HTMLDialogElement) {
+  const image = frame.querySelector("img");
+  function measure() {
+    const width = frame.scrollWidth, height = frame.clientHeight;
+    const viewport = dialog.clientHeight - frame.offsetTop;
+    // Uploaded photos use object-fit: contain. The padding changes when rotating.
+    const ratio = image?.naturalHeight ? image.naturalWidth / image.naturalHeight : width / height;
+    return {
+      width, height, viewport, client: frame.clientWidth, overflow: Math.max(0, height - viewport),
+      photoWidth: Math.min(width, height * ratio), photoHeight: Math.min(height, width / ratio),
+    };
+  }
+  let size = measure();
+  let left = frame.scrollLeft, top = dialog.scrollTop;
+  const horizontalFocus = () => (left - (size.width - size.client) / 2) / size.photoWidth;
+  const verticalFocus = () => (top - size.overflow / 2) / size.photoHeight;
+  let x = horizontalFocus(), y = verticalFocus();
+  function remember() {
+    // A browser can clamp offsets and dispatch scroll before ResizeObserver runs.
+    if (frame.clientWidth !== size.client || frame.clientHeight !== size.height ||
+        dialog.clientHeight - frame.offsetTop !== size.viewport) return;
+    if (left !== frame.scrollLeft) {
+      left = frame.scrollLeft;
+      x = horizontalFocus();
+    }
+    if (top !== dialog.scrollTop) {
+      top = dialog.scrollTop;
+      y = verticalFocus();
+    }
+  }
+  const observer = new ResizeObserver(() => {
+    const next = measure();
+    if (!next.width || !next.height) return;
+    frame.scrollLeft = (next.width - next.client) / 2 + x * next.photoWidth;
+    // Keep the caption in view if the reader has scrolled past the photo.
+    dialog.scrollTop = top > size.overflow ? next.overflow + (top - size.overflow)
+      : Math.max(0, Math.min(next.overflow, next.overflow / 2 + y * next.photoHeight));
+    // Retain the original focus even if this orientation cannot scroll that far.
+    size = next;
+    left = frame.scrollLeft;
+    top = dialog.scrollTop;
+  });
+  function loaded() {
+    size = measure();
+    x = horizontalFocus();
+    y = verticalFocus();
+  }
+  image?.addEventListener("load", loaded);
+  observer.observe(frame);
+  observer.observe(dialog);
+  frame.addEventListener("scroll", remember);
+  dialog.addEventListener("scroll", remember);
+  return () => {
+    observer.disconnect();
+    image?.removeEventListener("load", loaded);
+    frame.removeEventListener("scroll", remember);
+    dialog.removeEventListener("scroll", remember);
+  };
+}
+
 function PosterViewer({ card, day, index, count, close, previewId }: {
   card: Card; day: string; index: number; count: number; close: () => void; previewId: string;
 }) {
@@ -93,13 +154,18 @@ function PosterViewer({ card, day, index, count, close, previewId }: {
   const [zoom, setZoom] = useState(false);
   const frame = useRef<HTMLDivElement>(null);
   const label = zoom ? (ko ? "축소" : "Zoom out") : (ko ? "확대" : "Zoom in");
+  const zoomCenter = useRef(.5);
   function toggle(center = .5) {
+    zoomCenter.current = center;
     setZoom(!zoom);
-    requestAnimationFrame(() => {
-      const el = frame.current;
-      if (el) el.scrollLeft = zoom ? 0 : center * el.scrollWidth - el.clientWidth / 2;
-    });
   }
+  useLayoutEffect(() => {
+    const el = frame.current;
+    if (!el) return;
+    el.scrollLeft = zoom ? zoomCenter.current * el.scrollWidth - el.clientWidth / 2 : 0;
+    const dialog = el.closest("dialog");
+    if (zoom && dialog && typeof ResizeObserver !== "undefined") return preservePosterFocus(el, dialog);
+  }, [zoom]);
   return <>
     <div className={styles.tools}>
       <span aria-live="polite">{t("bulletinNewsTab")}　{index+1} / {count}</span>
