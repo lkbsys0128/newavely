@@ -29,6 +29,7 @@ function PageCards() {
   useEffect(() => {
     let timer: number | undefined;
     let current: Selection | null = null;
+    let tabbing = false;
     function show(next: Selection | null) {
       clearTimeout(timer);
       current = next;
@@ -66,7 +67,11 @@ function PageCards() {
       if (event.target instanceof Element && !event.target.closest(selector + "," + panel)) dismiss();
     }
     function focus(event: FocusEvent) {
+      // Dialog autofocus and focus restoration can also match :focus-visible in WebKit.
+      const fromTab = tabbing;
+      tabbing = false;
       if (!(event.target instanceof HTMLElement) || event.target.closest(panel)) return;
+      if (!fromTab) return outside(event);
       const anchor = trigger(event.target) ?? (event.target.matches("button,a,summary")
         ? event.target.querySelector<HTMLElement>(selector) : null);
       if (anchor && event.target.matches(":focus-visible")) show({ anchor, pinned: false });
@@ -76,8 +81,10 @@ function PageCards() {
       if (current?.pinned) current.anchor.closest<HTMLElement>("button,a,summary")?.focus({ preventScroll: true });
       dismiss();
     };
-    function escape(event: KeyboardEvent) {
-      if (event.key === "Tab") clearTimeout(timer);
+    function endTab() { tabbing = false; }
+    function keydown(event: KeyboardEvent) {
+      tabbing = event.key === "Tab";
+      if (tabbing) clearTimeout(timer);
       if (event.key !== "Escape" || !current) return;
       event.preventDefault();
       event.stopPropagation();
@@ -91,7 +98,8 @@ function PageCards() {
     document.addEventListener("click", click, true);
     document.addEventListener("pointerdown", outside, true);
     document.addEventListener("focusin", focus);
-    document.addEventListener("keydown", escape, true);
+    document.addEventListener("keydown", keydown, true);
+    document.addEventListener("keyup", endTab, true);
     document.addEventListener("close", close, true);
     document.addEventListener("visibilitychange", dismiss);
     window.addEventListener("hashchange", dismiss);
@@ -103,7 +111,8 @@ function PageCards() {
       document.removeEventListener("click", click, true);
       document.removeEventListener("pointerdown", outside, true);
       document.removeEventListener("focusin", focus);
-      document.removeEventListener("keydown", escape, true);
+      document.removeEventListener("keydown", keydown, true);
+      document.removeEventListener("keyup", endTab, true);
       document.removeEventListener("close", close, true);
       document.removeEventListener("visibilitychange", dismiss);
       window.removeEventListener("hashchange", dismiss);
@@ -175,22 +184,24 @@ function Card({ anchor, pinned, dismiss }: Selection & { dismiss: () => void }) 
         <strong id={id}>{profile?.name ?? name}</strong>
         <button type="button" onClick={dismiss} aria-label={t("close")}><X size={19} aria-hidden /></button>
       </header>
-      {profile ? <>
-        <dl>
-          <div><dt><HandHeart size={16} aria-hidden />{t("cardMinistry")}</dt>
-            <dd>{profile.ministries.join(" · ") || t("cardNone")}</dd></div>
-          <div><dt><UsersRound size={16} aria-hidden />{t("cardGroup")}</dt>
-            <dd>{profile.group || t("cardNone")}</dd></div>
-        </dl>
-        <div className="profile-card-note">
-          <strong>{t("profileToday")}</strong>
-          <p>{profile.message || t("cardNoMessage")}</p>
-        </div>
-      </> : <p role="status">{t(failed ? "cardFailed" : profile === null ? "cardUnavailable" : "cardLoading")}</p>}
-      {action && <button className="profile-card-action" type="button" onClick={() => {
-        dismiss();
-        action.click();
-      }}>{action.getAttribute("aria-label") || t(action.matches('a[href^="/members/"]') ? "cardDetails" : "cardAction")}</button>}
+      <div className="profile-card-body">
+        {profile ? <>
+          <dl>
+            <div><dt><HandHeart size={16} aria-hidden />{t("cardMinistry")}</dt>
+              <dd>{profile.ministries.join(" · ") || t("cardNone")}</dd></div>
+            <div><dt><UsersRound size={16} aria-hidden />{t("cardGroup")}</dt>
+              <dd>{profile.group || t("cardNone")}</dd></div>
+          </dl>
+          <div className="profile-card-note">
+            <strong>{t("profileToday")}</strong>
+            <p>{profile.message || t("cardNoMessage")}</p>
+          </div>
+        </> : <p role="status">{t(failed ? "cardFailed" : profile === null ? "cardUnavailable" : "cardLoading")}</p>}
+        {action && <button className="profile-card-action" type="button" onClick={() => {
+          dismiss();
+          action.click();
+        }}>{action.getAttribute("aria-label") || t(action.matches('a[href^="/members/"]') ? "cardDetails" : "cardAction")}</button>}
+      </div>
     </div>
   </div>, anchor.closest("dialog[open], [popover]") ?? document.body);
 }
