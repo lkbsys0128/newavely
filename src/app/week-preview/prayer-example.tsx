@@ -20,9 +20,11 @@ const examples = {
 };
 const options = ["mxPrayShared", "mxPrayNoPosts", "mxPrayNoGroup"] as const;
 
-export function PrayerExample({ date }: { date: string }) {
-  const { locale, t } = useLanguage();
-  const [option, setOption] = useState<typeof options[number]>("mxPrayShared");
+// Shared only by the two Preview examples. Never imports the private reader.
+export function SamplePrayerReading({ date, option = "mxPrayShared" }: {
+  date: string; option?: typeof options[number];
+}) {
+  const { locale } = useLanguage();
   const reading = groupPrayerReading({
     scope: option === "mxPrayNoGroup" ? undefined : "example",
     now: date + "T18:00:00Z",
@@ -30,13 +32,19 @@ export function PrayerExample({ date }: { date: string }) {
       id: String(index), name, body, avatar: null, revision: null, until: "2027-01-10T16:00:00Z",
     })) : [],
   });
+  return <PrayerReading reading={reading} />;
+}
+
+export function PrayerExample({ date }: { date: string }) {
+  const { t } = useLanguage();
+  const [option, setOption] = useState<typeof options[number]>("mxPrayShared");
   return <div>
     <div className={styles.scenarios} role="group" aria-label={t("mxPrayScenario")}>
       {options.map(key => <button type="button" key={key}
         aria-pressed={option === key} onClick={() => setOption(key)}>{t(key)}</button>)}
     </div>
     <PrayerWindow sample key={date + option}>
-      <PrayerReading reading={reading} />
+      <SamplePrayerReading date={date} option={option} />
     </PrayerWindow>
   </div>;
 }

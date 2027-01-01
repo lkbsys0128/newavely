@@ -3,7 +3,9 @@ import { CommunityHome } from "@/components/community-home";
 import { readHomeBulletin } from "@/components/public-weekly-edition";
 import { getHomePageData } from "@/lib/app-page-data";
 import { homeAnnouncements, homeUpcomingEvents } from "@/lib/community-home";
-import { spaceEnabled } from "@/lib/supabase/member-space";
+import { HomeGroupPrayer } from "@/components/member-space/group-prayer-moment";
+import { dailyPostcard } from "@/lib/daily-postcard";
+import { spaceEnabled, spaceViewer } from "@/lib/supabase/member-space";
 import { getHomeWidgets } from "@/lib/supabase/home-widgets";
 
 export const dynamic = "force-dynamic";
@@ -14,11 +16,19 @@ export default async function HomePage() {
     return <AppPageGate data={data}>{() => null}</AppPageGate>;
   }
 
-  const [{ bulletin, state }, widgets] = await Promise.all([readHomeBulletin(), getHomeWidgets()]);
+  // Reuse the current render's auth and member row. The reader itself stays
+  // unmounted until the member asks to read a shared request.
+  const [{ bulletin, state }, widgets, viewer] = await Promise.all([
+    readHomeBulletin(),
+    getHomeWidgets(),
+    spaceEnabled && dailyPostcard(data.today)?.id === "prayer"
+      ? spaceViewer().catch(() => "guest" as const) : null,
+  ]);
   const events = homeUpcomingEvents(data.calendarEvents ?? [], bulletin?.calendar ?? null, data.today);
 
+  const actor = viewer && typeof viewer !== "string" && viewer.member === widgets.memberId ? viewer : null;
   return <CommunityHome
-    key={widgets.memberId}
+    key={actor ? actor.account + ":" + actor.member : widgets.memberId}
     widgets={widgets}
     today={data.today}
     edition={bulletin ? { date: bulletin.date, title: bulletin.title } : null}
@@ -29,5 +39,6 @@ export default async function HomePage() {
     notes={data.memberStatusMessages}
     birthdays={data.birthdays}
     showCommunity={spaceEnabled}
+    prayerReader={actor ? <HomeGroupPrayer actor={actor} /> : undefined}
   />;
 }
