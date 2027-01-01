@@ -1,4 +1,5 @@
 import { addLeaderGroups, assignMembers, prepareDraft, type YearState } from "@/lib/group-years";
+import { PastoralOverview } from "../pastoral/pastoral-overview";
 import { YearPlanner } from "../groups/years/year-planner";
 import { GuestCover } from "@/components/member-space/navigation";
 import { AuditLogPageContent } from "@/components/audit-log";
@@ -152,6 +153,11 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     demo.en = { body: { source: demo.body, value: "1. When did you feel God's love through a small act of kindness this week?\n2. Who would you like to reach out to this week?\n3. What could you do for them?" } };
     return <main className="main-content bulletin-page"><WebBulletinDocument mainTitle viewer={viewer} title="주일 주보" date="2026-12-13" content={content}/></main>;
   }
+  if (view === "pastoral") return <PastoralOverview day="2027-01-03" adsHref="/worship/announcements" sermons mail
+    data={{ approved: false, contacts: { total: 45, needed: 12 }, lists: { care: [], absent: [] },
+      week: { total: 14, capped: false, days: [1, 3, 0, 2, 3, 4, 1].map((count, i) => ({
+        date: `2026-12-${25 + i}`, count,
+      })) } }} />;
   if (view === "visits") return <main className="main-content mx">
     <VisitHistory records={state === "empty" ? [] : [
       { date: "2027-01-03", title: "주일 예배", status: "present" },
@@ -331,11 +337,13 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     ]}
     bulletinCalendar={publicBulletinCalendarSource({ event_date: "2026-12-06", published: true, content: decemberBulletin() })} />
   </main>;
-  if (view === "new-family" && state === "graduation-draft") return <main className="main-content">
+  if (view === "new-family" && (state === "graduation-draft" || state === "graduation-roster")) return <main className="main-content">
     <NewFamilyPageContent graduationFixture user={{id:"design-preview",name:"미리보기",email:"preview@example.test",role:"admin"}}
-      groups={sampleGroups} newFamilyApplicants={["가상 새가족 A","가상 새가족 B","가상 새가족 C"].map((name,i)=>({
-        id:`00000000-0000-4000-8000-00000000000${i+1}`,sourceRowNumber:i+2,submittedAt:"2026-12-06T00:00:00Z",name,
-        email:"",phone:"",groupInterest:"",expectedGroup:"",memo:"",status:(["new","week_3","completed"] as const)[i],
+      groups={sampleGroups} newFamilyApplicants={(state==="graduation-roster"
+        ? Array.from({length:70},(_,i)=>`가상 새가족 ${String(i+1).padStart(2,"0")}`)
+        : ["가상 새가족 A","가상 새가족 B","가상 새가족 C"]).map((name,i)=>({
+        id:`00000000-0000-4000-8000-${String(i+1).padStart(12,"0")}`,sourceRowNumber:i+2,submittedAt:"2026-12-06T00:00:00Z",name,
+        email:"",phone:"",groupInterest:"",expectedGroup:"",memo:"",status:state==="graduation-roster" ? (["new","contacted","week_1","week_2","week_3","completed","archived"] as const)[i%7] : (["new","week_3","completed"] as const)[i],
         sourceData:{},convertedMemberId:null,convertedAt:null,lastSyncedAt:"2026-12-10T00:00:00Z",
         createdAt:"2026-12-06T00:00:00Z",updatedAt:"2026-12-10T00:00:00Z",
       }))}/>

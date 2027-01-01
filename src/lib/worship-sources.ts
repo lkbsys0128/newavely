@@ -208,7 +208,9 @@ export function withLinks(week:Week):Week {
   return {...week,links:{
     sermon:week.canSermon ? worshipSermonHref(week.day) : undefined,
     bulletin:week.canBulletin ? "/bulletin?date="+week.day : undefined,
-    music:"https://docs.google.com/document/d/"+songDoc+"/edit"+(tab?"?tab="+encodeURIComponent(tab):""),
-    ads:week.materials?.managedAds ? announcementWorkspaceHref(week.day) : ads.href,sermonSlides:drive,adSlides:drive,
+    music:!week.overviewTeams || week.overviewTeams.includes("music")
+      ? "https://docs.google.com/document/d/"+songDoc+"/edit"+(tab?"?tab="+encodeURIComponent(tab):"") : undefined,
+    ads:week.overviewTeams ? undefined : week.materials?.managedAds ? announcementWorkspaceHref(week.day) : ads.href,
+    ...(!week.overviewTeams || week.overviewTeams.includes("service") ? { sermonSlides:drive, adSlides:drive } : {}),
   }};
 }

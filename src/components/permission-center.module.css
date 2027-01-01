@@ -60,7 +60,8 @@
   font-weight: var(--font-weight-ui);
   font-size: .88rem;
   padding: 6px 10px;
-  min-height: 42px;
+  min-width: 44px;
+  min-height: 44px;
   border: none;
   border-radius: var(--radius-control);
   cursor: pointer;

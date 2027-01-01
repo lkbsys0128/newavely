@@ -24,6 +24,16 @@ const draft = {state:"review",host,script:createScript([{phase:"start",title:"�
 const render = (component,props) => html(renderToStaticMarkup(createElement(component,props)));
 const editor = (props={}) => render(ScriptEditor,{week,draft,current:true,saved:true,clean:true,...props});
 
+test("an assigned host can edit this draft but cannot publish, run AI or restore history",()=>{
+  const initial = {...week,editor:false,canImport:false,dutySteps:["script"],editableSteps:["script"],
+    overviewTeams:[],tasks:{script:{...draft,revision:1,assignee:"",note:""}}};
+  const $ = render(WorshipBoard,{initial,current:day,task:"script"});
+  assert.equal($("button:contains('mcEdit')").length,1);
+  assert.match($("form").text(),/mcDraftOnly/);
+  assert.doesNotMatch($("body").text(),/mcHistory|mcPublish|mcWrite|mcRefreshAds/);
+  assert.equal(render(WorshipBoard,{initial:{...initial,editableSteps:[]},current:day,task:"script"})("form").length,0);
+});
+
 test("confirmed announcements open directly in the script without setup or manual fields",()=>{
   const preview=[{phase:"start",title:"모임",body:"- 이번 주 수요일 오후 7시에 만납니다"}];
   const $ = render(WorshipBoard,{initial:week,current:day,task:"script",preview});

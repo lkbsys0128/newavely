@@ -14,7 +14,7 @@ const messages = {
     selected: "선택한 수료자", unsaved: "저장되지 않은 변경", savedList: "저장된 명단", noSelected: "아직 선택한 수료자가 없습니다.", search: "새가족 이름 검색", candidates: "새가족 명단",
     noResults: "일치하는 새가족이 없습니다.", add: "추가", remove: "제외", save: "명단 저장", saving: "처리 중…",
     leave: "저장하지 않은 수료자 명단이 있습니다. 취소하면 계속 편집할 수 있습니다. 저장하지 않고 나갈까요?", discardConfirm: "저장하지 않은 수료자 명단 변경을 취소할까요?", discard: "변경 취소", reload: "다시 불러오기", reloadDiscard: "변경 취소 후 다시 불러오기", success: "수료자 명단을 저장했습니다.",
-    elsewhere: "다른 월에 등록됨", more: "검색어를 입력해 나머지 새가족을 찾으세요.",
+    elsewhere: "다른 월에 등록됨", allStatuses: "전체 상태", status: "상태", prev: "이전", next: "다음", limit: "최대 100명까지 선택할 수 있습니다.",
     unknown: "새가족 명단을 다시 동기화해 주세요.", count: "명", denied: "수료자 명단 관리 권한이 없습니다.",
     conflict: "명단이 다른 곳에서 변경되었거나 다른 월에 등록된 사람이 있습니다. 다시 불러온 후 수정해 주세요.",
     invalid: "선택한 명단을 확인해 주세요.", unavailable: "명단을 불러오거나 저장하지 못했습니다. 다시 시도해 주세요.",
@@ -25,7 +25,7 @@ const messages = {
     selected: "Selected graduates", unsaved: "Unsaved changes", savedList: "Saved list", noSelected: "No graduates selected yet.", search: "Search newcomers by name", candidates: "Newcomer roster",
     noResults: "No matching newcomers.", add: "Add", remove: "Remove", save: "Save list", saving: "Working…",
     leave: "The graduation list has unsaved changes. Cancel to continue editing. Leave without saving?", discardConfirm: "Discard the unsaved graduation list changes?", discard: "Discard changes", reload: "Reload", reloadDiscard: "Discard and reload", success: "Graduation list saved.",
-    elsewhere: "Listed in another month", more: "Search by name to find more newcomers.",
+    elsewhere: "Listed in another month", allStatuses: "All statuses", status: "Status", prev: "Previous", next: "Next", limit: "You can select up to 100 people.",
     unknown: "Refresh the newcomer roster.", count: "people", denied: "You do not have permission to manage graduation lists.",
     conflict: "The list changed or a selected person is listed in another month. Reload before editing.",
     invalid: "Check the selected applicants.", unavailable: "Could not load or save the list. Please try again.",
@@ -41,6 +41,8 @@ export function NewFamilyGraduates({ applicants, fixture = false }: { applicants
   const [data, setData] = useState<GraduationMonthData>();
   const [ids, setIds] = useState<string[]>([]);
   const [query, setQuery] = useState("");
+  const [status, setStatus] = useState<NewFamilyApplicant["status"] | "all">("all");
+  const [page, setPage] = useState(0);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<"denied" | "conflict" | "invalid" | "unavailable">();
   const [saved, setSaved] = useState(false);
@@ -49,14 +51,20 @@ export function NewFamilyGraduates({ applicants, fixture = false }: { applicants
   const mockSaved = useRef<Record<string,GraduationMonthData>>({});
   const mockFailed = useRef(false);
   const active = useRef(true);
+  const roster = useRef<HTMLUListElement>(null);
   const byId = useMemo(() => new Map(applicants.map(applicant => [applicant.id, applicant])), [applicants]);
   const dirty = !!data && (ids.length !== data.ids.length || ids.some(id => !data.ids.includes(id)));
   useUnsavedDraftGuard(dirty, m.leave);
   const selected = new Set(ids);
-  const matches = applicants.filter(a => !selected.has(a.id) && a.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
+  const matches = applicants.filter(a => !selected.has(a.id) && (status === "all" || a.status === status) && a.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
     .sort((a, b) => Number(Boolean(data?.elsewhere[a.id])) - Number(Boolean(data?.elsewhere[b.id]))
       || Number(!["week_3", "completed"].includes(a.status)) - Number(!["week_3", "completed"].includes(b.status))
-      || a.name.localeCompare(b.name, locale));
+      || a.name.localeCompare(b.name, locale) || a.id.localeCompare(b.id));
+  const pageSize = 25;
+  const lastPage = Math.max(0, Math.ceil(matches.length / pageSize) - 1);
+  const currentPage = Math.min(page, lastPage);
+  const start = currentPage * pageSize;
+  useEffect(()=>{ if(roster.current) roster.current.scrollTop=0; },[currentPage,query,status]);
 
   useEffect(() => {
     active.current = true;
@@ -73,7 +81,7 @@ export function NewFamilyGraduates({ applicants, fixture = false }: { applicants
 
   function load(next: string) {
     if (busy || !graduationMonth.safeParse(next).success || (dirty && !window.confirm(m.discardConfirm))) return;
-    setData(undefined); setIds([]); setError(undefined); setSaved(false); setBusy(true); setQuery("");
+    setData(undefined); setIds([]); setError(undefined); setSaved(false); setBusy(true); setQuery(""); setStatus("all"); setPage(0);
     if (month === next) setReload(n => n + 1); else setMonth(next);
   }
   function toggle(id: string) {
@@ -119,14 +127,25 @@ export function NewFamilyGraduates({ applicants, fixture = false }: { applicants
       </ul>
       </details>
       <h3>{m.candidates}</h3>
-      <label className={css.search}>{m.search}<input type="search" value={query} onChange={e => setQuery(e.target.value)} /></label>
+      <div className={css.filters}>
+        <label className={css.search}>{m.search}<input type="search" value={query} onChange={e => {setQuery(e.target.value);setPage(0);}} /></label>
+        <label className={css.search}>{m.status}<select value={status} onChange={e=>{setStatus(e.target.value as typeof status);setPage(0);}}>
+          <option value="all">{m.allStatuses}</option>
+          {Object.entries(m.statuses).map(([key,value])=><option key={key} value={key}>{value}</option>)}
+        </select></label>
+      </div>
+      <div className={css.pager}>
+        <button type="button" className="secondary-button" disabled={busy || currentPage===0} onClick={()=>setPage(currentPage-1)}>{m.prev}</button>
+        <small role="status">{matches.length ? `${start+1}–${Math.min(start+pageSize,matches.length)} / ${matches.length} ${m.count}` : `0 ${m.count}`}</small>
+        <button type="button" className="secondary-button" disabled={busy || currentPage===lastPage} onClick={()=>setPage(currentPage+1)}>{m.next}</button>
+      </div>
       {!matches.length && <p className="meta">{m.noResults}</p>}
-      <ul className={css.candidates}>
-        {matches.slice(0, 50).map(a => <li key={a.id}><span><strong>{a.name}</strong><small>{label(a)}{data.elsewhere[a.id] && ` · ${m.elsewhere} (${data.elsewhere[a.id]})`}</small></span>
+      <ul ref={roster} className={css.candidates}>
+        {matches.slice(start, start + pageSize).map(a => <li key={a.id}><span><strong>{a.name}</strong><small>{label(a)}{data.elsewhere[a.id] && ` · ${m.elsewhere} (${data.elsewhere[a.id]})`}</small></span>
           <button type="button" className="secondary-button" aria-label={`${m.add} ${a.name}`} disabled={busy || !!data.elsewhere[a.id] || ids.length >= 100} onClick={() => toggle(a.id)}>{m.add}</button>
         </li>)}
       </ul>
-      {matches.length > 50 && <p className="meta">{m.more}</p>}
+      {ids.length >= 100 && <p className="meta" role="status">{m.limit}</p>}
       <div className={css.saveBar}>
         <span role="status">{ids.length} {m.count} · {dirty ? m.unsaved : m.savedList}</span>
         <div className={css.controls}>

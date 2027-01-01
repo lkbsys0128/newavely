@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
+import { appModuleLoader } from "./helpers/load-app-module.mjs";
 
 function run(file, values) {
   const source = readFileSync("src/app/worship/announcements/" + file + ".ts", "utf8");
@@ -27,9 +28,9 @@ test("Slide production requires verified owner, admin or service team",async()=>
   values.getRequestAuth=async()=>({user:null});assert.equal(await access(),false);
 });
 test("browser ZIP uses ordered, uncompressed, UTF-8 filenames",async()=>{
-  const {pngZip}=run("slide-files",{});
+  const { storedZip } = appModuleLoader({ globals: { Blob, TextEncoder } })("src/lib/stored-zip.ts");
   const data=Uint8Array.of(1,2,3).buffer;
-  const bytes=await pngZip([{name:"01_안내.png",data},{name:"02_환영.png",data}]).arrayBuffer();
+  const bytes=await storedZip([{name:"01_안내.png",data},{name:"02_환영.png",data}]).arrayBuffer();
   const v=new DataView(bytes);
   assert.equal(v.getUint32(0,true),0x04034b50);
   assert.equal(v.getUint16(6,true),0x800);

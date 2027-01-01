@@ -19,7 +19,8 @@ export function readProof(raw:string) {
   const data=JSON.parse(raw);
   if(data?.format!=="newave-ideas-1" || typeof data.day!=="string" || !/^\d{4}-\d{2}-\d{2}$/.test(data.day) ||
     !Array.isArray(data.items) || data.items.length<1 || data.items.length>12) throw Error("format");
-  return {day:data.day as string,rows:(data.items as Idea[]).map(proofRow)};
+  const revision=Number.isSafeInteger(data.revision) && data.revision>0 ? Number(data.revision) : 1;
+  return {day:data.day as string,revision,rows:(data.items as Idea[]).map(proofRow)};
 }
 export function exampleProof(){
   const samples:[Theme,string,string][]=[

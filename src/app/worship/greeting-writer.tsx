@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { Sparkles } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
 import { applyScriptGreeting, greetingTarget, rebaseScriptGreeting, sameGreetingAds } from "@/lib/worship-greeting";
 import { hasSermon, type Host } from "@/lib/worship-mc";
+import { worshipSermonHref } from "@/lib/worship-workspaces";
 import type { Week } from "@/lib/weekly-worship";
 import { regenerateScriptGreeting } from "./script-greeting";
 import css from "./worship.module.css";
@@ -16,7 +18,7 @@ export function GreetingWriter({week,text,host,preview,busy,setBusy,apply}:{
   week:Week;text:string;host:Host;preview:boolean;busy:boolean;setBusy:(busy:boolean)=>void;
   apply:(proposal:Proposal)=>void;
 }) {
-  const {t}=useLanguage();
+  const {t,locale}=useLanguage();
   const [message,setMessage]=useState<MessageKey>();
   const [writing,setWriting]=useState(false);
   const [proposal,setProposal]=useState<{value:Proposal;request:{week:Week;host:Host}}>();
@@ -28,7 +30,7 @@ export function GreetingWriter({week,text,host,preview,busy,setBusy,apply}:{
   useEffect(()=>{if (proposal) modal.current?.showModal();},[proposal]);
 
   async function generate() {
-    if (busy || running.current || !greetingTarget(text)) return;
+    if (busy || running.current || !hasSermon(week.sermonInfo) || !greetingTarget(text)) return;
     setMessage(undefined);
     running.current=true;setWriting(true);setBusy(true);
     try {
@@ -54,8 +56,11 @@ export function GreetingWriter({week,text,host,preview,busy,setBusy,apply}:{
     <div>
       <strong>{t("mcGreetingOnlyTitle")}</strong>
       <p>{t(hasSermon(week.sermonInfo)?"mcGreetingOnlyHint":"mcGreetingOnlyWaiting")}</p>
+      {!hasSermon(week.sermonInfo) && (week.canSermon && !preview
+        ? <Link className={css.hostAction} href={worshipSermonHref(week.day)} prefetch={false}>{locale==="ko"?"말씀 편집으로 이동":"Edit sermon material"}</Link>
+        : !week.canSermon && <p>{locale==="ko"?"말씀 담당자에게 제목과 본문 입력을 요청해 주세요.":"Ask the sermon editor to enter the title and passage."}</p>)}
     </div>
-    <button type="button" className={css.hostAction} disabled={busy || !greetingTarget(text)} onClick={generate}>
+    <button type="button" className={css.hostAction} disabled={busy || !hasSermon(week.sermonInfo) || !greetingTarget(text)} onClick={generate}>
       <Sparkles size={16} aria-hidden/>{t(writing?"mcWriting":"mcGreetingOnly")}
     </button>
     {message && <p role="alert" className={css.feedback}>{t(message)}</p>}
