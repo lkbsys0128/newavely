@@ -918,3 +918,26 @@ a.workspaceLink:hover { background: var(--interaction-hover); }
 
 .sermonSummary { display: grid; gap: 3px; min-width: 0; color: var(--ink); font-size: .875rem; line-height: 1.45; overflow-wrap: anywhere; }
 .sermonSummary small { color: var(--secondary-ink); font-size: .8125rem; }
+
+/* Keep the greeting action and date navigator usable at 150–200% text size. */
+@media (max-width: 620px) {
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .greetingWriter > button {
+    flex: 1 1 100%;
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .greetingWriter > button svg { flex: none; }
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .board:not([data-team]) .workspaceHeader .date {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .board:not([data-team]) .date time {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+}

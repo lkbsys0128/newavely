@@ -50,6 +50,12 @@ export async function checkP5Accessibility(browser, { base, localOnly }) {
       await dates.first().waitFor();
       assert.ok(await dates.evaluateAll(nodes => nodes.every(el => getComputedStyle(el).whiteSpace === "nowrap")), "Keep attendance date tokens together");
     }
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.goto(base + "/worship/preview?task=script&view=editor&greeting=1", { waitUntil: "domcontentloaded" });
+    await page.locator('[class*="greetingWriter"] > button:visible').waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), "The greeting action must not expand the 320px page at 200% text");
+    await page.setViewportSize({ width: 390, height: 844 });
     await context.addCookies([{ url: base, name: "newavely-text-size", value: "default" }]);
     await page.goto(base + "/design-preview?view=group-years&state=leaders", { waitUntil: "domcontentloaded" });
     await page.getByRole("button", { name: "Copy live groups", exact: true }).filter({ visible: true }).first().click();
