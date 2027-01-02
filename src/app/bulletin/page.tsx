@@ -23,6 +23,7 @@ export const metadata = { title: "주보 | Newavely" };
 export default async function Page({ searchParams }: { searchParams: Promise<{ date?: string; worshipSync?: string }> }) {
   const params = await searchParams;
   const syncDate = params.worshipSync === "1" && typeof params.date === "string" && isSunday(params.date) ? params.date : undefined;
+  let praiseTracks: import("@/lib/praise-playlist").PraiseTrack[] | undefined;
   let history: Bulletin[] = [];
   let latestDate = "";
   let bulletin: AnonymousBulletin | null = null;
@@ -81,6 +82,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
         bulletin = { ...bulletin, draft_content: { ...draft_content, sections } };
       }
     }
+    if (supabase && member.data && bulletin?.content && bulletin.published && bulletin.event_date === latestDate) {
+      // Playlist access stays member-only. A missing release must not break the bulletin.
+      try {
+        const playlist = await supabase.rpc("read_praise_playlists", { p_day: latestDate, p_weeks: false });
+        if (!playlist.error) praiseTracks = playlist.data?.selected?.tracks;
+      } catch { /* Keep the bulletin's original links. */ }
+    }
     if (bulletin?.image_path && (canEdit || bulletin.event_date === latestDate)) {
       const client = supabase ?? await createClient();
       const signed = await client.storage.from(bulletinBucket).createSignedUrl(bulletin.image_path, 3600);
@@ -95,5 +103,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       title={bulletin.title} date={bulletin.event_date} content={bulletin.content} englishSermon={!!bulletin.hasEnglishSermon}
       memberSpace={spaceEnabled} links={links} linksError={linksError} /></main>;
   }
-  return <main className="main-content bulletin-page"><BulletinPage anonymous={anonymous} viewer={spaceEnabled && !error ? (anonymous ? "guest" : await spaceViewer()) : undefined} key={(canEdit || access.includes("bulletin") ? syncDate : undefined) ?? bulletin?.event_date ?? "empty"} bulletin={bulletin} syncDate={syncDate} reviewDate={error ? undefined : reviewDate} history={error ? [] : history.map(bulletinSummary)} latestDate={latestDate} imageUrl={imageUrl} access={error ? [] : access} canEdit={canEdit && !error} error={error} today={seattleDate()} links={links} linksError={linksError} /></main>;
+  return <main className="main-content bulletin-page"><BulletinPage praiseTracks={praiseTracks} anonymous={anonymous} viewer={spaceEnabled && !error ? (anonymous ? "guest" : await spaceViewer()) : undefined} key={(canEdit || access.includes("bulletin") ? syncDate : undefined) ?? bulletin?.event_date ?? "empty"} bulletin={bulletin} syncDate={syncDate} reviewDate={error ? undefined : reviewDate} history={error ? [] : history.map(bulletinSummary)} latestDate={latestDate} imageUrl={imageUrl} access={error ? [] : access} canEdit={canEdit && !error} error={error} today={seattleDate()} links={links} linksError={linksError} /></main>;
 }

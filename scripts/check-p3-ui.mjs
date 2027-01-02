@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
+import { waitForPreviewContent } from "./preview-readiness.mjs";
 import { base, withRoutingServer } from "./routing-server.mjs";
 
 const smoke = async (page, path, selector) => {
   const response = await page.goto(base + path, { timeout: 90000, waitUntil: "domcontentloaded" });
   assert.equal(response.status(), 200, path);
   await page.locator(selector).first().waitFor({ timeout: 90000 });
-  await page.locator("main:not(.page-loading)").first().waitFor();
-  await page.evaluate(() => document.fonts.ready);
+  await waitForPreviewContent(page, path);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "Horizontal overflow: " + path);
 };
 
@@ -67,11 +67,12 @@ await withRoutingServer(async () => {
         await page.locator("#feedback-create input[name=title]").fill("Example feedback");
         await page.locator("#feedback-create textarea").fill("A successful draft");
         await page.locator("#feedback-create button[type=submit]").click();
-        await page.locator("#feedback-create [role=status]:not(:empty)").waitFor();
+        await page.locator('#feedback-create [role=status][data-pending="false"]').filter({ hasText: /\S/ }).waitFor();
         assert.equal(await page.locator("#feedback-create textarea").inputValue(), "");
         await smoke(page, "/design-preview?view=feedback", 'details[name="feedback-thread"] summary');
-        const thread = page.locator('details[name="feedback-thread"]').first();
+        const thread = page.locator('details[name="feedback-thread"]:visible').first();
         await thread.locator("summary").click();
+        await thread.locator(":scope[open] > div").waitFor();
         await thread.getByRole("button", { name: locale === "ko" ? "닫기" : "Close", exact: true }).click();
         assert.equal(await thread.evaluate(details => details.open), false);
         assert.equal(await thread.locator("summary").evaluate(el => document.activeElement === el), true);
@@ -82,6 +83,7 @@ await withRoutingServer(async () => {
         await page.locator("#worship-bulletin-sync header button").click();
         await page.locator("#worship-bulletin-sync form input[type=radio]").first().waitFor();
         await page.locator("#worship-bulletin-sync form button[type=submit]").click();
+        await page.locator('#worship-bulletin-sync[aria-busy="false"] [role=status] p').first().waitFor();
         await page.locator("#worship-bulletin-sync form").waitFor({state:"hidden"});
         await smoke(page, "/design-preview/data-error?state=deleted", "main textarea[name=note]");
         await page.locator("main button[type=submit]").click();

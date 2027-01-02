@@ -1,4 +1,5 @@
 import { mobileViewports } from "./mobile-viewports.mjs";
+import { waitForPreviewContent } from "./preview-readiness.mjs";
 import { chromium } from "playwright-core";
 import { checkLargeText } from "./check-large-text.mjs";
 import { checkAnnouncementContrast, checkP4Contrast } from "./check-p4-contrast.mjs";
@@ -41,6 +42,7 @@ const allRoutes = [
 const filter = process.argv.find(arg => arg.startsWith("--screens="));
 const screens = filter?.slice("--screens=".length).split(",");
 const screenGroups = {
+  readiness: ["/design-preview?view=year-practice", "/design-preview?view=member-rates", "/design-preview?view=prayer-generation"],
   dates: ["/week-preview?day=sat", "/design-preview?view=pastoral", "/design-preview?view=visits", "/design-preview?view=calendar#calendar-list"],
   home: ["/design-preview?view=home", "/design-preview?view=member-home"],
   postcards: ["/design-preview?view=member-home", ...allRoutes.filter(path => path.startsWith("/week-preview"))],
@@ -886,10 +888,8 @@ try {
       const label = viewport.width + "×" + viewport.height + " " + lang + " " + path;
       const response = await page.goto(base + path, { waitUntil: "domcontentloaded", timeout: 60000 });
       if (!response?.ok() || page.url() !== base + path) throw new Error("Fixture not available: " + label);
-      await page.locator('html[data-theme="' + theme + '"] main').first().waitFor({ state: "visible" });
-      // The server-rendered title is visible before its client controls are ready.
-      const titleHelp = page.locator('main :is(h1 button, h1 + button)[aria-controls="page-help"]');
-      if (await titleHelp.count()) await titleHelp.and(page.locator(":enabled")).first().waitFor({ state: "attached" });
+      await waitForPreviewContent(page, path);
+      await page.locator('html[data-theme="' + theme + '"]').waitFor({ state: "attached" });
       if (path === "/worship/preview" || path === "/worship/preview?view=shared&first=1") {
         const cue = page.locator("a[data-cue-primary]");
         await cue.waitFor({ state: "visible" });
@@ -937,6 +937,8 @@ try {
         await openPrayerPostcard(page);
       }
       await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
+      // Let layout start any theme transitions before collecting active animations.
+      await settleLayout(page);
       const result = await page.evaluate(async () => {
         // Cold loads can still be transitioning from the initial theme after fonts are ready.
         // Wait only for short, active colour transitions, never polling or retrying a failed audit.
