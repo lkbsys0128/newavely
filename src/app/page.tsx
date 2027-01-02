@@ -56,7 +56,9 @@ export default async function HomePage() {
     spaceEnabled && dailyPostcard(data.today)?.id === "prayer"
       ? spaceViewer().catch(() => "guest" as const) : null,
   ]);
-  const events = homeUpcomingEvents(data.calendarEvents ?? [], bulletin?.calendar ?? null, data.today);
+  // Reuse the bounded 30-day home query. The agenda still shows only three rows.
+  const previewLimit = 32;
+  const events = homeUpcomingEvents(data.calendarEvents ?? [], bulletin?.calendar ?? null, data.today, previewLimit);
 
   const actor = viewer && typeof viewer !== "string" && viewer.account === user?.id && viewer.member === widgets.memberId ? viewer : null;
   return <CommunityHome
@@ -67,6 +69,7 @@ export default async function HomePage() {
     edition={bulletin ? { date: bulletin.date, title: bulletin.title } : null}
     editionState={state}
     recommendationSource={bulletin?.recommendation ?? null}
+    calendarPartial={!data.calendarEvents || data.calendarEvents.length >= previewLimit || state === "unavailable" || events.length >= previewLimit}
     events={events.length > 0 || (data.calendarEvents && state !== "unavailable") ? events : null}
     announcements={homeAnnouncements(bulletin, data.today)}
     notes={data.memberStatusMessages}

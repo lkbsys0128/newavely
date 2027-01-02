@@ -459,9 +459,12 @@ test("home uses current published content, limits priority news, and merges upco
   assert.equal(events[0].location.en, "Welcome room");
   assert.equal(bulletin.time, content.time);
   assert.equal(homeUpcomingEvents([], bulletin.calendar, "2027-01-31")[0].title.en, "Prayer meeting");
-  const firstThree = homeUpcomingEvents([3, 2, 4, 1].map(n => ({
+  const schedule = [3, 2, 4, 1].map(n => ({
     id: String(n), title: String(n), eventDate: "2027-01-31", description: "1" + n + ":00",
-  })), bulletin.calendar, "2027-01-31");
+  }));
+  const firstThree = homeUpcomingEvents(schedule, bulletin.calendar, "2027-01-31");
+  const preview = homeUpcomingEvents(schedule, null, "2027-01-31", 32);
+  assert.deepEqual(Array.from(preview, event => event.id), ["1","2","3","4"]);
   assert.deepEqual(Array.from(firstThree, event => event.id), ["1","2","3"]);
   section("예배 순서").rows[0].body = "수정 게시";
   assert.equal(projectHomeBulletin(snapshot).title.ko, "수정 게시");

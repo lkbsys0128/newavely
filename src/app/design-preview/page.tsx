@@ -141,7 +141,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
       edition={state === "empty" ? null : { date: editionDate ?? "2026-12-27", title: { ko: "우리 가운데 거하시는 빛", en: "The Light That Dwells Among Us" } }}
       editionState={state === "empty" ? "empty" : "ready"}
       events={state === "empty" ? [] : [
-        { id: "worship", date: "2026-12-27", title: { ko: "뉴웨이브 주일예배", en: "Newave Sunday Worship" }, time: "14:00", allDay: false },
+        { id: "worship", isSundayWorship: true, date: "2026-12-27", title: { ko: "뉴웨이브 주일예배", en: "Newave Sunday Worship" }, time: "14:00", allDay: false },
         { id: "prayer", date: "2026-12-30", title: { ko: "수요 기도회", en: "Wednesday Prayer" }, time: "19:30", allDay: false },
         { id: "groups", date: "2027-01-03", title: { ko: "새해 첫 순모임", en: "First Small Group of the Year" }, time: "15:30", allDay: false,
           location: { ko: "소그룹실", en: "Small group room" } },
