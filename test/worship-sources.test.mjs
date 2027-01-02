@@ -272,6 +272,7 @@ test("worship host draft: live unconfirmed notices allow drafts but not AI; rech
   let reads=0, access=true, revoked=false, changed=false;
   const week={editor:true,basis:{script:digest},materials:{digest},tasks:{ads:{state:"done",basis:digest}}};
   const load=createPrayerModuleLoader({mocks:{
+    "server-only":{},
     "@/lib/bulletin-generation-server":{rewriteWorshipItem:async input=>{
       assert.doesNotMatch(JSON.stringify(input),/private name|Opening B/);
       return {text:input.instructions==="change time"?"오후 8시":"새로운 안내입니다.",warnings:[]};

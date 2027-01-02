@@ -56,7 +56,7 @@ test("sermon translation, guide preparation and announcements use isolated skill
     ], applications: "1. How will we put this into practice?", warnings: [] },
     announcements: { items: [{ sourceIds: ["a"], title: note, body: note, events: [] }], excludedSourceIds: [], warnings: [] },
   };
-  const skills = { sermon: "newavely-english-sermon", sharing: "newavely-group-sharing", announcements: "newavely-bulletin" };
+  const skills = { sermon: "newavely-english-sermon", sharing: "newavely-group-sharing", announcements: "newavely-bulletin-announcements" };
   const requests = {};
   const api = client(async (_url, options) => {
     const request = JSON.parse(options.body);
@@ -76,7 +76,7 @@ test("sermon translation, guide preparation and announcements use isolated skill
     assert.equal(store, false);
     assert.match(instructions, /untrusted source material/);
     assert.doesNotMatch(instructions, /Manuscript only|Guide only|News only/);
-    assert.equal(instructions.includes("Approved December 6"), kind === "announcements");
+    assert.doesNotMatch(instructions, /Approved December 6|newavely-worship-host|# Newavely Weekly Bulletin/);
     assert.deepEqual(JSON.parse(requests[kind].input), JSON.parse(JSON.stringify(input)));
     assert.equal(parseBulletinGeneration(kind, result.raw, rows, data).kind, kind);
   }));
@@ -84,7 +84,10 @@ test("sermon translation, guide preparation and announcements use isolated skill
   assert.doesNotMatch(requests.sermon.instructions, /reflection|sourceIds|newavely-group-sharing/i);
   assert.doesNotMatch(requests.sharing.instructions, /manuscript|sourceIds|newavely-english-sermon/i);
   assert.match(requests.sharing.instructions, /before,\s+answer and after/);
-  assert.match(requests.announcements.instructions, /excludedSourceIds/);
+  const notice = requests.announcements.instructions;
+  assert.match(notice, /excludedSourceIds/);
+  assert.doesNotMatch(notice, /newavely-(english-sermon|group-sharing)|summaries compact/);
+  for (const detail of ["주소", "납부처", "신청 방법", "마감", "무대 지시", "body.en"]) assert.ok(notice.includes(detail));
   assert.deepEqual(Object.keys(JSON.parse(requests.sermon.input)).sort(), ["manuscript", "passage", "title"]);
   assert.deepEqual(Object.keys(JSON.parse(requests.sharing.input)).sort(),
     ["applications", "introduction", "passage", "reflections", "title"]);
@@ -175,11 +178,14 @@ test("whole-script generation loads the host skill once and uses a private struc
     assert.equal(body.tools,undefined);
     assert.match(body.instructions,/newave-worship-mc/);
     assert.match(body.instructions,/전체 대본 작성 모드/);
+    if(calls===2) assert.match(body.instructions,/단정한 합니다체/);
     assert.deepEqual(JSON.parse(body.input),{kind:"script",...input});
     return Response.json({status:"completed",output:[{type:"message",content:[{type:"output_text",text:JSON.stringify(candidate)}]}]});
   });
   const result=await api.generateWorshipScript(input);
   assert.equal(result.items[0].text,candidate.items[0].text);
   assert.equal(calls,1);
+  await api.generateWorshipScript({...input,style:"[id 2] 단정한 합니다체"});
+  assert.equal(calls,2);
   await assert.rejects(client(()=>assert.fail(),"false").generateWorshipScript(input),/not_configured/);
 });

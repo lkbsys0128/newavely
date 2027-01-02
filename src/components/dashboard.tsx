@@ -1,6 +1,7 @@
 "use client";
 
 import { actionNotice } from "@/lib/interface-messages";
+import { registeredNewFamilyAssignmentState } from "@/lib/new-family-assignment";
 
 
 import { useListReturn } from "@/lib/list-return";
@@ -54,6 +55,7 @@ import {
   createImportantLink,
   createMember,
   convertNewFamilyApplicantToMember,
+  assignRegisteredNewFamilyGroup,
   deleteAttendanceEvent,
   deleteCalendarEvent,
   deleteGroup,
@@ -2592,6 +2594,16 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [], g
             </button>
           </EditableForm>
 
+          {selectedApplicant.convertedMemberId ? (
+            <RegisteredNewFamilyAssignment
+              key={selectedApplicant.id}
+              applicant={selectedApplicant}
+              groups={groups}
+              canAssign={canManageNewFamily && hasPermission(user.role, "members:write") && user.role !== "staff"}
+              defaultGroupId={defaultConvertGroupId}
+              en={en}
+            />
+          ) : (
           <form
             action={convertAction}
             className={`new-family-side-form new-family-conversion-form ${shouldGuideToMemberCreation ? "is-suggested" : ""}`}
@@ -2616,10 +2628,11 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [], g
               </select>
             </label>
             <p className="meta">{en ? "Members become active when they are first assigned to a group." : "등록할 순을 선택하면 활동 상태로 등록됩니다. 미배정으로 등록하면 첫 순 배정 때 활동으로 전환됩니다."}</p>
-            <button className="primary-button" type="submit" disabled={isConverting || Boolean(selectedApplicant.convertedMemberId)}>
-              {selectedApplicant.convertedMemberId ? (en ? "Registered" : "등록 완료") : (en ? "Register member" : "멤버로 등록")}
+            <button className="primary-button" type="submit" disabled={isConverting}>
+              {en ? "Register member" : "멤버로 등록"}
             </button>
           </form>
+          )}
 
           {Object.entries(selectedApplicant.sourceData).filter(([, value]) => String(value ?? "").trim()).length > 0 ? (
             <details className="new-family-raw">
@@ -2641,6 +2654,51 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [], g
       <ActionMessage state={updateState} />
       <ActionMessage state={convertState} />
     </>
+  );
+}
+
+function RegisteredNewFamilyAssignment({ applicant, groups, canAssign, defaultGroupId, en }: {
+  applicant: NewFamilyApplicant;
+  groups: Pick<Group, "id" | "name">[];
+  canAssign: boolean;
+  defaultGroupId: string;
+  en: boolean;
+}) {
+  const [state, assignAction, isAssigning] = useActionState(assignRegisteredNewFamilyGroup, initialActionState);
+  const assignment = registeredNewFamilyAssignmentState(applicant);
+  const assignedGroup = groups.find(group => group.id === applicant.registeredMember?.groupId);
+  return (
+    <form action={assignAction} className="new-family-side-form new-family-conversion-form">
+      <div className="conversion-preview">
+        <strong>{en ? "Member registered" : "멤버 등록 완료"}</strong>
+        <span>{!canAssign
+          ? (en ? "A roster manager can assign a group." : "멤버 관리 권한이 있는 담당자가 순을 배정할 수 있습니다.")
+          : assignment === "assigned"
+            ? (assignedGroup?.name ?? (en ? "Already assigned to a group" : "이미 순 배정됨"))
+            : assignment === "eligible"
+              ? (en ? "Assign a group to the existing member without registering again." : "다시 등록할 필요 없이 기존 멤버에 순을 배정할 수 있습니다.")
+              : (en ? "Check the linked member in the roster." : "연결된 멤버 정보를 멤버 관리에서 확인해주세요.")}</span>
+      </div>
+      {canAssign && assignment === "eligible" ? (
+        <>
+          <input name="id" type="hidden" value={applicant.id} />
+          <label>
+            {en ? "Choose group" : "배정할 순"}
+            <select name="groupId" required defaultValue={defaultGroupId}>
+              <option value="">{en ? "Select group" : "순 선택"}</option>
+              {groups.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}
+            </select>
+          </label>
+          {applicant.registeredMember?.status === "new" ? (
+            <p className="meta">{en ? "The first group assignment activates this member." : "첫 순 배정 시 활동 상태로 전환됩니다."}</p>
+          ) : null}
+          <button className="primary-button" type="submit" disabled={isAssigning || groups.length === 0}>
+            {en ? "Assign group" : "순 배정"}
+          </button>
+        </>
+      ) : null}
+      <ActionMessage state={state} />
+    </form>
   );
 }
 

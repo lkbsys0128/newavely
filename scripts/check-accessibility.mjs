@@ -29,6 +29,7 @@ const allRoutes = [
     "sermons", "attendance", "permissions", "feedback", "audit", "group-years", "members",
     "new-family", "groups", "calendar", "member-rates", "visits", "member-bulletin",
     "prayer-usage", "unregistered", "role-views", "year-practice"].map(view => "/design-preview?view=" + view),
+  "/design-preview?view=new-family&state=registered-assignment", "/design-preview?view=new-family&state=registered-assigned",
   "/week-preview?day=thu", "/week-preview?day=fri",
   "/worship/preview", "/worship/preview?cue=1&first=1", "/worship/preview/announcements",
   "/worship/preview?task=script&view=editor", "/worship/preview?team=music&view=team",
@@ -729,6 +730,23 @@ try {
       // The server-rendered title is visible before its client controls are ready.
       const titleHelp = page.locator('main h1 button[aria-controls="page-help"]');
       if (await titleHelp.count()) await titleHelp.and(page.locator(":enabled")).first().waitFor({ state: "attached" });
+      if (path.startsWith("/design-preview?view=new-family&state=registered-")) {
+        await page.locator(".new-family-open-applicant").first().click();
+        const card = page.locator(".new-family-management-modal .new-family-conversion-form");
+        await card.waitFor({ state: "visible" });
+        const button = card.getByRole("button", { name: lang === "en" ? "Assign group" : "순 배정", exact: true });
+        const select = card.locator('select[name="groupId"]');
+        if (path.endsWith("registered-assignment")) {
+          if (!await button.isEnabled() || !await select.isVisible() || await select.getAttribute("required") === null) {
+            throw new Error("Registered newcomer must have an enabled, required first-assignment form");
+          }
+          if (await select.locator("option").count() < 2) throw new Error("Missing group choices");
+          await select.selectOption({ index: 1 });
+          if (!await select.inputValue()) throw new Error("Group selection did not work");
+        } else if (await button.count() || await select.count()) {
+          throw new Error("An already assigned newcomer must not have a first-assignment form");
+        }
+      }
       if (path === "/week-preview?day=sat") await checkPostcardChallenge(page);
       if (path === "/week-preview?day=tue") await checkPostcardTopics(page);
       if (path === "/week-preview?day=thu") await openPostcardStarter(page, "greeting");

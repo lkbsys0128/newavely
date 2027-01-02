@@ -46,4 +46,9 @@
 .chooser .row .include { display:flex;align-items:center;gap:6px;padding:5px 9px;font-size:.9rem;min-height:44px; }
 .include input { width:19px; height:19px; accent-color:var(--interaction-solid); }
 .board { scroll-padding-block:110px; }
+.fileButton { display:flex; align-items:center; min-height:44px; color:var(--interaction-ink); cursor:pointer; position:relative; }
+.fileButton input { position:absolute; width:1px; height:1px; clip-path:inset(50%); }
+.fileButton:focus-within { outline:2px solid var(--accent); }
+.sheet .row select { max-width:100%; width:auto; }
+.sheet .row > button:has(svg:only-child) { display:grid; place-items:center; padding:0; width:44px; border:none; }
 @media(max-width:600px){.week button{width:100%;}.top{gap:4px;}.top .row{gap:6px;}}

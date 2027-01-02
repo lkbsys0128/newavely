@@ -180,8 +180,12 @@ test("the second pass can only repair rejected blocks and keeps local names out 
 
 test("a single limited retry only sends failed source rows, never previous output, and rechecks rights",async()=>{
   for (const scenario of ["ok","invalid","limit","failure","revoked","changed","greeting"]) {
-    let calls=0,claims=0,reads=0;
-    const rpc=async name=>{
+    let calls=0,claims=0,reads=0,history=0;
+    const rpc=(name,args)=>{
+      if(name==="worship_week" && args.p_day!==day) {
+        history++;
+        return {abortSignal:async()=>({data:{day:args.p_day,tasks:{script:{published:"1. 캠프\n참여해 주세요."}}}})};
+      }
       if (name==="claim_worship_edit") {
         claims++;
         return claims===2 && scenario==="limit"?{error:{message:"rate_limit"}}:{data:true};
@@ -199,6 +203,7 @@ test("a single limited retry only sends failed source rows, never previous outpu
       }},
       "@/lib/bulletin-generation-server":{generateWorshipScript:async(input,mode)=>{
         calls++;
+        assert.match(input.style,/해요체/);
         if (calls===1) {
           const bad=structuredClone(reply);
           if (scenario==="greeting") bad.greeting="";
@@ -214,6 +219,7 @@ test("a single limited retry only sends failed source rows, never previous outpu
     const {hostDraft}=loadAction("src/app/worship/actions.ts");
     const res=await hostDraft(day,"current",{...hostFields(day),source:"v1"},"all","",{kind:"script",revision:0});
     assert.equal(claims,2);
+    assert.equal(history,12);
     assert.equal(calls,scenario==="limit"?1:2);
     assert.equal(reads,calls+1);
     if (scenario==="revoked" || scenario==="changed") {

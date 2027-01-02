@@ -27,7 +27,14 @@
   border-bottom: 1px solid var(--line);
 }
 .summary > div { flex: 1 1 20rem; }
-.workspace .summary > button[aria-haspopup="dialog"] { color: var(--interaction-solid-ink); }
+.summary:has(> :global(.page-share-trigger)) > div { flex: 1 1 0; min-width: 0; }
+.workspace .summary > :global(.page-share-trigger) {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--interaction-ink);
+}
+.workspace .summary > :global(.page-share-trigger):focus-visible { outline-offset: 2px; }
 .summary h2 { display: flex; align-items: flex-start; gap: 8px; scroll-margin-top: 90px; font-size: 1.08rem; line-height: 1.4; }
 .summary h2 svg { margin-block-start: 2px; color: var(--accent-dark); }
 .summary[data-approved] h2 svg { color: var(--accent-3); }

@@ -408,7 +408,13 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
         newFamilyApplicants={view === "new-family" ? [{
           id: "preview-applicant", sourceRowNumber: 2, submittedAt: "2026-12-06T00:00:00Z", name: "Jamie",
           email: "preview@example.test", phone: "", groupInterest: "청년부", expectedGroup: "", memo: "모바일 화면 검증용 가상 항목",
-          status: "new", sourceData: {}, convertedMemberId: null, convertedAt: null,
+          status: state === "registered-assignment" || state === "registered-assigned" ? "completed" : "new",
+          sourceData: {},
+          convertedMemberId: state === "registered-assignment" || state === "registered-assigned" ? "preview-registered-member" : null,
+          convertedAt: state === "registered-assignment" || state === "registered-assigned" ? "2026-12-10T00:00:00Z" : null,
+          registeredMember: state === "registered-assignment" || state === "registered-assigned"
+            ? { role: "member", status: state === "registered-assigned" ? "active" : "new", groupId: state === "registered-assigned" ? sampleGroups[0].id : null }
+            : null,
           lastSyncedAt: "2026-12-10T00:00:00Z", createdAt: "2026-12-06T00:00:00Z", updatedAt: "2026-12-10T00:00:00Z",
         }] : []}
       />

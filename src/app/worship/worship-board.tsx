@@ -23,12 +23,13 @@ import { cueHref, ministryTeamHref, tasksForWorshipView, worshipHref, worshipSer
   type WorshipPreviewParams, type WorshipTeam, type WorshipView } from "@/lib/worship-workspaces";
 import { WorshipTaskStatusForm } from "./worship-task-status-form";
 import { TaskSegments, TaskStatus } from "./task-progress";
+import { WorshipProgressShare } from "./worship-progress-share";
 import { WorshipOverview, WorshipTeamShortcuts } from "./worship-overview";
 import { readWorshipTeamWeek, refreshWorshipWeek, setNextWorshipOpen, worshipAction } from "./actions";
 import { publicationIssue, type ScriptPosition } from "@/lib/worship-mc";
 import type { Fallback } from "@/lib/worship-script-ai";
 import { ScriptWriter, type ScriptSample } from "./script-writer";
-import { CopyScript, ScriptText } from "./script-reader";
+import { CopyScript, ReviewFlags, ScriptText } from "./script-reader";
 import { ScriptEditor, ScriptReader } from "./script-editor";
 import { saveAndPublishScript } from "./script-publication";
 import { WorshipMusicEditor } from "./worship-music-editor";
@@ -423,8 +424,9 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
         {teamMasthead && teamPicker}
       </nav>}
       <div data-help-row className={css.workspaceHeader}>
-        <div className={teamMasthead ? css.teamTitle : undefined}>
+        <div className={teamMasthead ? css.teamTitle : dashboard ? css.overviewTitle : undefined}>
           <h1>{t(heading)}<TitleHelp /></h1>
+          {dashboard && <WorshipProgressShare day={day} />}
           {team && !teamMasthead && <p>{t(worshipTeams[team].description)}</p>}
         </div>
         <div className={css.date}>
@@ -524,14 +526,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
         </button>
         {!scriptClean && <small>{t("mcSaveFirst")}</small>}
       </div>}
-      {notice==="mcOverwriteSaved" && <>
-        {fallbacks.length>0 && <aside className={css.warning}>
-          <strong>{t("mcFallbackSaved")}</strong>
-          {fallbacks.map(({index,reason})=><p key={index}>
-            {index===1?t("mcGreetingText"):script?.script?.split("\n\n")[index]?.split("\n")[0]} · {t(reason)}
-          </p>)}
-        </aside>}
-      </>}
+      {notice==="mcOverwriteSaved" && script?.script && <ReviewFlags text={script.script} issues={fallbacks}/>}
       {notice==="wwRefreshed" && <small role="status">{t(notice)}</small>}
       {finalScript && (!scriptEditor || !open) && <div className={css.finalReader}>
         <div className={css.hostToolbar}>

@@ -62,7 +62,7 @@ Newavely는 Community Church of Seattle · Newave 공동체 운영을 위한 내
 
 - 성도 경험은 [docs/member-experience.md](docs/member-experience.md) 및 075 참조. `/space`, `/community`, 주보 개인노트는 앱·DB 별도 활성화가 필요합니다. 개인 본문은 공개 주보·기도회·SSR·로그·브라우저 영속 저장에 넣지 않습니다. 순장 행정 출석은 기도제목 읽기 권한이 아닙니다. `test/member-experience.test.mjs`와 `test/member-space-api.test.mjs`로 변경을 검증합니다.
 
-- `/sermons`: 등록된 owner/admin 또는 개별 sermons 권한으로 설교 작성. `068_sermon_materials.sql`의 비공개 원본·버전 이력과 감사 RPC를 사용합니다. 설교 원고와 순장 나눔자료 확인·제출(각각 PDF 또는 텍스트 붙여넣기)은 열린 주일에만 기존 110 동기화 RPC로 설교·본문·한영 나눔을 초안에 반영합니다. 수동 수정 충돌 시 중단하고, 공개본 변경이나 일반 주보 권한 부여는 금지합니다. 영문 설교는 `agent/newavely-english-sermon/SKILL.md`, 나눔은 `agent/newavely-group-sharing/SKILL.md`만 사용합니다. 광고 생성만 기존 주보 스킬과 12/6 참조를 읽습니다. `BULLETIN_AI_ENABLED`는 Preview 연결 검증 전 활성화하지 않습니다. 자세한 흐름은 `docs/sermon-bulletin-workflow.md`를 따릅니다.
+- `/sermons`: 등록된 owner/admin 또는 개별 sermons 권한으로 설교 작성. `068_sermon_materials.sql`의 비공개 원본·버전 이력과 감사 RPC를 사용합니다. 설교 원고와 순장 나눔자료 확인·제출(각각 PDF 또는 텍스트 붙여넣기)은 열린 주일에만 기존 110 동기화 RPC로 설교·본문·한영 나눔을 초안에 반영합니다. 수동 수정 충돌 시 중단하고, 공개본 변경이나 일반 주보 권한 부여는 금지합니다. 영문 설교는 `agent/newavely-english-sermon/SKILL.md`, 나눔은 `agent/newavely-group-sharing/SKILL.md`만 사용합니다. 주보 광고 문구는 `agent/newavely-bulletin-announcements/SKILL.md`만 사용합니다. 전체 주보 편집 지침과 사회자 대본 스킬은 광고 문구 생성에 넣지 않습니다. `BULLETIN_AI_ENABLED`는 Preview 연결 검증 전 활성화하지 않습니다. 자세한 흐름은 `docs/sermon-bulletin-workflow.md`를 따릅니다.
 
 - 웹형 주보는 `065_web_bulletins.sql`의 `content` 공개 스냅샷과 `draft_content` 관리자 초안을 분리합니다. `save_web_bulletin`만 저장하며 게시 전 초안은 공개 RPC에 포함하지 않습니다. 숨긴 영역은 공개 응답에서도 제거합니다. `bulletin-assets`는 비공개이며 `/api/bulletin-image`는 사용자 RLS로 최신 공개 이미지 또는 관리자 접근만 허용합니다. 기존 이미지형 주보는 계속 지원합니다.
 

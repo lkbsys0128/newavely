@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useLanguage } from "@/components/language-provider";
-import { listTeamProjects, openTeamProject, prepareTeamUpload, type TeamCopy } from "./project-archive";
+import { listTeamProjects, type TeamCopy } from "./project-archive";
+import { archiveFinal, loadTeamFile } from "./archive-transfer";
 import css from "./slide-output.module.css";
 import ui from "./announcement-ui.module.css";
 
@@ -10,7 +11,7 @@ type Props = {
   day: string; revision: number; disabled: boolean; approved: boolean;
   onBusy: (busy: boolean) => void;
   serialize: () => string;
-  onOpen: (file: File) => Promise<void>;
+  onOpen: (file: File) => Promise<boolean | undefined>;
   onStatus: (message: string) => void;
   onSaved: () => void;
 };
@@ -33,43 +34,23 @@ export function TeamArchive({ day, revision, disabled, approved, onBusy, seriali
     const failure = (status: "denied" | "changed" | "unavailable") => {
       if (status !== "unavailable") setCopies(undefined);
       onStatus(status === "unavailable" ? (ko
-        ? "팀 보관함을 사용할 수 없습니다. 검증용 저장소 연결을 확인하거나 기기의 파일을 이용하세요."
-        : "Archive unavailable. Check Preview storage or use a local project.")
+        ? "팀 보관함을 사용할 수 없습니다. 저장소 연결을 확인하거나 기기의 파일을 이용하세요."
+        : "Archive unavailable. Check storage or use a local project.")
         : t(status === "changed" ? "slideChanged" : "slideDenied"));
     };
-    let uploaded = "";
     try {
       if (typeof action === "object") {
-        const source = await openTeamProject(day, revision, action.file);
+        const source = await loadTeamFile(day, revision, action);
         if (source.status !== "ok") return failure(source.status);
-        const response = await fetch(source.value, { cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
-        if (!response.ok) throw Error("open");
-        const blob = await response.blob();
-        if (blob.size !== action.bytes || blob.size > 32_000_000) throw Error("size");
-        await onOpen(new File([blob], action.file, { type: "application/json" }));
+        await onOpen(source.value);
         return;
       }
-      if (action === "save") {
-        if (!approved) return failure("denied");
-        const body = new Blob([serialize()], { type: "application/json" });
-        if (body.size > 32_000_000) throw Error("size");
-        const target = await prepareTeamUpload(day, revision);
-        if (target.status !== "ok") return failure(target.status);
-        // Use Storage's multipart upload format so JSON stays a file, including its MIME type.
-        const upload = new FormData();
-        upload.append("cacheControl", "0");
-        upload.append("", body, target.value.file);
-        const response = await fetch(target.value.url, { method: "PUT", body: upload, credentials: "omit",
-          referrerPolicy: "no-referrer", headers: { "x-upsert": "false" } });
-        if (!response.ok) throw Error("upload");
-        uploaded = target.value.file;
-      }
-      const result = await listTeamProjects(day, revision);
+      if (action === "save" && !approved) return failure("denied");
+      const result = action === "save" ? await archiveFinal(day, revision, serialize()) : await listTeamProjects(day, revision);
       if (result.status !== "ok") return failure(result.status);
       setCopies(result.value);
-      if (uploaded && !result.value.some(copy => copy.file === uploaded)) throw Error("unconfirmed");
-      if (uploaded) onSaved();
-      onStatus(uploaded ? (ko ? "팀 보관함에 새 버전으로 저장했습니다." : "Saved a new team copy.") : "");
+      if (action === "save") onSaved();
+      onStatus(action === "save" ? (ko ? "팀 보관함에 새 버전으로 저장했습니다." : "Saved a new team copy.") : "");
     } catch {
       if (action === "save") onStatus(ko ? "저장 여부를 확인하지 못했습니다. 목록을 새로고침하세요." : "Could not confirm the save. Refresh the list.");
       else failure("unavailable");
@@ -78,8 +59,8 @@ export function TeamArchive({ day, revision, disabled, approved, onBusy, seriali
 
   return <section className={css.handoff} aria-labelledby="archive-title">
     <strong id="archive-title">{ko ? "팀 보관함" : "Team archive"} · {day} · r{revision}</strong>
-    <p>{ko ? "최종 승인 후 문구와 사진을 운영팀과 공유할 수 있습니다. 주보에는 게시되지 않습니다."
-      : "After approval, share the text and photos with the service team. This does not publish to the bulletin."}</p>
+    <p>{ko ? "최종 승인 시 문구와 사진이 예배운영팀에 자동 공유됩니다. 주보에는 게시되지 않습니다."
+      : "Final approval shares text and photos with the service team. This does not publish to the bulletin."}</p>
     <div className={css.actions}>
       <button type="button" disabled={disabled} className={ui.textAction} onClick={() => run("list")}>
         {copies ? (ko ? "목록 새로고침" : "Refresh") : (ko ? "저장본 보기" : "View team copies")}
