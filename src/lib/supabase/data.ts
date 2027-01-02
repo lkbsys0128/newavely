@@ -72,6 +72,7 @@ type DbNewFamilyApplicant = {
   source_data: Record<string, unknown> | null;
   converted_member_id: string | null;
   converted_at: string | null;
+  converted_member?: { group_id: string | null; status: Member["status"]; role: Role } | null;
   last_synced_at: string;
   created_at: string;
   updated_at: string;
@@ -339,8 +340,9 @@ export async function getViewerDisplayName(supabase: SupabaseClient, memberId: s
   return data ? formatMemberDisplayName({name: data.name, customFields: {english_name: data.english_name}}) : undefined;
 }
 
-export async function getGroupChoices(supabase: SupabaseClient): Promise<Pick<Group, "id" | "name">[]> {
-  const { data, error } = await supabase.from("groups").select("id, name").order("name");
+export async function getGroupChoices(supabase: SupabaseClient, activeOnly = false): Promise<Pick<Group, "id" | "name">[]> {
+  const query = supabase.from("groups").select("id, name");
+  const { data, error } = await (activeOnly ? query.is("archived_year", null) : query).order("name");
   if (error) throw error;
   return data ?? [];
 }
@@ -911,12 +913,13 @@ export async function getAdminFeedbackMessages(
   });
 }
 
-export async function getNewFamilyApplicants(supabase: SupabaseClient): Promise<NewFamilyApplicant[]> {
+export async function getNewFamilyApplicants(supabase: SupabaseClient, includeMemberAssignment = false): Promise<NewFamilyApplicant[]> {
+  const columns = "id, source_row_number, submitted_at, name, email, phone, group_interest, expected_group, memo, status, source_data, converted_member_id, converted_at, last_synced_at, created_at, updated_at";
   const { data, error } = await supabase
     .from("new_family_applicants")
-    .select(
-      "id, source_row_number, submitted_at, name, email, phone, group_interest, expected_group, memo, status, source_data, converted_member_id, converted_at, last_synced_at, created_at, updated_at",
-    )
+    .select(includeMemberAssignment
+      ? `${columns}, converted_member:members!new_family_applicants_converted_member_id_fkey(group_id,status,role)`
+      : columns)
     .order("submitted_at", { ascending: false, nullsFirst: false })
     .order("source_row_number", { ascending: false })
     .limit(300);
@@ -926,7 +929,7 @@ export async function getNewFamilyApplicants(supabase: SupabaseClient): Promise<
     throw error;
   }
 
-  return ((data ?? []) as DbNewFamilyApplicant[]).map((applicant) => ({
+  return ((data ?? []) as unknown as DbNewFamilyApplicant[]).map((applicant) => ({
     id: applicant.id,
     sourceRowNumber: applicant.source_row_number,
     submittedAt: applicant.submitted_at,
@@ -940,6 +943,11 @@ export async function getNewFamilyApplicants(supabase: SupabaseClient): Promise<
     sourceData: applicant.source_data ?? {},
     convertedMemberId: applicant.converted_member_id,
     convertedAt: applicant.converted_at,
+    ...(includeMemberAssignment ? { registeredMember: applicant.converted_member ? {
+      groupId: applicant.converted_member.group_id,
+      status: applicant.converted_member.status,
+      role: applicant.converted_member.role,
+    } : null } : {}),
     lastSyncedAt: applicant.last_synced_at,
     createdAt: applicant.created_at,
     updatedAt: applicant.updated_at,

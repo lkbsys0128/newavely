@@ -175,11 +175,14 @@ test("whole-script generation loads the host skill once and uses a private struc
     assert.equal(body.tools,undefined);
     assert.match(body.instructions,/newave-worship-mc/);
     assert.match(body.instructions,/전체 대본 작성 모드/);
+    if(calls===2) assert.match(body.instructions,/단정한 합니다체/);
     assert.deepEqual(JSON.parse(body.input),{kind:"script",...input});
     return Response.json({status:"completed",output:[{type:"message",content:[{type:"output_text",text:JSON.stringify(candidate)}]}]});
   });
   const result=await api.generateWorshipScript(input);
   assert.equal(result.items[0].text,candidate.items[0].text);
   assert.equal(calls,1);
+  await api.generateWorshipScript({...input,style:"[id 2] 단정한 합니다체"});
+  assert.equal(calls,2);
   await assert.rejects(client(()=>assert.fail(),"false").generateWorshipScript(input),/not_configured/);
 });

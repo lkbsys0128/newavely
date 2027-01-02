@@ -12,6 +12,7 @@ import { attendanceDeleteScope, canDeleteMemberRole, getRoleChangeBlockReason } 
 import { replaceGoogleSheetValues } from "@/lib/google-sheets";
 import { syncNewFamilyApplicantsFromSheet } from "@/lib/new-family-sync";
 import { readNewFamilyField, getNewFamilyAge } from "@/lib/new-family-fields";
+import { registeredNewFamilyAssignmentState } from "@/lib/new-family-assignment";
 import {
   baptismStatusOptions,
   calculateKoreanAge,
@@ -991,6 +992,61 @@ export async function convertNewFamilyApplicantToMember(_previousState: ActionSt
 
     revalidateAppData();
     return "새가족을 멤버 로스터에 등록했습니다.";
+  });
+}
+
+export async function assignRegisteredNewFamilyGroup(_previousState: ActionState, formData: FormData) {
+  return runAction(async () => {
+    const { supabase, currentMember } = await getAuthorizedCurrentMember("new-family:write");
+    // Do not extend welcome-team or staff roster permissions.
+    if (!hasPermission(currentMember.role, "members:write") || currentMember.role === "staff") {
+      throw new Error("멤버 순 배정 권한이 없습니다.");
+    }
+    const parsed = z.object({ id: z.string().uuid(), groupId: z.string().uuid() }).parse({
+      id: formData.get("id"), groupId: formData.get("groupId"),
+    });
+    const { data: applicant, error: applicantError } = await supabase.from("new_family_applicants")
+      .select("status, converted_member_id, converted_at").eq("id", parsed.id).maybeSingle();
+    if (applicantError) throw applicantError;
+    if (!applicant || applicant.status !== "completed" || !applicant.converted_member_id || !applicant.converted_at) {
+      throw new Error("등록이 완료된 새가족만 순을 배정할 수 있습니다.");
+    }
+    const [{ data: member, error: memberError }, { data: group, error: groupError }] = await Promise.all([
+      supabase.from("members").select("id, group_id, status, role, updated_at").eq("id", applicant.converted_member_id).maybeSingle(),
+      supabase.from("groups").select("id").eq("id", parsed.groupId).is("archived_year", null).maybeSingle(),
+    ]);
+    if (memberError) throw memberError;
+    if (groupError) throw groupError;
+    if (!group) throw new Error("현재 운영 중인 순을 선택해주세요.");
+    if (!member) throw new Error("연결된 멤버 정보를 확인할 수 없습니다.");
+    const state = registeredNewFamilyAssignmentState({
+      status: applicant.status, convertedMemberId: applicant.converted_member_id, convertedAt: applicant.converted_at,
+      registeredMember: { groupId: member.group_id, status: member.status, role: member.role },
+    });
+    if (state === "assigned") throw new Error("이미 순이 배정된 멤버입니다. 멤버 관리에서 변경해주세요.");
+    if (state !== "eligible") throw new Error("이 멤버는 멤버 관리에서 순 배정을 확인해주세요.");
+
+    // First assignment only: never overwrite another administrator's concurrent change.
+    // The existing graduation trigger activates a new member and records that transition atomically.
+    const { data: updated, error } = await supabase.from("members")
+      .update({ group_id: parsed.groupId, updated_at: new Date().toISOString() })
+      .eq("id", member.id).eq("role", "member").eq("status", member.status)
+      .is("group_id", null).eq("updated_at", member.updated_at)
+      .select("id, group_id, status").maybeSingle();
+    if (error) throw error;
+    if (!updated) throw new Error("멤버 정보가 변경되었습니다. 새로고침 후 다시 확인해주세요.");
+    // The graduation trigger already audits new → active. Other first assignments use the normal audit path.
+    if (!(member.status === "new" && updated.status === "active")) {
+      await writeAuditLog({
+        supabase, action: "member.update", targetTable: "members", targetId: member.id,
+        beforeData: { group_id: member.group_id, status: member.status },
+        afterData: { group_id: updated.group_id, status: updated.status },
+        metadata: { source: "registered_new_family_group_assignment" },
+      });
+    }
+    revalidateAppData();
+    revalidatePath(`/members/${member.id}`);
+    return "기존 멤버에 순을 배정했습니다.";
   });
 }
 

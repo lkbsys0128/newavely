@@ -57,11 +57,16 @@ test("saved managed draft preserves source rosters privately but cannot be publi
 
 test("pending AI action checks identity, draft version, shared quota and post-response changes",async()=>{
   for (const scenario of ["ok","quota","revoked","approved","newSource","newScript","noAccess","anon","wrongRevision","badSermon","noSermon","partialSermon"]) {
-    let providerCalls=0,claims=0,reads=0;
+    let providerCalls=0,claims=0,reads=0,history=0;
     const week={day,editor:true,canImport:scenario!=="noAccess",sourceRevision:5,
       advertisementsConfirmed:false,basis:{script:"v1"},materials:{managedAds:true,sheetError:true},tasks:{},
       sermonInfo:scenario==="badSermon"?{...sermon,title:"김가명 상담"}:scenario==="noSermon"?null:scenario==="partialSermon"?{...sermon,passage:""}:sermon};
-    const rpc=async(name,args)=>{
+    const rpc=(name,args)=>{
+      if(name==="worship_week" && args.p_day!==day) {
+        history++;
+        assert.ok(claims);
+        return {abortSignal:async()=>({data:{day:args.p_day,tasks:{script:{script:"비공개 초안",published:"1. 행사\n함께 참여해 주세요."}}}})};
+      }
       if(name==="worship_week"){reads++;return {data:structuredClone(week)};}
       if(name==="read_weekly_announcements")return {data:{day,revision:2,approved:false,rows:rows.map(r=>({...r,url:"",category:""}))}};
       if(name==="claim_worship_draft_edit"){
@@ -75,7 +80,10 @@ test("pending AI action checks identity, draft version, shared quota and post-re
       "@/lib/sermons":{upcomingSunday:()=>day},"@/lib/prayer-meetings":{seattleDate:()=>day},
       "@/lib/worship-sources":{announcements:async()=>{throw Error("unexpected sheet read");}},
       "@/lib/bulletin-generation-server":{generateWorshipScript:async(input,_retry,stage)=>{
-        providerCalls++;assert.equal(stage,"draft");assert.deepEqual(JSON.parse(JSON.stringify(input)),JSON.parse(JSON.stringify(prepareScript(day,"draft:5:v1",week.sermonInfo,rows,false,true).input)));
+        providerCalls++;assert.equal(stage,"draft");
+        const {style,...current}=input;
+        assert.match(style,/해요체/);
+        assert.deepEqual(JSON.parse(JSON.stringify(current)),JSON.parse(JSON.stringify(prepareScript(day,"draft:5:v1",week.sermonInfo,rows,false,true).input)));
         assert.doesNotMatch(JSON.stringify(input),/private draft|김가명|이예시|박가명|비공개|목사님 기도/);
         if(scenario==="revoked")week.editor=false;
         if(scenario==="approved")week.advertisementsConfirmed=true;
@@ -86,7 +94,9 @@ test("pending AI action checks identity, draft version, shared quota and post-re
     }});
     const {preparePendingScript}=mock("src/app/worship/prepare-script.ts");
     const result=await preparePendingScript(day,"draft:5:v1","private draft",true,scenario==="wrongRevision"?2:0);
+    assert.equal(history,providerCalls ? 12 : 0,scenario);
     if(["ok","noSermon","partialSermon"].includes(scenario)){
+      assert.equal(result.styleWeeks,12);
       assert.ok(result.text);assert.equal(providerCalls,1);assert.equal(claims,1);assert.equal(reads,3);
       assert.match(result.text,/김가명, 이예시 형제자매님들입니다/);
       assert.match(result.text,/박가명 형제자매님들입니다/);

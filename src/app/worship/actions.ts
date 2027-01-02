@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { isNativeWorshipMusic } from "@/lib/worship-music";
 import { syncBulletinWorshipDraft } from "@/lib/bulletin-worship-sync-server";
+import { applyPublishedStyle } from "@/lib/worship-script-style";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { upcomingSunday } from "@/lib/sermons";
 import { seattleDate } from "@/lib/prayer-meetings";
@@ -245,6 +246,7 @@ export async function hostDraft(day:string,digest:string,input:Host,scope:Scope,
               latest.tasks.script?.revision!==expectedRevision) return {error:"wwChanged"} as const;
           return {week:latest};
         }
+        const styleWeeks=await applyPublishedStyle(supabase,day,plan);
         const reply=await generateWorshipScript(plan.input);
         let current=await checkCurrent();
         if ("error" in current) return current;
@@ -275,9 +277,9 @@ export async function hostDraft(day:string,digest:string,input:Host,scope:Scope,
             assignee:task?.assignee ?? "",note:task?.note ?? "",basis:host.source,
           }});
           if ("error" in saved) return saved;
-          return {...result,week:saved.week,overwritten:true as const};
+          return {...result,styleWeeks,week:saved.week,overwritten:true as const};
         }
-        return revision===undefined ? result : {...result,week:withLinks(latest)};
+        return revision===undefined ? result : {...result,styleWeeks,week:withLinks(latest)};
       } catch (error) {
         return typeof error==="object" && error && "message" in error && error.message==="not_configured" ?
           {error:"mcAiUnavailable"} as const : {error:"mcAiFailed"} as const;
