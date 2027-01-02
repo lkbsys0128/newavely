@@ -6,6 +6,17 @@
   color: var(--ink);
   overflow-wrap: anywhere;
 }
+@media (min-width: 980px) {
+  :global(.main-content):has(> .page [data-slide-workspace]) {
+    width: 100%;
+    max-width: 1544px;
+  }
+}
+.page:has([data-slide-workspace]) {
+  width: 100%;
+  max-width: 1480px;
+  grid-template-columns: minmax(0, 1fr);
+}
 .page h1 { margin: 0; font-size: var(--page-title-size); line-height: 1.25; }
 .page h2 { margin: 0; font-size: 1.0625rem; }
 .page p { line-height: 1.55; }

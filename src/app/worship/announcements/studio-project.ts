@@ -5,8 +5,8 @@ import { compositions, type Composition } from "./slide-variants";
 
 export function projectFile(day: string, revision: number, slides: Slide[], large: boolean) {
   return JSON.stringify({ format: "newave-posters-v1", day, revision, large,
-    slides: slides.map(({ title, body, theme, artId, composition, photo, frame, finished }) =>
-      ({ title, body, theme, artId, composition: composition ?? "print", photo, frame, finished })) });
+    slides: slides.map(({ title, body, theme, artId, composition, photo, frame, finished, typography }) =>
+      ({ title, body, theme, artId, composition: composition ?? "print", photo, frame, finished, typography })) });
 }
 
 // A project file isn't proof of authorization. Use the live ordered rows for all
@@ -22,13 +22,14 @@ export function readProject(raw: string, day: string, revision: number, drafts: 
       typeof row.body !== "string" || (!working && !row.finished && !row.body.trim() && !(row.frame && row.title.trim())) ||
       row.body.length > (working || row.frame || row.finished ? 10000 : 600) ||
       (row.artId !== undefined && (!validArtId(row.artId) || row.photo !== undefined)) ||
+      (row.typography !== undefined && row.typography !== "bulletin") ||
       (row.frame !== undefined && !validFrame(row.frame)) ||
       (row.finished !== undefined && (typeof row.finished !== "string" || row.finished.length > 11500000 ||
         !/^data:image\/png;base64,iVBORw0KGgoAAAANSUhEUgAAB4AAAAQ4[a-zA-Z0-9+/]+=*$/.test(row.finished))) ||
       typeof row.theme !== "string" || !Object.hasOwn(themes, row.theme) || !compositions.includes(row.composition) ||
       (row.photo !== undefined && (typeof row.photo !== "string" || row.photo.length > 3000000 ||
         !/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(row.photo) || row.composition === "print"))) throw Error("project");
-    return { ...seed, title: row.title, body: row.body, theme: row.theme, artId: row.artId, photo: row.photo, frame:row.frame, finished:row.finished,
+    return { ...seed, title: row.title, body: row.body, theme: row.theme, typography: row.typography, artId: row.artId, photo: row.photo, frame:row.frame, finished:row.finished,
       composition: row.composition as Composition, review: true, checked: false };
   });
   return { slides, large: input.large as boolean };

@@ -28,6 +28,9 @@ import { choices, compositions, compositionLabels } from "./slide-variants";
 import { changeSlide, projectFile } from "./studio-project";
 import { PosterPreview } from "./poster-preview";
 import { PosterStage } from "./poster-stage";
+import { SlideLibrary } from "./slide-library";
+import { PersonalDraft } from "./personal-draft";
+import { archiveFinal, keepArtwork } from "./archive-transfer";
 import { TeamArchive } from "./team-archive";
 import { posterNames } from "./slide-posters";
 import { summarizeSlide } from "./slide-summary";
@@ -102,9 +105,10 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
   const [slides, setSlides] = useState<Slide[]>(() => demo==="ideas" && idea ? [idea.slide] : drafts);
   const [changes, setChanges] = useState<{ affected: number[]; conflicts: number[]; unmatched: number }>();
   const [backups, setBackups] = useState<{revision:number;file:string}[]>([]);
-  const [savedWork, setSavedWork] = useState({slides, large:false, revision, kind:"initial" as "initial"|"local"|"team"|"opened"});
+  const [savedWork, setSavedWork] = useState({slides, large:false, revision, kind:"initial" as "initial"|"local"|"team"|"opened"|"auto"});
   const [downloaded, setDownloaded] = useState<{slides:Slide[];large:boolean;revision:number}>();
   const [archived, setArchived] = useState<{slides:Slide[];large:boolean;revision:number}>();
+  const [artError,setArtError] = useState(false);
   const [approved, setApproved] = useState(false);
   const [staging, setStaging] = useState(false);
   const checked = slides.filter(s => s.checked).length;
@@ -257,11 +261,18 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
     finally {setBusy(false);}
   }
 
+  function remember(slide: Slide) {
+    if (!teamArchive || demo) return;
+    setArtError(false);
+    void keepArtwork(day,revision,teamArchive,slide).catch(()=>setArtError(true));
+  }
+
   async function uploadFinished(file:File) {
     setBusy(true);
     try {
       const finished = await importFinished(file);
       edit({finished});
+      remember({...current, finished});
       setStatus(ko?"이 장에 완성 PNG를 넣었습니다. 일정과 QR을 직접 확인해 주세요.":"PNG added. Verify all details and QR codes.");
     } catch {setStatus(ko?"8 MB 이하, 1,677만 픽셀 이하의 PNG 파일을 선택하세요.":"Choose a PNG up to 8 MB and 16 megapixels.");}
     finally {setBusy(false);}
@@ -273,7 +284,9 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
     setBusy(true);
     try {
       if (photo) {
-        edit({ artId:undefined, photo: await photoBackground(file), composition: current.composition === "paper" ? "paper" : "arch" });
+        const patch: Partial<Slide> = { artId:undefined, photo: await photoBackground(file), composition: current.composition === "paper" ? "paper" : "arch" };
+        edit(patch);
+        remember({...current,...patch});
       } else {
         if (file.size > 32000000) throw Error("size");
         const raw = await file.text();
@@ -288,6 +301,7 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
         if (project.unmatched || project.conflicts.length || importedRevision !== revision)
           setSavedWork(previous=>({...previous,revision:0}));
         setStatus(ko ? "저장본을 열었습니다. 출력 전 내용을 확인하세요." : "Project loaded. Review before export.");
+        return true;
       }
     } catch {
       setStatus(photo ? (ko ? "8MB 이하 JPG·PNG·WebP 사진을 선택하세요." : "Choose a JPG, PNG or WebP up to 8 MB.")
@@ -346,6 +360,18 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
           for (const s of slides) history[s.theme] = { day, composition: s.composition ?? "print" };
           localStorage.setItem(historyKey, JSON.stringify(history));
         } catch { /* Style history is optional. */ }
+        if (teamArchive && !teamCurrent) {
+          setStatus(ko?"승인본을 팀 보관함에 저장 중…":"Archiving approved slides…");
+          try {
+            const result = await archiveFinal(day,revision,projectFile(day,revision,slides,sanctuary));
+            if (result.status !== "ok") throw Error("archive");
+            teamSaved();
+            setStatus(ko?"승인본 다운로드 요청 · 팀 보관 완료":"Download requested · Team copy saved");
+          } catch {
+            setStatus(ko?"다운로드를 요청했지만 팀 저장을 확인하지 못했습니다. 팀 보관함에서 확인 후 다시 저장하세요.":"Download requested. Check the team archive and retry saving if needed.");
+          }
+          return;
+        }
         setStatus(ko ? "검수 완료 · 승인본 파일 다운로드를 요청했습니다. PNG 전체 받기와 주보 대조가 가능합니다." : "Review complete. Approved file download requested. Export PNGs or compare bulletin posters.");
         return;
       }
@@ -425,7 +451,7 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
     </button>
   ));
 
-  return <div className={css.studio} data-pwa-managed data-pwa-blocked={dirty || busy || staging}>
+  return <div className={css.studio} data-slide-workspace data-pwa-managed data-pwa-blocked={dirty || busy || staging}>
     <div hidden ref={codes}>
       {slides.map((s,i) => s.url && <span key={i} data-qr={i}>
         <QRCodeSVG value={s.url} size={320} level="M" marginSize={4} />
@@ -462,12 +488,17 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
           </button>)}</div>
       </div>}
       {recovery}
+      {teamArchive && !demo && <PersonalDraft key={revision} day={day} revision={revision} owner={teamArchive}
+        slides={slides} large={sanctuary} edition={edition} locked={locked} unsaved={changed(savedWork)}
+        onSaved={(deck,large)=>setSavedWork(old=>old.slides===deck && old.large===large ? old : {slides:deck,large,revision,kind:"auto"})}
+        onOpen={file=>importFile(file,false)}/>}
       <p role="status" className={ui.feedback}>{localRequested
         ? (ko ? "파일 다운로드 요청됨 · 실제 파일 저장 여부를 확인하세요." : "File download requested · Check that the file was saved.")
         : teamCurrent && localLinks && dirty
           ? (ko ? "팀 보관함에 저장됨 · 미리캔버스 작업 링크는 초안 파일로 별도 보관하세요." : "Saved to team archive · Keep Miri working links in a separate draft file.")
         : dirty ? (ko ? "저장하지 않은 작업이 있습니다." : "Unsaved work")
         : teamCurrent || savedWork.kind === "team" ? (ko ? "팀 보관함에 저장됨 · 주보 미게시" : "Saved to team archive · Not published")
+        : savedWork.kind === "auto" ? (ko ? "내 초안 저장 완료" : "Private draft saved")
         : savedWork.kind === "local" ? (ko ? "이 기기의 작업 파일 저장 확인됨" : "Local project file confirmed")
         : savedWork.kind === "opened" ? (ko ? "저장된 프로젝트를 열었습니다." : "Saved project opened")
         : (ko ? "광고 원문에서 작업을 시작했습니다." : "Working from saved announcements")}</p>
@@ -503,6 +534,16 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
           <canvas className={media.reveal} ref={preview} tabIndex={-1} width={1920} height={1080}
             aria-label={current.finished ? source.title+" · PNG" : [current.frame?.cover?.text,current.title,current.body].filter(Boolean).join(" · ")} role="img" />
           {panel==="type" && !current.finished && <Handles slide={current} edit={edit} layer={layer} choose={choose}/>}
+        </div>
+        <div className={css.archiveRow}>
+          <SlideLibrary key={revision+"-"+position} day={day} revision={revision} owner={demo?undefined:teamArchive}
+            current={current} large={sanctuary} locked={locked} onApply={next=>{
+              setUndo({index:position,slide:current});
+              setSlides(slides.map((s,i)=>i===position?next:s));
+              setApproved(false);setStatus("");setTool(next.finished?"miri":"copy");remember(next);
+            }}/>
+          {artError && <small role="alert">{ko?"개인 보관 실패":"Not archived"}</small>}
+          {artError && <button type="button" className={ui.textAction} onClick={()=>remember(current)}>{ko?"이 장 다시 보관":"Retry"}</button>}
         </div>
         {fault && <div className={css.alert} role="alert">
           {fault==="size" ? (ko?"비어 있거나 넘치는 문구는 표시되지 않아요. 내용을 확인하거나 글자 자동 맞춤을 눌러 주세요.":
@@ -637,8 +678,9 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
       </button>
       {confirmed && <>
 
-      <p>{ko ? "모든 장을 검수하면 승인본 파일을 다운로드할 수 있어요. 팀 보관함 저장이나 주보 게시는 별도입니다." :
-        "Review every slide to download the approved file. Team archiving and bulletin publishing are separate."}</p>
+      {teamArchive ? <p>{ko?"최종 검수 시 문구와 사진을 팀 보관함에 자동 저장합니다. 주보에 게시되지는 않습니다.":"Final review archives copy and photos for the team without publishing."}</p>
+        : <p>{ko ? "모든 장을 검수하면 승인본 파일을 다운로드할 수 있어요. 팀 보관함 저장이나 주보 게시는 별도입니다." :
+        "Review every slide to download the approved file. Team archiving and bulletin publishing are separate."}</p>}
       <div className={css.actions}>
         <button type="button" className={ui.compactAction} disabled={locked} onClick={() => download(true, true)}>
           {approved ? (ko ? "승인본 다시 받기" : "Download again") : (ko ? "최종 검수 · 승인본 받기" : "Review & download approved file")}
@@ -678,7 +720,7 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
           if (file) void importFile(file, false);
         }} />
       </details>
-      {confirmed && teamArchive && <TeamArchive key={revision} day={day} revision={revision} approved={approved} disabled={locked}
+      {confirmed && teamArchive && <TeamArchive key={revision+"-"+teamCurrent} day={day} revision={revision} approved={approved} disabled={locked}
         onBusy={setBusy} onStatus={setStatus} onOpen={file => importFile(file, false, true)} onSaved={teamSaved}
         serialize={() => projectFile(day, revision, slides, sanctuary)} />}
 
