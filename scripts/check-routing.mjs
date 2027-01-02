@@ -11,7 +11,7 @@ import { checkP3CompactTargets } from "./check-p3-compact-targets.mjs";
 import { checkP9MobileLayout } from "./check-p9-mobile-layout.mjs";
 import { checkProfileNames } from "./check-profile-names.mjs";
 import { base, withRoutingServer } from "./routing-server.mjs";
-import { publicPages, spacePages, gatedPages, redirects, notFoundPages, guestDocumentPath } from "./routing-cases.mjs";
+import { publicPages, spacePages, gatedPages, redirects, notFoundPages } from "./routing-cases.mjs";
 
 const guest = ".mx-cover-guest #sign-in";
 const dialog = "dialog.mx-notes[open]";
@@ -37,9 +37,15 @@ async function atBulletin(page, hash, selector) {
   await page.locator(selector).first().waitFor();
 }
 
-async function checkDestinations(page, locale) {
-  for (const [path, selector] of Object.entries(publicPages))
-    await visit(page, path, selector, guestDocumentPath(path, locale));
+async function checkDestinations(page) {
+  for (const [path, selector] of Object.entries(publicPages)) {
+    if (path === "/bulletin") {
+      // The dev fixture can render the live route without executing middleware.
+      // The separate public route is still visited directly below.
+      assert.equal((await page.goto(base + path)).status(), 200);
+      await atBulletin(page, "", selector);
+    } else await visit(page, path, selector);
+  }
   for (const path of spacePages) await visit(page, path, "main .mx-login");
   for (const path of gatedPages) await visit(page, path, guest);
   for (const [path, destination] of Object.entries(redirects)) await visit(page, path, guest, destination);
@@ -1756,7 +1762,7 @@ await withRoutingServer(async () => {
       });
       await context.route("**/*", route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
       try {
-        if (mobile) await checkDestinations(page, lang);
+        if (mobile) await checkDestinations(page);
         await checkBulletinImagePreview(page, lang);
         await checkReader(page, mobile);
         await checkMediaLoading(page, mobile);

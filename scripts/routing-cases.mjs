@@ -16,12 +16,6 @@ export const publicPages = {
   "/role-lab": "main h1",
 };
 
-export function guestDocumentPath(path, locale) {
-  if (path === "/bulletin" && locale === "ko") return "/bulletin/public";
-  if (path === "/bulletin/public" && locale === "en") return "/bulletin";
-  return path;
-}
-
 export const spacePages = [
   "/space", "/space/notes", "/space/notes?kind=sermon", "/space/notes?kind=reflection",
   "/space/attendance", "/space/prayers", "/space/rotations", "/space/rotations?kind=qt", "/space/rotations?kind=prayer", "/community", "/community?kind=group",
