@@ -2588,7 +2588,7 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [], g
 
           <NewFamilyApplicantDetails applicant={selectedApplicant} expectedGroup={selectedExpectedGroup} />
 
-          <EditableForm canEdit={canManageNewFamily} busy={writing} action={updateAction} onSubmit={update.onSubmit} className="new-family-side-form" key={`update-${selectedApplicant.id}`}>
+          <EditableForm busy={writing} action={updateAction} onSubmit={update.onSubmit} canEdit={canManageNewFamily} className="new-family-side-form" key={`update-${selectedApplicant.id}`}>
             <input name="id" type="hidden" value={selectedApplicant.id} />
             <label>
               {t("newFamilyStatus")}

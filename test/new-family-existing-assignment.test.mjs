@@ -47,7 +47,7 @@ test("member registration label follows the connection, not course stage or rest
 test("new family UI retains existing permission checks and never offers duplicate conversion", () => {
   const dashboard = readFileSync("src/components/dashboard.tsx", "utf8");
   const page = dashboard.slice(dashboard.indexOf("export function NewFamilyPageContent"), dashboard.indexOf("function RegisteredNewFamilyAssignment("));
-  assert.match(page, /<EditableForm canEdit=\{canManageNewFamily\}/);
+  assert.match(page, /<EditableForm [^>]*canEdit=\{canManageNewFamily\}/);
   assert.match(page, /selectedApplicant\.convertedMemberId \? \(\s*<RegisteredNewFamilyAssignment/);
   assert.match(page, /canAssign=\{canManageNewFamily && hasPermission\(user\.role, "members:write"\) && user\.role !== "staff"\}/);
   assert.match(page, /\) : canManageNewFamily \? \(\s*<form\s+action=\{convert\.action\}/);
