@@ -49,6 +49,17 @@ export async function checkHomeCalendarLayout(browser) {
     await page.waitForTimeout(350);
     assert.equal(await page.evaluate(() => scrollY), 0, "An offscreen calendar must not move the page");
 
+    // A jump to the top can happen without a touch or wheel event while the
+    // calendar is still waiting for the browser's final scroll anchoring pass.
+    await selected.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await settle();
+    await page.setViewportSize(portrait);
+    await settle();
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    await page.waitForTimeout(350);
+    assert.equal(await page.evaluate(() => scrollY), 0, "Late rotation correction must respect a jump to the top");
+    assert.equal(await selected.innerText(), "16");
+
     for (const width of [320, 360, 390]) {
       await page.setViewportSize({ width, height: 844 });
       for (const size of ["larger", "largest"]) {
