@@ -91,7 +91,7 @@
 }
 
 @media screen {
-  :global(html:is([data-season="christmas"], [data-season="easter"])) .home .heading {
+  :global(html:is([data-season="christmas"], [data-season="easter"], [data-season="monthly"])) .home .heading {
     .numeric { display: none; }
     .localized { display: inline; }
     h1 {
@@ -726,7 +726,7 @@
     .settings section { grid-column: 1 / -1; }
   }
   /* The seasonal banner spans both grid columns, including the help slot. */
-  :global(html:is([data-text-size="larger"], [data-text-size="largest"]):is([data-season="christmas"], [data-season="easter"])) .home .heading {
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"]):is([data-season="christmas"], [data-season="easter"], [data-season="monthly"])) .home .heading {
     .dateRow { margin-inline-end: 52px; }
     h1 { font-size: 1rem; }
   }
