@@ -98,7 +98,7 @@ export function CueSheet({ initial, preview, canEditPrayer, myNames = [] }: {ini
     <div className={css.meta}>
       <small>{preview && t("wwDemo")+" · "}{t("cuePT")}{cues.length > 0 && " · "+clock(cues[0].start)+" – "+clock(cues.at(-1)?.end)}
         {data.draft && " · "+t("cueDraft")}{!data.time && !cueSettings?.edits.time && " · "+t("cueDefault")}</small>
-      {!editing && !preview && <PageShare labelled title={t("cueTitle")} description={t("shareInternal")} text={cueShareText(data,cues,t,clock)} buildLink={origin=>new URL(cueHref(day),origin).href} />}
+      {!editing && !preview && <PageShare title={t("cueTitle")} description={t("shareInternal")} text={cueShareText(data,cues,t,clock)} buildLink={origin=>new URL(cueHref(day),origin).href} />}
       {cueSettings?.editable && !editing && <button className="secondary-button" type="button"
         onClick={() => { setSaved(false); setEditing("order"); }}><Pencil size={16} aria-hidden />{t("cueEdit")}</button>}
     </div>

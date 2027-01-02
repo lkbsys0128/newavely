@@ -41,7 +41,7 @@ export function DutyReader({ initial: entry, preview }: { initial: DutyView; pre
     {entry.task==="script" ? <section className={css.hostPage}>
       {entry.published ? <div className={css.finalReader}>
         <div className={css.hostToolbar}><span>{t("mcLive")}</span>
-          {preview ? <CopyScript text={entry.published}/> : <PageShare labelled title={t("wwScriptText")} description={t("shareInternal")} text={entry.published} buildLink={origin=>new URL(href(day),origin).href} />}<ScriptReader text={entry.published}/></div>
+          {preview ? <CopyScript text={entry.published}/> : <PageShare title={t("wwScriptText")} description={t("shareInternal")} text={entry.published} buildLink={origin=>new URL(href(day),origin).href} />}<ScriptReader text={entry.published}/></div>
         <ScriptText text={entry.published}/>
       </div> : <p>{t("mcNoScript")}</p>}
     </section> : <section className={styles.reader}>
