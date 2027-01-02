@@ -138,6 +138,18 @@ async function checkReader(page, mobile) {
   await visit(page, "/prayer#notes", dialog + " .mx-login");
   await page.locator(dialog + " header button").click();
   await at(page, "/prayer#prayer-program", ".mx-reflection-trigger[aria-expanded=false]");
+  // A direct link has no opener. Subsequent opens must return to the trigger.
+  const reflection = page.locator(".mx-reflection-trigger");
+  for (const action of ["Escape", "close", "back"]) {
+    await reflection.focus();
+    await page.keyboard.press("Enter");
+    await at(page, "/prayer#notes", dialog);
+    if (action === "back") await page.goBack();
+    else if (action === "close") await page.locator(dialog + " header button").click();
+    else await page.keyboard.press("Escape");
+    await at(page, "/prayer#prayer-program", ".mx-reflection-trigger[aria-expanded=false]");
+    await page.locator(".mx-reflection-trigger:focus").waitFor();
+  }
 }
 
 async function checkDock(page) {

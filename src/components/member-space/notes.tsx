@@ -37,6 +37,7 @@ export function BulletinNotes({ viewer, date, active, prayerId, questions, sermo
   const triggerLabel = hasApplications ? t("mxOpenNotes") : label;
   const NoteIcon = prayerId ? BookHeart : NotebookPen;
   const dialog = useRef<HTMLDialogElement>(null);
+  const prayerOpener = useRef<HTMLButtonElement | null>(null);
   const [opened, setOpened] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [answers, select] = useState(false);
@@ -79,7 +80,10 @@ export function BulletinNotes({ viewer, date, active, prayerId, questions, sermo
     <>
       {active && (
         <button type="button" className={prayerId ? "mx-note-trigger mx-reflection-trigger" : "mx-note-trigger"} aria-label={triggerLabel} title={triggerLabel}
-          aria-haspopup="dialog" aria-expanded={opened} aria-controls="sermon-notes" onClick={() => open(hasApplications)}>
+          aria-haspopup="dialog" aria-expanded={opened} aria-controls="sermon-notes" onClick={(event) => {
+            if (prayerId) prayerOpener.current = event.currentTarget;
+            open(hasApplications);
+          }}>
           <span role="status">{t("mxUnsaved")}</span>
           <NoteIcon size={23} aria-hidden />
           <small>{triggerLabel}</small>
@@ -87,7 +91,15 @@ export function BulletinNotes({ viewer, date, active, prayerId, questions, sermo
       )}
       <dialog ref={dialog} className="mx mx-notes" id="sermon-notes" aria-labelledby="sermon-notes-title"
         onCancel={(event) => { event.preventDefault(); dismiss(); }}
-        onClose={() => setOpened(false)}
+        onClose={() => {
+          setOpened(false);
+          // Chrome can clear native dialog focus when it follows #prayer-program.
+          const trigger = prayerOpener.current;
+          prayerOpener.current = null;
+          if (trigger?.isConnected && location.hash === "#prayer-program" && document.activeElement === document.body) {
+            trigger.focus();
+          }
+        }}
         onClick={(event) => {
           if (event.target !== event.currentTarget) return;
           const rect = event.currentTarget.getBoundingClientRect();
