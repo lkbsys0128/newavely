@@ -132,19 +132,27 @@ test("every clay item is available regardless of order and all 25 pairs are coll
 test("placed gifts keep their individual proportions, layering and bounds on a 3:2 lawn", () => {
   const load = appModuleLoader();
   const { gifts } = load("src/components/clay/catalog.ts");
-  const { footprints, place, depth, nearby } = load("src/components/clay/placement.ts");
+  const { footprints, place, depth, nearby, crossesEdge } = load("src/components/clay/placement.ts");
   for (const { id, extent, box: [, , w, h] } of gifts) {
     const { width, height } = footprints[id];
     assert.ok(extent > 0 && extent < 50);
     assert.ok(Math.abs(1.5 * width / height - w / h) < 1e-9);
     assert.ok(Math.abs(Math.max(width, height / 1.5) - extent * 10) < 1e-9);
     assert.deepEqual([...place(id, 4, 500, 500, true)], [id, 4, 500, 500, true]);
-    for (const edge of [0, 1000]) {
-      const spot = place(id, 2, edge, edge, false);
+    assert.equal(crossesEdge(place(id,0,500,500,false)),false);
+    const oldX = Math.ceil(width / 2) + 6;
+    const oldY = 1000 - Math.ceil(height / 2) - 6;
+    assert.deepEqual([...place(id,0,oldX,oldY,true)], [id,0,oldX,oldY,true]);
+    for (const dx of [-100, 1100]) for (const dy of [-100, 1100]) {
+      const spot = place(id, 2, dx, dy, false);
       const [, , x, y] = spot;
-      assert.ok(x >= width / 2 && x <= 1000 - width / 2);
-      assert.ok(y >= height / 2 && y <= 1000 - height / 2);
+      const side = dx < 0 ? x : 1000-x;
+      const end = dy < 0 ? y : 1000-y;
+      assert.ok(side >= 0 && side < width / 2 && width / 2 - side <= 80);
+      assert.ok(end >= 0 && end < height / 2 && height / 2 - end <= 120);
+      assert.equal(crossesEdge(spot),true);
       assert.deepEqual(place(...spot), spot);
+      assert.equal(nearby([spot],x,y,{width:290,height:193}),spot);
     }
   }
   for (const [small, large] of [[0,2],[2,5],[5,1],[1,149],[8,32],[5,35]]) {
@@ -157,6 +165,20 @@ test("placed gifts keep their individual proportions, layering and bounds on a 3
   assert.equal(nearby([lantern,rabbit], 550, 500, mobile), lantern);
   assert.equal(nearby([lantern,rabbit], 560, 500, mobile), rabbit);
   assert.equal(nearby([lantern,rabbit], 400, 500, mobile), undefined);
+});
+
+test("gift frames vary by kind and aspect without masking placed artwork", () => {
+  const load = appModuleLoader();
+  const { gifts } = load("src/components/clay/catalog.ts");
+  const { GiftFrame } = load("src/components/clay/art.tsx");
+  const frames = gifts.map(({id}) => {
+    const el = html(renderToStaticMarkup(createElement(GiftFrame,{id})))("[data-frame]");
+    assert.equal(el.attr("aria-hidden"),"true");
+    assert.equal(el.children().length,1);
+    return el.attr("data-frame");
+  });
+  assert.deepEqual([...new Set(frames)].sort(),["arch","gable","leaf","medallion","oval","tall","wide"]);
+  assert.deepEqual([frames[5],frames[2],frames[1],frames[149]],["arch","oval","leaf","gable"]);
 });
 
 test("card preview mirrors just the current scene without editor state, private data or a public card change", () => {
@@ -178,6 +200,14 @@ test("card preview mirrors just the current scene without editor state, private 
   const picture = preview(".profile-card [role=img]");
   assert.equal(picture.parent().next().is("header"), true);
   assert.equal(picture.attr("data-inset"), "false");
+  assert.equal(picture.parent().attr("data-overhang"),"false");
+  const spill = render({layout:[[0,0,0,1000,true]]});
+  const lawn = spill(".profile-card [role=img]");
+  assert.equal(lawn.parent().attr("data-overhang"),"true");
+  assert.equal(lawn.attr("data-inset"),"true");
+  assert.equal(lawn.children().attr("style"),spill("[data-piece='0']").attr("style"));
+  assert.equal(spill("[data-zone] [data-frame]").length,0);
+  assert.equal(spill("button [data-frame]").length,3);
   const corner = render({layout: [[0,0,150,935,false]]});
   assert.equal(corner(".profile-card [role=img]").attr("data-inset"), "true");
   assert.equal(corner(".profile-card [role=img] > span").attr("style"), corner("[data-piece='0']").attr("style"));

@@ -8,14 +8,21 @@ export const footprints = gifts.map(({ extent, box: [, , w, h] }) => {
   return { width: w * scale, height: h * scale * 1.5 };
 });
 
-function bound(value: number, span: number) {
-  const inset = Math.ceil(span / 2) + 6;
+// The apron is 8% of the lawn width on each side (12% of its height).
+// Keep the center on the grass, and the whole silhouette inside the apron.
+function bound(value: number, span: number, allowance: number) {
+  const inset = Math.max(0, Math.ceil(span / 2 - allowance));
   return Math.max(inset, Math.min(1000 - inset, Math.round(value)));
 }
 
 export function place(id: number, zone: number, x: number, y: number, flip: boolean): Spot {
   const { width, height } = footprints[id];
-  return [id, zone, bound(x, width), bound(y, height), flip];
+  return [id, zone, bound(x, width, 80), bound(y, height, 120), flip];
+}
+
+export function crossesEdge([id, , x, y]: Spot) {
+  const { width, height } = footprints[id];
+  return Math.min(x, 1000 - x) < width / 2 || Math.min(y, 1000 - y) < height / 2;
 }
 
 const ground = new Set([4, 11, 105]); // Mats and the pond stay under standing figures.

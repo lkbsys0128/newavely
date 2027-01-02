@@ -10,7 +10,7 @@ import { ListEmptyState } from "../list-empty-state";
 import type { Actor } from "@/lib/member-space";
 import type { Edit, Room, Spot } from "@/lib/clay-room";
 import { gifts, order, stories, chapter, found } from "./catalog";
-import { ClayCutout, Figure, nameOf } from "./art";
+import { ClayCutout, Figure, GiftFrame, nameOf } from "./art";
 import { Garden } from "./garden";
 import css from "./room.module.css";
 
@@ -36,11 +36,11 @@ export function SampleRoom({ compare = false, previewCard = false }: { compare?:
 
   // An opt-in scene for comparing scale. Never seed an actual member's room.
   const layout: Spot[] = [
-    [1, 0, 188, 326, false],
-    [149, 0, 700, 310, false], [3, 0, 400, 385, false],
+    [1, 0, 65, 235, false],
+    [149, 0, 824, 154, false], [3, 0, 400, 385, false],
     [25, 0, 863, 526, false], [4, 0, 444, 708, false],
     [5, 0, 438, 586, false], [2, 0, 595, 691, true],
-    [0, 0, 288, 715, false], [8, 0, 755, 802, false],
+    [0, 0, 288, 715, false], [8, 0, 784, 993, false],
     [6, 0, 126, 626, false],
   ];
   return <Collection garden previewCard={previewCard} initial={{
@@ -203,7 +203,7 @@ function Collection({ initial, actor, garden, reload, previewCard }: {
           {results.slice(12*page,12*page+12).map(i=><button type="button" key={i} data-gift={i}
             aria-label={name(i)+(owned.includes(i)?t(" · 보유"," · owned"):"")} aria-pressed={i===picked}
             onClick={()=>{pick(i);say("");head.current?.scrollIntoView({block:"nearest"});}}>
-            <span><Figure id={i} /></span>{name(i)}{owned.includes(i)&&<Check size={17} aria-hidden />}
+            <GiftFrame id={i} />{name(i)}{owned.includes(i)&&<Check size={17} aria-hidden />}
           </button>)}
         </div>
         {results.length>12 && <div className={css.pager}>

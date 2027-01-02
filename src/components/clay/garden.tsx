@@ -2,8 +2,8 @@ import { useRef, useState, type PointerEvent } from "react";
 import { ContactRound } from "lucide-react";
 import { ProfilePreview } from "./profile-preview";
 import type { Edit, Spot } from "@/lib/clay-room";
-import { Figure, nameOf } from "./art";
-import { depth, footprints, nearby, place } from "./placement";
+import { Figure, GiftFrame, nameOf } from "./art";
+import { crossesEdge, depth, footprints, nearby, place } from "./placement";
 import css from "./room.module.css";
 
 // At the narrowest card width the portrait overlaps the left 32% and
@@ -32,6 +32,7 @@ export function Garden({ en, memberId, card, setCard, owned, layout, update, sav
 }) {
   const t = (ko: string, english: string) => en ? english : ko;
   const name = (id: number) => nameOf(id,en);
+  const lawn = useRef<HTMLDivElement>(null);
   const cardButton = useRef<HTMLButtonElement>(null);
   const [page, turn] = useState(0);
   const [drag, show] = useState<Spot | null>(null);
@@ -45,13 +46,13 @@ export function Garden({ en, memberId, card, setCard, owned, layout, update, sav
     if (disabled || !owned.includes(p[0])) return;
     update([...layout.filter(s=>s[0]!==p[0]),p]);
   }
-  function point(e: PointerEvent<HTMLDivElement>, rect=e.currentTarget.getBoundingClientRect()) {
+  function point(e: PointerEvent<HTMLDivElement>, rect=lawn.current!.getBoundingClientRect()) {
     return [(e.clientX-rect.left)*1000/rect.width,(e.clientY-rect.top)*1000/rect.height];
   }
   function start(e: PointerEvent<HTMLDivElement>) {
     if (disabled || !e.isPrimary || e.button!==0 || gesture.current) return;
     const target = (e.target as HTMLElement).closest<HTMLElement>("[data-piece]");
-    const rect = e.currentTarget.getBoundingClientRect();
+    const rect = lawn.current!.getBoundingClientRect();
     const [x,y]=point(e,rect);
     const at = target ? shown.find(p=>p[0]===Number(target.dataset.piece)) :
       selected===null && e.pointerType==="touch" ? nearby(shown,x,y,rect) : undefined;
@@ -90,7 +91,7 @@ export function Garden({ en, memberId, card, setCard, owned, layout, update, sav
       </button>
     </div>
     {card && <ProfilePreview memberId={memberId} dismiss={dismiss}>
-      <div className={css.lawn} data-zone={zone}>
+      <div className={css.lawn} data-zone={zone} data-overhang={shown.some(crossesEdge)}>
         <div className={css.coverScene} role="img" data-inset={shown.some(nearPortrait)}
           aria-label={[zones[zone], ...shown.map(p=>name(p[0]))].join(", ")}>
           <Pieces shown={shown} />
@@ -98,14 +99,16 @@ export function Garden({ en, memberId, card, setCard, owned, layout, update, sav
       </div>
     </ProfilePreview>}
     <div className={css.editArea}>
-      <div className={css.lawn} data-zone={zone} data-active={selected!==null} role="group" aria-label={zones[zone]}
+      <div className={css.playfield} data-active={selected!==null}
         onPointerDown={start} onPointerMove={e=>move(e)} onPointerUp={e=>move(e,true)}
         onLostPointerCapture={()=>{gesture.current=null;show(null);}}>
-        <Pieces shown={shown} selected={selected} />
+        <div ref={lawn} className={css.lawn} data-zone={zone} role="group" aria-label={zones[zone]}>
+          <Pieces shown={shown} selected={selected} />
+        </div>
       </div>
       {selected!==null && <div className={css.editor}>
         <strong>{name(selected)}</strong>
-        <small>{t("놓을 곳을 누르거나 끌어서 옮겨요.","Tap to place or drag to move.")}</small>
+        <small>{t("누르거나 끌어서 잔디 테두리에 걸쳐 놓을 수 있어요.","Tap or drag to place. Gifts can hang over the grass edge.")}</small>
         <div className={css.filters}>
           {[[0,-1,"↑","위","Up"],[-1,0,"←","왼쪽","Left"],[1,0,"→","오른쪽","Right"],[0,1,"↓","아래","Down"]].map(([dx,dy,s,ko,english])=>
             <button key={s} type="button" disabled={disabled} aria-label={String(en?english:ko)}
@@ -128,7 +131,7 @@ export function Garden({ en, memberId, card, setCard, owned, layout, update, sav
       <div className={css.grid}>{owned.slice().reverse().slice(page*12,page*12+12).map(id=>{
         const pos=layout.find(p=>p[0]===id);
         return <button type="button" key={id} aria-pressed={selected===id} onClick={()=>{select(id);if(pos)changeZone(pos[1]);}}>
-          <span><Figure id={id} /></span>{name(id)}{pos&&<small>{t("구역 ","Zone ")}{pos[1]+1}</small>}
+          <GiftFrame id={id} />{name(id)}{pos&&<small>{t("구역 ","Zone ")}{pos[1]+1}</small>}
         </button>;
       })}</div>
       {owned.length>12 && <div className={css.pager}>
