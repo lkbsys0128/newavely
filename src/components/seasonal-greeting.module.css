@@ -194,12 +194,32 @@
   :global([data-has-postcard]) .banner:lang(en) .message { font-size: min(5.75vw, 22px); }
 }
 
+/* Leave room for the fixed January waterfront and the gesture inset. */
+@media screen and (orientation: landscape) and (max-height: 380px) {
+  @container (min-width: 490px) {
+    :global(html[data-new-year="dawn"]) .banner[data-member] .landscape {
+      align-content: start;
+      padding-block-start: 12px;
+    }
+  }
+}
+
 /* The guest heading and the long English date can both wrap at large text sizes.
    Give that extra line room without clipping the verse or shrinking the type. */
 @media screen and (orientation: portrait) and (max-width: 340px) and (max-height: 600px) {
   .banner:not([data-member]) .landscape {
     min-height: 23vh;
     min-height: 23svh;
+  }
+}
+
+/* Leave room for the fixed January waterfront and the gesture inset. */
+@media screen and (orientation: landscape) and (max-height: 380px) {
+  @container (min-width: 490px) {
+    :global(html[data-new-year="dawn"]) .banner[data-member] .landscape {
+      align-content: start;
+      padding-block-start: 12px;
+    }
   }
 }
 
