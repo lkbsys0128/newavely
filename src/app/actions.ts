@@ -157,7 +157,7 @@ const createMemberLinkRequestSchema = z.object({
 const memberLinkRequestDecisionSchema = z.object({
   id: z.string().uuid(),
   targetMemberId: nullableUuid.optional(),
-  createTargetMode: z.enum(["existing", "new"]).optional(),
+  createTargetMode: z.enum(["existing", "new", "ministry"]).optional(),
   newMemberName: nullableText.optional(),
   newMemberEmail: nullableText.optional(),
   newMemberPhone: nullableText.optional(),
@@ -251,7 +251,7 @@ const careFollowupSchema = z.object({
   note: z.string().min(1, "팔로업 메모를 입력해주세요."),
 });
 
-const internalCustomFieldKeys = new Set(["google_account_name", "google_account_email", "onboarding_status", "merged_source_member_id", "profile_avatar"]);
+const internalCustomFieldKeys = new Set(["google_account_name", "google_account_email", "onboarding_status", "merged_source_member_id", "profile_avatar", "test_account", "ministry_account"]);
 
 const updateCareFollowupSchema = careFollowupSchema.extend({
   id: z.string().uuid(),
@@ -547,6 +547,19 @@ function toRole(value: unknown) {
   return String(value ?? "member") as Role;
 }
 
+// A profile edit that omits the selector must never reset an account classification.
+function accountFlags(formData: FormData, canManageRoles: boolean, previous: Record<string, unknown> = {}) {
+  if (!canManageRoles) return {};
+  if (formData.has("accountKind")) {
+    const kind = z.enum(["member", "ministry", "test"]).parse(formData.get("accountKind"));
+    return { test_account: kind === "test" || undefined, ministry_account: kind === "ministry" || undefined };
+  }
+  if (formData.has("isTestAccount") && previous.ministry_account !== true) {
+    return { test_account: formData.get("isTestAccount") === "on" || undefined };
+  }
+  return {};
+}
+
 function mergeCustomFields(survivorMember: Record<string, unknown>, sourceMember: Record<string, unknown>) {
   const survivorFields =
     survivorMember.custom_fields && typeof survivorMember.custom_fields === "object"
@@ -557,6 +570,11 @@ function mergeCustomFields(survivorMember: Record<string, unknown>, sourceMember
       ? (sourceMember.custom_fields as Record<string, unknown>)
       : {};
 
+  const isPending = survivorMember.status === "new" && survivorFields.onboarding_status === "profile_link_required";
+  if ((survivorFields.ministry_account === true) !== (sourceFields.ministry_account === true) &&
+      !(isPending && sourceFields.ministry_account === true && survivorFields.test_account !== true)) {
+    throw new Error("사역팀 계정과 개인 교적은 합칠 수 없습니다.");
+  }
   return {
     ...sourceFields,
     ...survivorFields,
@@ -575,7 +593,10 @@ export async function createMember(_previousState: ActionState, formData: FormDa
   return runAction(async () => {
     const { supabase, currentMember } = await getAuthorizedCurrentMember("members:write");
 
-    const parsed = memberSchema.parse({
+    const canManageRoles = hasPermission(currentMember.role, "roles:manage");
+    const flags = accountFlags(formData, canManageRoles);
+    const schema = flags.ministry_account ? memberSchema.extend({ phone: z.string() }) : memberSchema;
+    const parsed = schema.parse({
       name: formData.get("name"),
       englishName: formData.get("englishName"),
       communityLeaderRole: formData.get("communityLeaderRole") ?? "",
@@ -588,8 +609,7 @@ export async function createMember(_previousState: ActionState, formData: FormDa
       role: formData.get("role") || "member",
       status: formData.get("status"),
     });
-    const canManageRoles = hasPermission(currentMember.role, "roles:manage");
-    const isTestAccount = canManageRoles && formData.get("isTestAccount") === "on";
+
 
     const requestedRole = parsed.role;
     const splitName = splitCompositeMemberName(parsed.name);
@@ -613,7 +633,7 @@ export async function createMember(_previousState: ActionState, formData: FormDa
       custom_fields: normalizeSubmittedCustomFields({
         ...(englishName ? { english_name: englishName } : {}),
         ...(parsed.communityLeaderRole ? { community_leader_role: parsed.communityLeaderRole } : {}),
-        ...(isTestAccount ? { test_account: true } : {}),
+        ...flags,
       }),
     };
 
@@ -645,7 +665,15 @@ export async function updateMember(_previousState: ActionState, formData: FormDa
 
     if (beforeError) throw beforeError;
 
-    const parsed = updateMemberSchema.parse({
+    const canManageRoles = hasPermission(currentMember.role, "roles:manage");
+    const existingCustomFields =
+      beforeData && typeof beforeData === "object" && "custom_fields" in beforeData
+        ? ((beforeData.custom_fields as Record<string, unknown> | null) ?? {})
+        : {};
+    const flags = accountFlags(formData, canManageRoles, existingCustomFields);
+    const isMinistry = { ...existingCustomFields, ...flags }.ministry_account === true;
+    const schema = isMinistry ? updateMemberSchema.extend({ phone: z.string() }) : updateMemberSchema;
+    const parsed = schema.parse({
       id,
       name: formData.get("name"),
       englishName: formData.get("englishName"),
@@ -664,12 +692,7 @@ export async function updateMember(_previousState: ActionState, formData: FormDa
     if (!canManageMembers && !isOwnProfileUpdate) {
       throw new Error("본인 프로필만 수정할 수 있습니다.");
     }
-    const canManageRoles = hasPermission(currentMember.role, "roles:manage");
     const splitName = splitCompositeMemberName(parsed.name);
-    const existingCustomFields =
-      beforeData && typeof beforeData === "object" && "custom_fields" in beforeData
-        ? ((beforeData.custom_fields as Record<string, unknown> | null) ?? {})
-        : {};
     const nextEnglishName = parsed.englishName ?? splitName.englishName;
     const nextCustomFields = normalizeSubmittedCustomFields({
       ...existingCustomFields,
@@ -677,12 +700,7 @@ export async function updateMember(_previousState: ActionState, formData: FormDa
       community_leader_role: canManageMembers && formData.has("communityLeaderRole")
         ? parsed.communityLeaderRole || undefined
         : existingCustomFields.community_leader_role,
-      // Only roster forms send an explicit off value after the checkbox. Profile edits omit both.
-      ...(canManageRoles && formData.has("isTestAccount")
-        ? formData.get("isTestAccount") === "on"
-          ? { test_account: true }
-          : { test_account: undefined }
-        : {}),
+      ...flags,
     });
     const currentRole = beforeData.role as Role;
     const requestedRole = parsed.role as Role;
@@ -1236,6 +1254,14 @@ export async function approveMemberLinkRequest(_previousState: ActionState, form
       isTestAccount: formData.get("isTestAccount") === "on",
     });
 
+    if (parsed.createTargetMode === "ministry") {
+      const name = z.string().trim().min(1).max(80).parse(parsed.newMemberName);
+      const { error } = await supabase.rpc("approve_ministry_account", { p_request: parsed.id, p_name: name });
+      if (error) throw error;
+      revalidateAppData();
+      return "교적 연결 요청을 승인했습니다.";
+    }
+
     const { data: request, error: requestError } = await supabase
       .from("member_link_requests")
       .select("*")
@@ -1288,11 +1314,14 @@ export async function approveMemberLinkRequest(_previousState: ActionState, form
 
     const { data: targetMember, error: targetMemberError } = await supabase
       .from("members")
-      .select("id, status, auth_user_id, role")
+      .select("id, status, auth_user_id, role, custom_fields")
       .eq("id", targetMemberId)
       .single();
 
     if (targetMemberError) throw targetMemberError;
+    if (parsed.isTestAccount && targetMember.custom_fields?.ministry_account === true) {
+      throw new Error("사역팀 계정과 테스트 계정을 동시에 선택할 수 없습니다.");
+    }
     if (targetMember.role === "owner" && currentMember.role !== "owner") throw new Error("최고 관리자만 연결할 수 있습니다.");
     if (targetMember.status === "inactive") throw new Error("비활성화된 멤버에는 연결할 수 없습니다.");
     if (targetMember.auth_user_id) throw new Error("이미 다른 Google 계정에 연결된 교적입니다.");
@@ -1504,7 +1533,7 @@ export async function updateMemberCustomFields(_previousState: ActionState, form
     for (const [key, value] of formData.entries()) {
       if (!key.startsWith("custom_")) continue;
       const fieldKey = key.replace(/^custom_/, "");
-      if (["profile_avatar", "ministries", "ministry_1", "ministry_2"].includes(fieldKey)) continue;
+      if (["profile_avatar", "ministries", "ministry_1", "ministry_2", "test_account", "ministry_account"].includes(fieldKey)) continue;
       const parsedValue = parseCustomFieldValue(value);
       if (fieldKey in customFields) {
         customFields[fieldKey] = [...(Array.isArray(customFields[fieldKey]) ? customFields[fieldKey] : [customFields[fieldKey]]), parsedValue];

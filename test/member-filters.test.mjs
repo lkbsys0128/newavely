@@ -158,3 +158,18 @@ test("link request notifications only count pending first-login requests", () =>
   assert.equal(isActionableLinkRequest({ ...baseRequest, status: "approved" }), false);
   assert.equal(isActionableLinkRequest({ ...baseRequest, status: "rejected", resolvedAt: "2026-05-28T01:00:00.000Z" }), false);
 });
+
+test("the directory can filter operational accounts without counting them as people", () => {
+  const team = member({ customFields: { ministry_account: true }, role: "admin", authUserId: "team-login" });
+  const demo = member({ customFields: { test_account: true } });
+  const person = member({ customFields: { ministries: ["찬양팀"] } });
+  const all = [team, demo, person];
+  assert.deepEqual(all.map(isStatsExcludedMember), [true, true, false]);
+  assert.deepEqual(all.map(isAttendanceRosterMember), [false, false, true]);
+  assert.equal(isTestAccountMember(team), false);
+  for (const [account, record] of [["ministry", team], ["test", demo], ["member", person], ["connected", team]]) {
+    const matches = filterMembers(all, { ...defaultMemberFilters, account });
+    assert.equal(matches.length, 1);
+    assert.equal(matches[0], record);
+  }
+});

@@ -422,6 +422,7 @@ async function getServiceRolePermissionCounts(): Promise<PermissionRoleCount[] |
       const customFields = member.custom_fields && typeof member.custom_fields === "object" ? member.custom_fields : {};
       if (typeof member.email === "string" && member.email.toLowerCase().endsWith("@merged.local")) continue;
       if (customFields.test_account === true) continue;
+      if (customFields.ministry_account === true) continue;
       counts.set(role, (counts.get(role) ?? 0) + 1);
     }
 
@@ -1147,6 +1148,12 @@ async function loadAppPageData(options: AppPageDataOptions, mode?: "home" | "ope
       const { data: directory, error } = await supabase.rpc("get_member_profile_directory");
       if (error) throw error;
       scopedMembers = mergeProfileDirectory(scopedMembers, (directory ?? []) as ProfileDirectoryRow[]);
+    }
+    // Masked directory entries have no custom fields. Keep the actor and all
+    // permission targets intact, but don't reintroduce non-person rows in lists.
+    if (["groups", "attendance", "members", "dashboard"].includes(page) && !canManageRoles) {
+      const excluded = new Set(statisticsMembers.filter(isStatsExcludedMember).map(member => member.id));
+      scopedMembers = scopedMembers.filter(member => !member.attendanceHistoryHidden || !excluded.has(member.id));
     }
     const publicPermissionRoleCounts =
       "permissionRoleCounts" in publicDashboardData ? (publicDashboardData.permissionRoleCounts as PermissionRoleCount[]) : undefined;

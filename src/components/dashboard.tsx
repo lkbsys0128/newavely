@@ -17,6 +17,7 @@ import { GroupWorkspace } from "./group-workspace";
 import { EditOptions } from "@/components/action-tools";
 import { EditableForm } from "@/components/editable-form";
 import { memberCategory } from "@/lib/member-interface";
+import { AccountKindField, AccountKindOptions } from "@/components/account-kind";
 import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
 import { ActionOptions, IconAction } from "@/components/action-tools";
@@ -101,6 +102,8 @@ import {
   findPotentialDuplicateMembers,
   isMergedPlaceholderMember,
   isAttendanceRosterMember,
+  getAccountKind,
+  type AccountKind,
   isStatsExcludedMember,
   type MemberFilters,
 } from "@/lib/member-filters";
@@ -1075,6 +1078,8 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
   const deleteMemberForm = useRef<HTMLFormElement>(null);
   const { restored, remember } = useListReturn<{ filters: MemberFilters; showInactive: boolean }>(user.id + ":" + user.role, "members");
   const [filters, setFilters] = useState<MemberFilters>(restored?.filters ?? defaultMemberFilters);
+  const [createKind, setCreateKind] = useState<AccountKind>("member");
+  const [editKind, setEditKind] = useState<AccountKind | null>(null);
   const [selectedMemberId, setSelectedMemberId] = useState("");
   const [memberDetailMessageMemberId, setMemberDetailMessageMemberId] = useState<string | null>(null);
   const [showInactive, setShowInactive] = useState(restored?.showInactive ?? false);
@@ -1122,6 +1127,8 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
   const filteredMembers = useMemo(() => {
     return filterMembers(visibleMembers, { ...filters, participationDate: pacificCalendarToday() });
   }, [visibleMembers, filters]);
+  const peopleCount = filteredMembers.filter(member => !isStatsExcludedMember(member)).length;
+  const otherAccounts = filteredMembers.length - peopleCount;
   const activeDetailFilterCount = [filters.groupId, filters.role, filters.status, filters.account, filters.participation ?? "all"].filter(value => value !== "all").length;
   const hasActiveFilters =
     filters.query !== "" ||
@@ -1141,6 +1148,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
 
   function openMemberDetail(memberId: string) {
     setMemberDeleteOpen(false);
+    setEditKind(null);
     setSelectedMemberId(memberId);
     setMemberDetailMessageMemberId(null);
   }
@@ -1207,7 +1215,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
         title={t("uiAddMember")}
         meta={canManageMembers ? t("uiEssentials") : t("uiAccessNeeded")}
       >
-        <form action={createMemberAction} className="member-form">
+        <form action={createMemberAction} className="member-form" onReset={() => setCreateKind("member")}>
           <label>
             {t("uiKoreanName")}
             <input name="name" required placeholder={t("uiKoreanExample")} disabled={!canManageMembers} />
@@ -1218,7 +1226,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
           </label>
           <label>
             {t("uiPhone")}
-            <input name="phone" required placeholder="010-0000-0000" disabled={!canManageMembers} />
+            <input name="phone" required={createKind !== "ministry"} placeholder="010-0000-0000" disabled={!canManageMembers} />
           </label>
           <label>
             {t("uiEmail")}
@@ -1278,10 +1286,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
             </select>
           </label>
           {canManageRoles ? (
-            <label className="toggle-field full-width">
-              <input name="isTestAccount" type="checkbox" />
-              {t("uiExclude")}
-            </label>
+            <AccountKindField onKindChange={setCreateKind} />
           ) : null}
           <div className="form-actions full-width">
             <ActionMessage state={createMemberState} />
@@ -1348,6 +1353,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
               <option value="all">{t("viewMemberAll")}</option>
               <option value="connected">{t("uiLinked")}</option>
               <option value="unconnected">{t("uiUnlinked")}</option>
+              {canManageRoles && <optgroup label={t("uiAccountKind")}><AccountKindOptions /></optgroup>}
             </select>
           </label>
           {visibleMembers.some(member => member.participationHistory) && <label>{t("participationTitle")}
@@ -1375,7 +1381,11 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
       <section className="content-grid member-list-layout">
         <section className="panel wide" id="member-list">
         <div className="panel-heading roster-heading" lang={locale}>
-          <h2>{t("viewRoster")} <span>{filteredMembers.length}{locale === "ko" ? "명" : ""}</span></h2>
+          <h2>{t("viewRoster")} <span>
+            {peopleCount > 0 || !otherAccounts ? peopleCount + (locale === "ko" ? "명" : "") : null}
+            {otherAccounts > 0 && (peopleCount > 0 ? " + " : "") + otherAccounts +
+              (locale === "ko" ? "계정" : otherAccounts === 1 ? " account" : " accounts")}
+          </span></h2>
         </div>
         <div className="table-wrap">
           <table className="member-list-table">
@@ -1400,6 +1410,9 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
                     <td>
                       <div className="member-identity"><MemberProfilePeek member={member} /><div className="member-name-cell">
                         <strong><MemberName id={member.id} name={member.displayName} /></strong>
+                        {canManageRoles && getAccountKind(member.customFields) !== "member" && (
+                          <small>{t(getAccountKind(member.customFields) === "ministry" ? "uiMinistryAccount" : "uiTestAccount")}</small>
+                        )}
                         {member.participationHistory && participationKindAt(member, pacificCalendarToday()) !== "regular" && <small>{t(participationLabels[participationKindAt(member, pacificCalendarToday())])}</small>}
                         {member.groupName && <small className="member-directory-group-inline">{member.groupName}</small>}
                         <MemberMinistryLabels member={member} compact />
@@ -1503,7 +1516,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
               </label>
               <label>
                 {t("uiPhone")}
-                <input name="phone" required defaultValue={selectedMember.phone} disabled={!canManageSelectedMember} />
+                <input name="phone" required={(editKind ?? getAccountKind(selectedMember.customFields)) !== "ministry"} defaultValue={selectedMember.phone} disabled={!canManageSelectedMember} />
               </label>
               <label>
                 {t("uiGroup")}
@@ -1537,16 +1550,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
                 </select>
               </label>
               {canManageRoles ? (
-                <label className="toggle-field full-width">
-                  <input
-                    name="isTestAccount"
-                    type="checkbox"
-                    defaultChecked={selectedMember.customFields.test_account === true}
-                    disabled={!canManageSelectedMemberRole}
-                  />
-                  <input name="isTestAccount" type="hidden" value="off" disabled={!canManageSelectedMemberRole} />
-                  {t("uiExclude")}
-                </label>
+                <AccountKindField fields={selectedMember.customFields} onKindChange={setEditKind} disabled={!canManageSelectedMemberRole} />
               ) : null}
               <label>
                 {t("uiAddress")}
@@ -1759,8 +1763,9 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
   const activeMembers = members
     .filter((member) => member.status !== "inactive" && !isMergedPlaceholderMember(member))
     .filter((member) => !isMemberView || (currentMember?.groupId ? member.groupId === currentMember.groupId : member.id === currentMember?.id));
-  const unassignedMembers = activeMembers.filter((member) => !member.groupId);
-  const assignedMembers = activeMembers.filter((member) => member.groupId);
+  const people = activeMembers.filter(member => !isStatsExcludedMember(member));
+  const unassignedMembers = people.filter((member) => !member.groupId);
+  const assignedMembers = people.filter((member) => member.groupId);
   const groupStats = isMemberView ? undefined : globalStats?.groupPage;
   const groupLeaderOptions = [...activeMembers].sort((a, b) => a.name.localeCompare(b.name));
   const selectedGroup = visibleGroups.find((group) => group.id === selectedGroupId)
@@ -1807,7 +1812,7 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
       {selectedGroup ? (
         <GroupWorkspace
           groups={visibleGroups}
-          members={groupLeaderOptions}
+          members={groupLeaderOptions.filter(member => !isStatsExcludedMember(member))}
           events={attendanceEvents}
           totals={groupStats}
           counts={memberCounts}
@@ -4113,6 +4118,7 @@ function updateLocalAttendanceHistory({
 }
 
 export function PermissionAccounts({ user, members, groups, memberLinkRequests = [], deletedAuthUsers = [], unregistered }: AppDataProps & { unregistered: ReactNode }) {
+  const [modes, setModes] = useState<Record<string, string>>({});
   const { t, locale } = useLanguage();
   const [approveState, approveAction, isApprovingRequest] = useActionState(approveMemberLinkRequest, initialActionState);
   const [rejectState, rejectAction, isRejectingRequest] = useActionState(rejectMemberLinkRequest, initialActionState);
@@ -4156,84 +4162,100 @@ export function PermissionAccounts({ user, members, groups, memberLinkRequests =
                   {request.note ? <p>{t("uiNotePrefix")} {request.note}</p> : null}
                 </div>
                 <div className="link-request-workspace">
-                  <div className="link-request-target">
+                  {request.targetMemberId && <div className="link-request-target">
                     <div className="person-block">
                       <strong>{t("uiNeedsAdmin")}</strong>
                       <span>
-                        {t("uiRequestedMember")} {request.targetMemberId ? <MemberName id={request.targetMemberId} name={request.targetName} /> : request.targetName}
-                        {request.targetEmail ? ` · ${request.targetEmail}` : request.targetMemberId ? t("uiEmailMissing") : ""}
+                        {t("uiRequestedMember")} <MemberName id={request.targetMemberId} name={request.targetName} />
+                        {request.targetEmail ? ` · ${request.targetEmail}` : t("uiEmailMissing")}
                       </span>
                     </div>
                     <strong>{t("uiChangeTarget")}</strong>
-                  </div>
+                  </div>}
                   <div className="link-request-resolution">
                     <label>
                       {t("uiMethod")}
-                      <select name="createTargetMode" form={`approve-link-request-${request.id}`} disabled={!canManageRoles}>
+                      <select name="createTargetMode" value={modes[request.id] ?? "existing"}
+                        onChange={event => {
+                          const mode = event.currentTarget.value;
+                          setModes(previous => ({ ...previous, [request.id]: mode }));
+                        }} form={`approve-link-request-${request.id}`} disabled={!canManageRoles}>
                         <option value="existing">{t("uiLinkExisting")}</option>
                         <option value="new">{t("uiCreateLinked")}</option>
+                        {!request.targetMemberId && <option value="ministry">{t("uiApproveMinistry")}</option>}
                       </select>
                     </label>
-                    <label>
-                      {t("uiTargetMember")}
-                      <select
-                        name="targetMemberId"
-                        form={`approve-link-request-${request.id}`}
-                        defaultValue={request.targetMemberId ?? ""}
-                        disabled={!canManageRoles}
-                      >
-                        <option value="">{t("uiSelect")}</option>
-                        {unlinkedActiveMembers.map((member) => (
-                          <option key={member.id} value={member.id}>
-                            {member.displayName} · {member.groupName} · {member.email || t("uiNoEmail")}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <div className="new-member-inline-fields">
+                    {modes[request.id] === "ministry" ? <>
                       <label>
-                        {t("uiNewName")}
-                        <input
-                          name="newMemberName"
-                          form={`approve-link-request-${request.id}`}
-                          placeholder={request.requesterName}
-                          disabled={!canManageRoles}
-                        />
+                        {t("uiTeamDisplayName")}
+                        <input name="newMemberName" form={`approve-link-request-${request.id}`} required maxLength={80} disabled={!canManageRoles} />
                       </label>
-                      <label>
-                        {t("uiEmail")}
-                        <input
-                          name="newMemberEmail"
-                          form={`approve-link-request-${request.id}`}
-                          placeholder={request.requesterEmail || t("uiOptional")}
-                          disabled={!canManageRoles}
-                        />
-                      </label>
-                      <label>
-                        {t("uiPhoneNumber")}
-                        <input
-                          name="newMemberPhone"
-                          form={`approve-link-request-${request.id}`}
-                          placeholder={t("uiOptional")}
-                          disabled={!canManageRoles}
-                        />
-                      </label>
-                      <label>
-                        {t("uiGroup")}
-                        <select name="newMemberGroupId" form={`approve-link-request-${request.id}`} disabled={!canManageRoles}>
-                          <option value="">{t("uiUnassigned")}</option>
-                          {groups.map((group) => (
-                            <option key={group.id} value={group.id}>
-                              {group.name}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
+                      <p className="meta full-width">{t("uiMinistryApproval")}</p>
+                    </> : <>
+                      {modes[request.id] === "new" ? (
+                        <div className="new-member-inline-fields">
+                          <label>
+                            {t("uiNewName")}
+                            <input
+                              name="newMemberName"
+                              form={`approve-link-request-${request.id}`}
+                              placeholder={request.requesterName}
+                              disabled={!canManageRoles}
+                            />
+                          </label>
+                          <label>
+                            {t("uiEmail")}
+                            <input
+                              name="newMemberEmail"
+                              form={`approve-link-request-${request.id}`}
+                              placeholder={request.requesterEmail || t("uiOptional")}
+                              disabled={!canManageRoles}
+                            />
+                          </label>
+                          <label>
+                            {t("uiPhoneNumber")}
+                            <input
+                              name="newMemberPhone"
+                              form={`approve-link-request-${request.id}`}
+                              placeholder={t("uiOptional")}
+                              disabled={!canManageRoles}
+                            />
+                          </label>
+                          <label>
+                            {t("uiGroup")}
+                            <select name="newMemberGroupId" form={`approve-link-request-${request.id}`} disabled={!canManageRoles}>
+                              <option value="">{t("uiUnassigned")}</option>
+                              {groups.map((group) => (
+                                <option key={group.id} value={group.id}>
+                                  {group.name}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        </div>
+                      ) : (
+                        <label>
+                          {t("uiTargetMember")}
+                          <select
+                            name="targetMemberId"
+                            form={`approve-link-request-${request.id}`}
+                            defaultValue={request.targetMemberId ?? ""}
+                            disabled={!canManageRoles}
+                          >
+                            <option value="">{t("uiSelect")}</option>
+                            {unlinkedActiveMembers.map((member) => (
+                              <option key={member.id} value={member.id}>
+                                {member.displayName} · {member.groupName} · {member.email || t("uiNoEmail")}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
                       <label className="toggle-field full-width">
                         <input name="isTestAccount" type="checkbox" form={`approve-link-request-${request.id}`} disabled={!canManageRoles} />
                         {t("uiApproveTest")}
                       </label>
-                    </div>
+                    </>}
                   </div>
                   <div className="request-actions">
                     <form action={approveAction} id={`approve-link-request-${request.id}`}>
