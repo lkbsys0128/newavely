@@ -1,4 +1,7 @@
-.panel { display: grid; gap: 14px; }
+.panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.panel :is(h2, h3, p, label, small) { overflow-wrap: anywhere; }
+.heading > *, .controls > *, .pager > * { min-width: 0; max-width: 100%; }
+.controls button, .pager button { white-space: normal; line-height: 1.25; min-height: 44px; padding-block: 8px; }
 .heading { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 .heading h2, .panel h3, .panel p { margin: 0; }
 .heading label, .search { display: grid; gap: 6px; }
@@ -16,7 +19,7 @@
 .selection { border-block: 1px solid var(--line); padding-block: 4px; }
 .selection > summary { min-height: 44px; cursor: pointer; align-content: center; font-weight: var(--font-weight-ui); }
 .selected button, .candidates button { min-height: 44px; }
-.saveBar { position: sticky; bottom: 0; background: var(--bg); border-top: 1px solid var(--line); padding: 12px 0 max(12px,env(safe-area-inset-bottom)); z-index: 4; display: grid; gap: 8px; }
+.saveBar { position: sticky; bottom: var(--mobile-dock-reserve, 0px); background: var(--bg); border-top: 1px solid var(--line); padding: 12px 0 max(12px,env(safe-area-inset-bottom)); z-index: 4; display: grid; gap: 8px; }
 .saveBar > span { color: var(--muted); font-size: var(--ui-meta-size); }
 .saveBar .controls { justify-content: flex-end; }
 @media (max-height:480px) { .saveBar { position: static; } }
@@ -28,3 +31,14 @@
 .pager button { min-height: 44px; }
 .pager small { color: var(--muted); font-variant-numeric: tabular-nums; text-align: center; }
 @media (max-width: 370px) { .filters { grid-template-columns: minmax(0, 1fr); } }
+
+/* Do not turn the save controls into a second dock on compact or large-type screens. */
+@media (max-width: 370px) {
+  .saveBar { position: static; }
+  .pager { flex-wrap: wrap; }
+}
+@media (max-width: 760px) {
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .filters { grid-template-columns: minmax(0, 1fr); }
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .saveBar { position: static; }
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .saveBar .controls { display: grid; grid-template-columns: minmax(0, 1fr); }
+}

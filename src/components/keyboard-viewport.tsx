@@ -15,17 +15,37 @@ function editor() {
 
 const panels = "dialog, .member-detail-modal, .confirm-modal";
 
+// Management overlays and other nested panels can scroll independently of
+// their dialog. Adjust the actual scroll containers, from inside out.
+function scrollContainers(field: HTMLElement) {
+  const panel = field.closest(panels);
+  const containers: HTMLElement[] = [];
+  for (let node = field.parentElement; node && node !== document.body; node = node.parentElement) {
+    if (/^(auto|scroll|overlay)$/.test(getComputedStyle(node).overflowY)) containers.push(node);
+    if (node === panel) break;
+  }
+  return { panel, containers };
+}
+
 // Only move a field on focus or resize. Scrolling to an action must never snap back.
 function reveal(field: HTMLElement, top: number, height: number) {
+  const { panel, containers } = scrollContainers(field);
+  for (const container of containers) {
+    const bounds = container.getBoundingClientRect();
+    const start = Math.max(top, bounds.top + container.clientTop);
+    const end = Math.min(top + height, bounds.top + container.clientTop + container.clientHeight);
+    if (end <= start) continue;
+    const box = field.getBoundingClientRect();
+    if (box.top < start + 4 || box.bottom > end - 4) {
+      container.scrollTop += (box.top + box.bottom - start - end) / 2;
+    }
+  }
+  // Never move the underlying page for a field inside a modal.
+  if (panel) return;
   const box = field.getBoundingClientRect();
-  const panel = field.closest(panels);
-  const bounds = panel?.getBoundingClientRect();
-  const start = Math.max(top, bounds?.top ?? top);
-  const end = Math.min(top + height, bounds?.bottom ?? top + height);
-  if (box.top >= start + 4 && box.bottom <= end - 4) return;
-  // Scroll the modal without moving the underlying page.
-  if (panel) panel.scrollTop += (box.top + box.bottom - start - end) / 2;
-  else window.scrollBy(0, (box.top + box.bottom - start - end) / 2);
+  if (box.top < top + 4 || box.bottom > top + height - 4) {
+    window.scrollBy(0, (box.top + box.bottom - 2 * top - height) / 2);
+  }
 }
 
 export function KeyboardViewport() {
@@ -78,7 +98,12 @@ export function KeyboardViewport() {
       // from the browser toolbar, and keep listening for a second tap.
       const sameWidth = window.innerWidth === idleWidth;
       const fullHeight = sameWidth ? Math.max(idleHeight, window.innerHeight) : window.innerHeight;
-      if (fullHeight - height < 80 && height >= 260) {
+      // Page zoom also shrinks the visual viewport; compare unscaled heights.
+      // A short idle landscape window is not itself an on-screen keyboard.
+      const unscaledHeight = height * (viewport?.scale || 1);
+      const lostHeight = fullHeight - unscaledHeight;
+      const shortKeyboard = unscaledHeight < 260 && (!sameWidth || lostHeight >= 24);
+      if (lostHeight < 80 && !shortKeyboard) {
         idleWidth = window.innerWidth;
         idleHeight = fullHeight;
         reset();
@@ -89,8 +114,11 @@ export function KeyboardViewport() {
         observer.disconnect();
         target = field;
         observer.observe(field);
-        const panel = field.closest(panels);
+        const { panel, containers } = scrollContainers(field);
         if (panel) observer.observe(panel);
+        for (const container of containers) {
+          if (container !== panel) observer.observe(container);
+        }
         field.setAttribute("data-keyboard-field", "");
       }
       root.dataset.keyboard = height < 260 ? "short" : "open";

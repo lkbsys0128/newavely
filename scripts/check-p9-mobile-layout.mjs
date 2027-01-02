@@ -1,0 +1,127 @@
+import assert from "node:assert/strict";
+import { base } from "./routing-server.mjs";
+
+const settle = page => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+
+async function visit(page, path, ready) {
+  const response = await page.goto(base + path);
+  assert.equal(response.status(), 200, path);
+  await ready.waitFor();
+  await page.evaluate(() => document.fonts.ready);
+}
+
+async function reachable(button) {
+  await button.evaluate(el => el.scrollIntoView({ block: "center", inline: "nearest" }));
+  await button.page().waitForFunction(() => document.fonts.status === "loaded");
+  await settle(button.page());
+  assert.ok(await button.evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return r.width >= 44 && r.height >= 44 && r.left >= 0 && r.right <= innerWidth &&
+      r.top >= 0 && r.bottom <= innerHeight &&
+      el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+  }), "A mobile action is clipped or covered: " + await button.innerText());
+}
+
+async function checkNestedKeyboard(page) {
+  const login = page.getByRole("heading").first();
+  await visit(page, "/guide", login);
+  // Use the actual management overlay layout, with enough content to make its
+  // inner section scroll rather than the full-screen dialog or the page.
+  await page.evaluate(() => {
+    const modal = document.createElement("dialog");
+    modal.className = "management-overlay";
+    modal.id = "p9-keyboard-fixture";
+    modal.innerHTML = '<section><label>First<input aria-label="First"></label><div style="height:380px"></div><label>Second<input aria-label="Second"></label><div style="height:380px"></div><button type="button">Done</button></section>';
+    document.querySelector("main").append(modal);
+    modal.showModal();
+  });
+  const modal = page.locator("#p9-keyboard-fixture");
+  const first = modal.getByRole("textbox", { name: "First" });
+  const second = modal.getByRole("textbox", { name: "Second" });
+  await first.focus();
+  await settle(page);
+  const originalScroll = await page.evaluate(() => scrollY);
+  const simulate = (height, scale) => page.evaluate(({height, scale}) => {
+    Object.defineProperty(visualViewport, "height", { configurable: true, value: height });
+    Object.defineProperty(visualViewport, "scale", { configurable: true, value: scale });
+    visualViewport.dispatchEvent(new Event("resize"));
+  }, {height, scale});
+  // A pinch zoom without a keyboard must not toggle keyboard-only layout.
+  await simulate(page.viewportSize().height / 2, 2);
+  await settle(page);
+  assert.equal(await page.locator("html[data-keyboard]").count(), 0);
+  await simulate(300, 1);
+  await page.waitForSelector("html[data-keyboard]");
+  await second.evaluate(el => el.focus({ preventScroll: true }));
+  await page.waitForFunction(() => {
+    const field = document.querySelector('#p9-keyboard-fixture input[aria-label="Second"]');
+    const rect = field.getBoundingClientRect();
+    const scroller = field.closest("section");
+    const area = scroller.getBoundingClientRect();
+    return scroller.scrollTop > 0 && rect.top >= area.top && rect.bottom <= Math.min(area.bottom, visualViewport.height);
+  });
+  assert.equal(await page.evaluate(() => scrollY), originalScroll);
+  // Manually scroll to the action. The resize observer must not snap to the
+  // focused input just because its scroll container was scrolled.
+  const done = modal.getByRole("button", { name: "Done" });
+  await done.evaluate(el => el.scrollIntoView({ block: "end" }));
+  await settle(page);
+  assert.ok(await done.evaluate(el => el.getBoundingClientRect().bottom <= visualViewport.height));
+  await page.evaluate(() => {
+    delete visualViewport.height;
+    delete visualViewport.scale;
+    visualViewport.dispatchEvent(new Event("resize"));
+  });
+  await page.waitForSelector("html[data-keyboard]", { state: "detached" });
+  await modal.evaluate(el => { el.close(); el.remove(); });
+}
+
+export async function checkP9MobileLayout(browser) {
+  for (const [width, height, lang, size, colorScheme] of [
+    [320, 568, "en", "largest", "dark"],
+    [430, 932, "ko", "large", "light"],
+  ]) {
+    const context = await browser.newContext({ viewport: { width, height }, colorScheme, reducedMotion: "reduce", serviceWorkers: "block" });
+    const page = await context.newPage();
+    await context.addCookies([
+      { url: base, name: "newavely-locale", value: lang },
+      { url: base, name: "newavely-text-size", value: size },
+    ]);
+    await context.route("**/*", route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
+    try {
+      const panel = page.locator("section[aria-labelledby=monthly-graduates-title]");
+      const add = panel.getByRole("button", { name: /^(추가|Add) 가상 새가족/ }).first();
+      const save = panel.getByRole("button", { name: /^(명단 저장|Save list)$/ });
+      await visit(page, "/design-preview?view=new-family&state=graduation-roster#new-family-graduates", add);
+      await add.click();
+      await reachable(save);
+      assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "Graduation controls overflow");
+      // This is a local draft. Clean it up instead of saving a real list.
+      await panel.getByRole("button", { name: /변경 취소$|^Discard changes$/ }).evaluate(el => el.scrollIntoView({ block: "center" }));
+      page.once("dialog", dialog => dialog.accept());
+      await panel.getByRole("button", { name: /변경 취소$|^Discard changes$/ }).click();
+      await panel.and(page.locator("[data-pwa-blocked=false]")).waitFor();
+
+      if (width === 320) {
+        const roster = page.getByRole("region", { name: "By member" });
+        await visit(page, "/design-preview?view=attendance&eventId=worship-0#attendance-members", roster.getByRole("searchbox"));
+        await roster.getByRole("searchbox").fill("박예시");
+        const member = roster.getByRole("button", { name: /박예시/, expanded: false });
+        await reachable(member);
+        await member.click();
+        assert.ok(await roster.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "Attendance history overflows");
+
+        const select = page.getByRole("combobox", { name: "Select group" });
+        await visit(page, "/design-preview?view=groups#group-detail", select);
+        await select.selectOption("group-2");
+        const link = page.locator('a[href^="/members/"][href*="from=groups"]:visible').first();
+        await reachable(link);
+      } else {
+        await checkNestedKeyboard(page);
+      }
+      console.log("P9 mobile layout passed:", width, lang, size, colorScheme);
+    } finally {
+      await context.close();
+    }
+  }
+}

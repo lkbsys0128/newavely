@@ -52,3 +52,14 @@
   .panel .date { flex-wrap: wrap; gap: 4px; font-size: .83rem; }
   .panel .status { flex-direction: column; gap: 2px; font-size: .79rem; overflow-wrap: anywhere; }
 }
+
+/* Keep the filter values and date/status text readable at accessibility sizes. */
+@container (max-width: 370px) {
+  .filters { grid-template-columns: minmax(0, 1fr); }
+  .panel .date time { min-width: 0; overflow-wrap: anywhere; }
+  .columns > span, .name > span { min-width: 0; overflow-wrap: anywhere; }
+}
+@media (max-width: 760px) {
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .filters { grid-template-columns: minmax(0, 1fr); }
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .panel :is(.columns, .summary, .day) { overflow-wrap: anywhere; }
+}
