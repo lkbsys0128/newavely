@@ -61,9 +61,9 @@ export function VisitHistory({ records, newer = false, change, pending }: {
       </div>
       {Array.from(page.months, ([month, days]) => {
         const label = monthLabel.format(new Date(month + "-01T00:00:00Z"));
-        return <div key={month} className={styles.tableScroll} role="region" aria-label={label} tabIndex={0}><table aria-label={label}>
+        return <div key={month} className={styles.tableScroll} role="group" aria-label={t("mxVisits")} tabIndex={0}><table aria-label={label}>
           <thead><tr>
-            <th scope="col">{label}</th>
+            <th scope="col"><span aria-hidden="true">{label}</span><span className="visually-hidden">{t("uiDate")}</span></th>
             {visitColumns.map(col => <th key={col.label} scope="col">{t(col.label)}</th>)}
           </tr></thead>
           {days.map(day => {

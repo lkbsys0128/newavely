@@ -23,10 +23,11 @@ test("attendance pages keep a partial last day together without skipping or dupl
 
 for (const locale of ["ko", "en"]) {
   test(`personal history groups by calendar date and separates absence from missing records in ${locale}`, () => {
+    const { translate } = appModuleLoader()("src/lib/i18n.ts");
     const messages = appModuleLoader()("src/lib/space-messages.ts");
     const words = locale === "ko" ? messages.spaceKo : messages.spaceEn;
     const { VisitHistory } = appModuleLoader({ mocks: {
-      "../language-provider": { useLanguage: () => ({ locale, t: key => words[key] }) },
+      "../language-provider": { useLanguage: () => ({ locale, t: key => translate(locale, key) }) },
       "./common": {},
       "next/link": "a",
     } })("src/components/member-space/visits.tsx");
@@ -34,6 +35,16 @@ for (const locale of ["ko", "en"]) {
     const $ = render([visit("2027-01-03", "순모임", "absent"), visit("2027-01-03", "주일 예배"),
       visit("2027-01-03", "특별 모임", "excused"), visit("2026-12-30", null)]);
     assert.equal($("table").length, 2);
+    $("table").each((index, element) => {
+      const table = $(element);
+      const month = (locale === "ko" ? ["2027년 1월", "2026년 12월"] : ["Jan 2027", "Dec 2026"])[index];
+      assert.equal(table.attr("aria-label"), month);
+      assert.equal(table.parent().attr("tabindex"), "0");
+      assert.equal(table.parent().attr("aria-label"), words.mxVisits);
+      const first = table.find("thead th[scope=col]").first();
+      assert.equal(first.find('[aria-hidden="true"]').text(), month);
+      assert.equal(first.find(".visually-hidden").text(), locale === "ko" ? "날짜" : "Date");
+    });
     assert.equal($("time").length, 2);
     assert.equal($("time").first().attr("datetime"), "2027-01-03");
     assert.match($("time").first().text(), /일|Sun/);

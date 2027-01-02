@@ -31,6 +31,7 @@ const allRoutes = [
     "sermons", "attendance", "permissions", "feedback", "audit", "group-years", "members",
     "new-family", "groups", "calendar", "member-rates", "visits", "member-bulletin",
     "prayer-usage", "unregistered", "role-views", "year-practice"].map(view => "/design-preview?view=" + view),
+  "/design-preview?view=pastoral", "/design-preview?view=calendar#calendar-list",
   "/design-preview?view=new-family&state=registered-assignment", "/design-preview?view=new-family&state=registered-assigned",
   "/week-preview?day=thu", "/week-preview?day=fri",
   "/worship/preview", "/worship/preview?cue=1&first=1", "/worship/preview/announcements",
@@ -40,6 +41,7 @@ const allRoutes = [
 const filter = process.argv.find(arg => arg.startsWith("--screens="));
 const screens = filter?.slice("--screens=".length).split(",");
 const screenGroups = {
+  dates: ["/week-preview?day=sat", "/design-preview?view=pastoral", "/design-preview?view=visits", "/design-preview?view=calendar#calendar-list"],
   home: ["/design-preview?view=home", "/design-preview?view=member-home"],
   postcards: ["/design-preview?view=member-home", ...allRoutes.filter(path => path.startsWith("/week-preview"))],
   bulletin: allRoutes.filter(path => /^\/design-preview\?view=(?:member-)?bulletin/.test(path)),
@@ -76,6 +78,30 @@ async function checkFirstMoment(page) {
   await page.keyboard.press("Escape");
 }
 
+// Check the full accessible text, including any redundant short label left in the row.
+async function checkSevenDates(rows, kind) {
+  const lang = await rows.page().locator("html").getAttribute("lang");
+  const format = new Intl.DateTimeFormat(lang, { dateStyle: "full", timeZone: "UTC" });
+  if (await rows.count() !== 7) throw new Error(kind + " should contain seven dates");
+  for (const [index, row] of (await rows.all()).entries()) {
+    const date = await row.locator("time").getAttribute("datetime");
+    const full = format.format(new Date(date));
+    const current = await row.getAttribute("aria-current");
+    if (current !== (index === 6 ? "date" : null)) throw new Error(kind + " has the wrong current day");
+    let expected;
+    if (kind === "challenge") {
+      const done = await row.locator("[data-day-checked]").getAttribute("data-day-checked") === "true";
+      expected = "- listitem:\n  - time: " + full + (done ? (lang === "ko" ? ", 완료" : ", Done") : "");
+    } else {
+      const count = await row.locator("strong").textContent();
+      const unit = lang === "ko" ? "건" : count === "1" ? " request" : " requests";
+      expected = "- listitem: " + full + ", " + count + unit;
+    }
+    const actual = await row.ariaSnapshot();
+    if (actual !== expected) throw new Error(kind + " expected " + expected + " but received " + actual);
+  }
+}
+
 // Saturday's fixture has six completed days and two plants, with no account calls.
 async function checkPostcardChallenge(page) {
   await page.locator("button[data-postcard]").click();
@@ -96,11 +122,14 @@ async function checkPostcardChallenge(page) {
   await dialog.locator('[data-growth="3"]').waitFor();
   const checked = dialog.locator("[data-day-checked=true]");
   if (await checked.count() !== 6) throw new Error("Saving must not complete a challenge");
+  const days = dialog.locator("li:has(> [data-day-checked])");
+  await checkSevenDates(days, "challenge");
   const mark = dialog.locator("[data-mark-topic]");
   await mark.click();
   if (await checked.count() !== 7 || await dialog.locator("[data-plant]").count() !== 3) {
     throw new Error("Completing the week should grow one plant");
   }
+  await checkSevenDates(days, "challenge");
   await mark.click();
   await mark.click();
   if (await dialog.locator("[data-plant]").count() !== 3) throw new Error("Duplicate garden award");
@@ -172,6 +201,41 @@ async function openPrayerPostcard(page) {
 
 async function checkNamedContent(page, path, issues) {
   const view = new URL(path, base).searchParams.get("view");
+  if (view === "pastoral") {
+    await checkSevenDates(page.locator("main ol li:has(time)"), "prayer");
+    return;
+  }
+  if (view === "visits") {
+    const tables = page.locator("main table");
+    await tables.first().waitFor();
+    for (const table of await tables.all()) {
+      const month = await table.getAttribute("aria-label");
+      const block = await table.locator("..").ariaSnapshot();
+      if (!month || block.split(month).length !== 2) throw new Error("Expected one month per attendance table");
+    }
+    return;
+  }
+  if (path.endsWith("#calendar-list")) {
+    const link = page.locator("#calendar-list h3 a:has(time)").first();
+    await link.waitFor();
+    const name = await link.locator("time").evaluate(el => new Date(el.dateTime).toLocaleDateString(
+      document.documentElement.lang, { dateStyle: "full", timeZone: "UTC" }));
+    const named = page.getByRole("link", { name, exact: true });
+    if (!await link.and(named).count() || await link.evaluate(el =>
+      !document.getElementById(el.getAttribute("aria-describedby"))?.textContent ||
+      !!el.closest("section[aria-labelledby^=calendar-agenda-]"))) {
+      throw new Error("Give the date link one full date and keep the action hint separate");
+    }
+    await link.press("Enter");
+    await page.locator("#calendar-selected-date:focus").waitFor();
+    await page.goBack();
+    await link.waitFor();
+    await settleLayout(page);
+    if (!await link.and(named).evaluate(el => el === document.activeElement)) {
+      throw new Error("Back should restore focus to the original date after fragment navigation");
+    }
+    return;
+  }
   if (view === "member-home" || view === "sermons") {
     const home = view === "member-home";
     const selector = home ? "main h1 time" : "main li time";
@@ -313,7 +377,7 @@ async function checkLargeTextLayout(browser) {
       [320, "attendance&eventId=worship-0&state=long-names", ".combined-events .snapshot-member-row"],
       [320, "new-family&state=graduation-draft", ".new-family-table .member-name-cell strong"],
       [320, "new-family", ".new-family-mobile-meta"],
-      [303, "visits", 'main [role="region"]:has(> table)'],
+      [303, "visits", 'main [role="group"]:has(> table)'],
       [303, "pastoral", "main ol li time"],
       [303, "/worship/preview?cue=1&mine=host", 'nav[aria-label="My cues"] small'],
       [320, "bulletin-december", ".web-bulletin-reader-nav[data-section-tabs] > button"],
