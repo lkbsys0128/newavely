@@ -1,6 +1,6 @@
 "use client";
 
-import { trackUrl } from "@/lib/praise-playlist";
+import { ArchiveLinks } from "./archive-links";
 import { ListEmptyState } from "@/components/list-empty-state";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { ArrowUpRight, ChevronDown, Plus, Search } from "lucide-react";
@@ -104,14 +104,7 @@ export function WorshipArchivePicker({ preview, canAdd, onPick }: {
                       trigger.current?.focus();
                     }}><Plus size={15} aria-hidden />{t("worshipSongArchivePick")}</button>
                   </div>
-                  {version.track && <div className={styles.listening}>
-                    <a href={preview ? undefined : trackUrl(version.track)} aria-disabled={preview || undefined} target="_blank" rel="noopener noreferrer">
-                      {version.track.videoId ? "YouTube" : [version.track.artist, locale === "ko" ? "YouTube 검색" : "YouTube search"].filter(Boolean).join(" · ")} ↗
-                    </a>
-                    <a href={(preview ? "/worship/preview/praise" : "/praise") + "?date=" + version.day} target="_blank" rel="noopener noreferrer">
-                      {locale === "ko" ? "주일 플레이리스트" : "Sunday playlist"} ↗
-                    </a>
-                  </div>}
+                  <ArchiveLinks version={version} preview={preview} />
                   {parts.length ? <ol className={styles.parts} aria-label={t("worshipMusicFlow")}>
                     {parts.map((part, index) => <li key={index}>{part}</li>)}
                   </ol> : <p className={styles.message}>{t("worshipSongArchiveFlowMissing")}</p>}

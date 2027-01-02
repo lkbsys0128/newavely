@@ -8,6 +8,7 @@ import { cueHref, ministryTeamHref, worshipHref, type WorshipPreviewParams } fro
 import { seattleDate } from "@/lib/prayer-meetings";
 import { upcomingSunday } from "@/lib/sermons";
 import { archiveSongParts, archiveSongSearchKey } from "@/lib/worship-archive-setlist";
+import { ArchiveLinks } from "../../worship/archive-links";
 import { readWorshipMusicPlan } from "../../worship/music-actions";
 import { readWorshipSongArchive } from "../../worship/song-archive/actions";
 import { readDutyRoster } from "../../worship/duty-actions";
@@ -29,7 +30,8 @@ export async function MusicTeamSpace({ day, view, query, limit, manager, status,
   const archiveHref = tabHref("archive");
   const prepHref = worshipHref({ team: "music" }, day, sample ? {...sample.params,view:"team"} : undefined);
   const archive = view !== "archive" ? null : sample ? {
-    versions: sample.plan.songs.map(song => ({ title: song.title, songKey: song.title, day, flow: song.flow, musicalKey: song.key, sourceTab: null })),
+    versions: sample.plan.songs.map(song => ({ title: song.title, songKey: song.title, day, flow: song.flow, musicalKey: song.key, sourceTab: null,
+      track: {title:song.title,videoId:"",artist:"뉴웨이브"} })),
   } : await readWorshipSongArchive();
   const [result, roster] = view !== "overview" ? [null, null] as const : sample ? [{plan: sample.plan}, null] as const : await Promise.all([
     readWorshipMusicPlan(day), manager ? readDutyRoster() : null,
@@ -65,6 +67,7 @@ export async function MusicTeamSpace({ day, view, query, limit, manager, status,
             <summary style={{ cursor: "pointer", paddingBlock: 10 }}><strong>{arrangements[0].title}</strong> · {arrangements.length}</summary>
             <ol style={{ paddingInlineStart: 20 }}>{arrangements.map((version, index) => <li key={index} style={{ display: "block" }}>
               <small><time dateTime={version.day}>{version.day}</time> {version.musicalKey && ` · Key ${version.musicalKey}`}</small>
+              <ArchiveLinks version={version} preview={!!sample} />
               {version.flow ? <SongSequence parts={archiveSongParts(version)} /> : <p><LocalizedText id="worshipSongArchiveFlowMissing" /></p>}
             </li>)}</ol>
           </details></li>;
