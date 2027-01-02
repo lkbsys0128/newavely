@@ -223,7 +223,11 @@ async function checkShareLink(page) {
   await copy.tap();
   await sheet.getByRole("alert").waitFor();
   assert.equal(await field.inputValue(), expected);
-  await field.focus();
+  await field.tap();
+  await page.waitForFunction(() => {
+    const active = document.activeElement;
+    return active instanceof HTMLTextAreaElement && active.selectionStart === 0 && active.selectionEnd === active.value.length;
+  });
   assert.equal(await field.evaluate(el => el.selectionEnd - el.selectionStart), expected.length);
   await close.tap();
   await sheet.waitFor({ state: "hidden" });
