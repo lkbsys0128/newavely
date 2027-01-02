@@ -60,15 +60,19 @@
 .art[data-print="dawn"] { --photo-position: center 85%; }
 
 .wave .lead {
+  --lead-inset: 20px;
   --paper: var(--bg);
   --shade: var(--ink);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: end;
   border-radius: var(--radius-surface);
   overflow: hidden;
   background: var(--shade);
   color: var(--paper);
   min-height: 11rem;
   min-height: clamp(10rem, 36cqw, 15rem);
-  padding: 20px;
+  padding: var(--lead-inset);
   align-items: flex-end;
   justify-content: space-between;
   isolation: isolate;
@@ -78,7 +82,7 @@
   --shade: var(--bg);
 }
 .lead:only-child { margin-bottom: var(--widget-inset); }
-.lead .art, .lead::before {
+.lead .art {
   position: absolute;
   inset: 0;
   z-index: -2;
@@ -86,8 +90,12 @@
 .lead .art[data-print="trip"] { --photo-position: center 50%; transform: scale(1.22); }
 .lead::before {
   content: "";
+  /* Anchor the fade to the top of the copy even when the headline wraps. */
+  grid-area: 1 / 1 / 2 / -1;
+  align-self: stretch;
+  margin: -3rem calc(-1 * var(--lead-inset)) calc(-1 * var(--lead-inset));
   z-index: -1;
-  background: linear-gradient(to top, rgb(15 19 23 / 90%), rgb(15 19 23 / 64%) 4rem, transparent 96%);
+  background: linear-gradient(to bottom, transparent, var(--photo-text-backdrop) 3rem, rgb(15 19 23 / 90%));
 }
 .text {
   display: grid;
@@ -106,11 +114,11 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.lead .text { gap: 6px; }
+.lead .text { grid-area: 1 / 1; gap: 6px; }
 .lead strong { font-size: clamp(1.375rem, 4.4cqw, 2rem); }
 .byline { color: var(--accent); font-size: .8125rem; line-height: 1.4; font-weight: var(--font-weight-ui); }
 .lead .byline { color: inherit; }
-.arrow { flex: none; margin-bottom: 4px; }
+.arrow { grid-area: 1 / 2; margin-bottom: 4px; }
 .brief {
   gap: 12px;
   padding-block: 12px;
@@ -140,7 +148,7 @@
   .masthead { min-height: 54px; gap: 0 4px; padding-block: 4px; }
   .wave .masthead h2 { font-size: 1.35rem; }
   .masthead a { margin-inline-end: -6px; }
-  .wave .lead { padding: 16px; min-height: clamp(9rem, 48cqw, 12rem); }
+  .wave .lead { --lead-inset: 16px; min-height: clamp(9rem, 48cqw, 12rem); }
   .brief .art { display: none; }
   .brief .text { gap: 6px; }
   .brief .byline { max-width: 10.25em; }
