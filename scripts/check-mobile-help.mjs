@@ -100,6 +100,12 @@ export async function checkMobileHelp(browser) {
       await checkRotation("records");
       await page.unroute(base + "/api/member-space");
 
+      // Visit Community as a guest before adding the sermon editor session.
+      if (locale === "en") {
+        await checkEnglishDock(page);
+        await page.setViewportSize(portrait);
+      }
+
       for (const draft of [false, true]) {
         if (draft) await context.addCookies([sermonPreviewCookie()]);
         await page.goto(base + "/bulletin/sermon/2027-01-03" + (draft ? "?preview=1" : ""));
@@ -108,7 +114,6 @@ export async function checkMobileHelp(browser) {
         if (legacy) await applyLegacyLayout(page);
         await checkRotation("sermon " + (draft ? "preview" : "notice"));
       }
-      if (locale === "en") await checkEnglishDock(page);
     } finally {
       await context.close();
     }
