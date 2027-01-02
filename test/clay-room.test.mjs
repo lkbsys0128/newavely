@@ -132,14 +132,13 @@ test("every clay item is available regardless of order and all 25 pairs are coll
 test("placed gifts keep their individual proportions, layering and bounds on a 3:2 lawn", () => {
   const load = appModuleLoader();
   const { gifts } = load("src/components/clay/catalog.ts");
-  const { footprints, place, depth, nearby, crossesEdge } = load("src/components/clay/placement.ts");
+  const { footprints, place, depth, nearby } = load("src/components/clay/placement.ts");
   for (const { id, extent, box: [, , w, h] } of gifts) {
     const { width, height } = footprints[id];
     assert.ok(extent > 0 && extent < 50);
     assert.ok(Math.abs(1.5 * width / height - w / h) < 1e-9);
     assert.ok(Math.abs(Math.max(width, height / 1.5) - extent * 10) < 1e-9);
     assert.deepEqual([...place(id, 4, 500, 500, true)], [id, 4, 500, 500, true]);
-    assert.equal(crossesEdge(place(id,0,500,500,false)),false);
     const oldX = Math.ceil(width / 2) + 6;
     const oldY = 1000 - Math.ceil(height / 2) - 6;
     assert.deepEqual([...place(id,0,oldX,oldY,true)], [id,0,oldX,oldY,true]);
@@ -150,7 +149,6 @@ test("placed gifts keep their individual proportions, layering and bounds on a 3
       const end = dy < 0 ? y : 1000-y;
       assert.ok(side >= 0 && side < width / 2 && width / 2 - side <= 80);
       assert.ok(end >= 0 && end < height / 2 && height / 2 - end <= 120);
-      assert.equal(crossesEdge(spot),true);
       assert.deepEqual(place(...spot), spot);
       assert.equal(nearby([spot],x,y,{width:290,height:193}),spot);
     }
@@ -181,9 +179,17 @@ test("gift frames vary by kind and aspect without masking placed artwork", () =>
   assert.deepEqual([frames[5],frames[2],frames[1],frames[149]],["arch","oval","leaf","gable"]);
 });
 
+const roomStyles = { __esModule: true, default: { lawn: "lawn" } };
+
+test("the lawn clips artwork and selection shadows at its frame", () => {
+  const styles = read("src/components/clay/room.module.css");
+  assert.match(styles, /(?:^|\n)\.lawn\s*\{[^}]*overflow:\s*clip;/);
+});
+
 test("card preview mirrors just the current scene without editor state, private data or a public card change", () => {
   const language = { useLanguage: () => ({ locale: "ko", t: key => key }) };
   const load = appModuleLoader({ mocks: {
+    "./room.module.css": roomStyles,
     "./language-provider": language,
     "../language-provider": language,
     "./member-avatar": { MemberAvatar: () => null },
@@ -198,18 +204,18 @@ test("card preview mirrors just the current scene without editor state, private 
   }
   const preview = render({});
   const picture = preview(".profile-card [role=img]");
-  assert.equal(picture.parent().next().is("header"), true);
-  assert.equal(picture.attr("data-inset"), "false");
-  assert.equal(picture.parent().attr("data-overhang"),"false");
+  assert.equal(picture.next().is("header"), true);
   const spill = render({layout:[[0,0,0,1000,true]]});
   const lawn = spill(".profile-card [role=img]");
-  assert.equal(lawn.parent().attr("data-overhang"),"true");
-  assert.equal(lawn.attr("data-inset"),"true");
+  const editor = spill("[data-zone][role=group]");
+  assert.equal(lawn.attr("class"), editor.attr("class"));
+  assert.equal(lawn.attr("class"), "lawn");
+  assert.equal(lawn.is("[data-zone]"), true);
+  assert.match(lawn.children().attr("style"), /left:0%;top:100%/);
   assert.equal(lawn.children().attr("style"),spill("[data-piece='0']").attr("style"));
   assert.equal(spill("[data-zone] [data-frame]").length,0);
   assert.equal(spill("button [data-frame]").length,3);
   const corner = render({layout: [[0,0,150,935,false]]});
-  assert.equal(corner(".profile-card [role=img]").attr("data-inset"), "true");
   assert.equal(corner(".profile-card [role=img] > span").attr("style"), corner("[data-piece='0']").attr("style"));
   assert.equal(picture.attr("aria-label"), "목자의 언덕, 다윗");
   assert.equal(picture.children().length, 1);
@@ -306,6 +312,7 @@ test("production room routes only mount the signed-in member's own private room"
 test("the profile cover shows the first furnished area, without exposing the inventory or editing controls", () => {
   const load = appModuleLoader({ mocks: {
     "../language-provider": { useLanguage: () => ({ locale:"ko" }) },
+    "./room.module.css": roomStyles,
     "../member-space/common": {},
   } });
   const { SavedRoomCover, firstFurnishedZone } = load("src/components/clay/room-cover.tsx");
@@ -321,7 +328,8 @@ test("the profile cover shows the first furnished area, without exposing the inv
   assert.equal(saved("[data-zone]").attr("data-zone"),"2");
   assert.equal(saved("[role=img]").attr("aria-label"),"왕의 정원, 아기 양, 등불");
   assert.equal(saved("[role=img] > span").length,2);
-  assert.equal(saved("[data-overhang=true] [data-inset=true]").length,1);
+  assert.equal(saved("[data-zone][role=img]").attr("class"),"lawn");
+  assert.match(saved("[role=img]>span").last().attr("style"), /left:0%;top:100%/);
   assert.equal(saved("[data-piece],[data-frame],button").length,0);
   assert.equal(firstFurnishedZone([...layout,[1,0,430,610,false]]),0);
 });

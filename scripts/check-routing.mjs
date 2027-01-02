@@ -1,6 +1,8 @@
 import { checkPageReturn } from "./check-page-return.mjs";
 import { checkRecordsReturn } from "./check-records-return.mjs";
 import { checkMobileHelp } from "./check-mobile-help.mjs";
+import { checkMobilePngProof } from "./check-mobile-png-proof.mjs";
+import { checkMobilePngUpload } from "./check-mobile-png-upload.mjs";
 import { mobileViewports } from "./mobile-viewports.mjs";
 import { checkColdPhoto, checkMediaLoading } from "./check-media-loading.mjs";
 import assert from "node:assert/strict";
@@ -31,8 +33,21 @@ async function visit(page, path, selector, destination = path) {
   assert.equal(await page.locator(".next-error-h1, main .error-message[role=alert]").count(), 0, path);
 }
 
+async function atBulletin(page, hash, selector) {
+  await page.waitForURL(url => url.origin === base &&
+    (url.pathname === "/bulletin" || url.pathname === "/bulletin/public") && url.hash === hash);
+  await page.locator(selector).first().waitFor();
+}
+
 async function checkDestinations(page) {
-  for (const [path, selector] of Object.entries(publicPages)) await visit(page, path, selector);
+  for (const [path, selector] of Object.entries(publicPages)) {
+    if (path === "/bulletin") {
+      // The dev fixture can render the live route without executing middleware.
+      // The separate public route is still visited directly below.
+      assert.equal((await page.goto(base + path)).status(), 200);
+      await atBulletin(page, "", selector);
+    } else await visit(page, path, selector);
+  }
   for (const path of spacePages) await visit(page, path, "main .mx-login");
   for (const path of gatedPages) await visit(page, path, guest);
   for (const [path, destination] of Object.entries(redirects)) await visit(page, path, guest, destination);
@@ -63,7 +78,7 @@ async function checkReader(page, mobile) {
   await visit(page, "/", guest);
   // Streamed markup may include a hidden copy. Still require exactly one visible shortcut.
   await page.locator('.mx-guest-shortcuts a[href="/bulletin#news"]:visible').click();
-  await at(page, "/bulletin#news", tabs + ':nth-child(2)[aria-pressed=true]');
+  await atBulletin(page, "#news", tabs + ':nth-child(2)[aria-pressed=true]');
   const views = page.getByRole("group", { name: mobile ? "광고 보기 방식" : "News view" }).getByRole("button");
   await views.first().waitFor();
   assert.deepEqual(await views.allTextContents(), mobile ? ["포스터", "목록"] : ["Posters", "List"]);
@@ -86,7 +101,7 @@ async function checkReader(page, mobile) {
   await page.goBack();
   await at(page, "/", guest);
   await page.locator('.mx-guest-shortcuts a[href="/bulletin#calendar"]:visible').click();
-  await at(page, "/bulletin#calendar", tabs + ':nth-child(4)[aria-pressed=true]');
+  await atBulletin(page, "#calendar", tabs + ':nth-child(4)[aria-pressed=true]');
 
   await visit(page, bulletin + "#notes", dialog + " .mx-login");
   assert.equal(await page.locator(".mx-group-prayers").count(), 0);
@@ -158,7 +173,8 @@ async function checkDock(page) {
   await page.addStyleTag({ content: "nextjs-portal { display: none !important }" });
   for (const [path, selector] of [["/bulletin", tabs], ["/community", ".mx-login"], ["/space", ".mx-login"], ["/", guest]]) {
     await page.locator('.mx-bottom a[href="' + path + '"]').click();
-    await at(page, path, selector);
+    if (path === "/bulletin") await atBulletin(page, "", selector);
+    else await at(page, path, selector);
     const current = page.locator('.mx-bottom [aria-current="page"]');
     assert.equal(await current.getAttribute("href"), path);
   }
@@ -1804,6 +1820,8 @@ async function checkGuestLandscapeHelp(page) {
 await withRoutingServer(async () => {
   const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE, args: ["--no-sandbox", "--disable-dev-shm-usage"] } : { channel: "chrome" });
   try {
+    await checkMobilePngUpload(browser);
+    await checkMobilePngProof(browser);
     await checkMobileHelp(browser);
     await checkRecordsReturn(browser);
     await checkPageReturn(browser);

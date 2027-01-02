@@ -16,7 +16,6 @@ export function Garden({ en, memberId, card, setCard, owned, layout, update, sav
 }) {
   const t = (ko: string, english: string) => en ? english : ko;
   const name = (id: number) => nameOf(id,en);
-  const lawn = useRef<HTMLDivElement>(null);
   const cardButton = useRef<HTMLButtonElement>(null);
   const [page, turn] = useState(0);
   const [drag, show] = useState<Spot | null>(null);
@@ -29,13 +28,13 @@ export function Garden({ en, memberId, card, setCard, owned, layout, update, sav
     if (disabled || !owned.includes(p[0])) return;
     update([...layout.filter(s=>s[0]!==p[0]),p]);
   }
-  function point(e: PointerEvent<HTMLDivElement>, rect=lawn.current!.getBoundingClientRect()) {
+  function point(e: PointerEvent<HTMLDivElement>, rect=e.currentTarget.getBoundingClientRect()) {
     return [(e.clientX-rect.left)*1000/rect.width,(e.clientY-rect.top)*1000/rect.height];
   }
   function start(e: PointerEvent<HTMLDivElement>) {
     if (disabled || !e.isPrimary || e.button!==0 || gesture.current) return;
     const target = (e.target as HTMLElement).closest<HTMLElement>("[data-piece]");
-    const rect = lawn.current!.getBoundingClientRect();
+    const rect = e.currentTarget.getBoundingClientRect();
     const [x,y]=point(e,rect);
     const at = target ? shown.find(p=>p[0]===Number(target.dataset.piece)) :
       selected===null && e.pointerType==="touch" ? nearby(shown,x,y,rect) : undefined;
@@ -77,16 +76,14 @@ export function Garden({ en, memberId, card, setCard, owned, layout, update, sav
       <RoomScene shown={shown} zone={zone} en={en} />
     </ProfilePreview>}
     <div className={css.editArea}>
-      <div className={css.playfield} data-active={selected!==null}
+      <div className={css.lawn} data-zone={zone} role="group" aria-label={zones[zone]} data-active={selected!==null}
         onPointerDown={start} onPointerMove={e=>move(e)} onPointerUp={e=>move(e,true)}
         onLostPointerCapture={()=>{gesture.current=null;show(null);}}>
-        <div ref={lawn} className={css.lawn} data-zone={zone} role="group" aria-label={zones[zone]}>
-          <Pieces shown={shown} selected={selected} />
-        </div>
+        <Pieces shown={shown} selected={selected} />
       </div>
       {selected!==null && <div className={css.editor}>
         <strong>{name(selected)}</strong>
-        <small>{t("누르거나 끌어서 잔디 테두리에 걸쳐 놓을 수 있어요.","Tap or drag to place. Gifts can hang over the grass edge.")}</small>
+        <small>{t("눌러서 놓거나 끌어보세요. 액자 밖으로 나간 부분은 보이지 않아요.","Tap or drag to place. Anything beyond the frame is hidden.")}</small>
         <div className={css.filters}>
           {[[0,-1,"↑","위","Up"],[-1,0,"←","왼쪽","Left"],[1,0,"→","오른쪽","Right"],[0,1,"↓","아래","Down"]].map(([dx,dy,s,ko,english])=>
             <button key={s} type="button" disabled={disabled} aria-label={String(en?english:ko)}

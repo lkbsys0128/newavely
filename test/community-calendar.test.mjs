@@ -25,7 +25,8 @@ test("a published announcement edit refreshes a single linked event in the calen
  const linked = { ...row("linked", "MT", ""), body: "1월 8-9일 MT가 진행됩니다.", person: "빌딩 2",
    schedule: { date: "2027-01-08", time: "", allDay: true, sourceId: "notice" } };
  const value = { ...snapshot([linked]), event_date: "2026-12-27" };
- const { schedule: _schedule, ...notice } = row("notice", title);
+ const notice = row("notice", title);
+ delete notice.schedule;
  value.content.sections[1].rows = [{ ...notice, body, en: { title: { source: title, value: "Newave retreat" } } }];
  const unchanged = JSON.stringify(value);
  const source = publicBulletinCalendarSource(value);
@@ -70,6 +71,50 @@ test("calendar respects current translations and preserves worship identity",()=
 test("unsafe links invalidate the public projection and missing sources preserve manual events",()=>{
  const bad=row("bad");bad.url="javascript:alert(1)";assert.equal(publicBulletinCalendarSource(snapshot([bad])),null);
  assert.equal(mergeCommunityCalendarEvents([manual("공동체 모임")],null,"2026-12-01").length,1);
+});
+
+test("agenda links use their own date, with no private fields in links or extra sharing actions", () => {
+  let locale = "ko";
+  const shares = [];
+  const app = appModuleLoader({ mocks: {
+    "./language-provider": { useLanguage: () => ({ locale, t: key => translate(locale, key) }) },
+    "@/components/prayer-share": { PageShare: props => {
+      shares.push({ link: props.buildLink("https://example.org"), description: props.description, text: props.text });
+      return null;
+    } },
+  } });
+  const { translate } = app("src/lib/i18n.ts");
+  const { CalendarMonthAgenda } = app("src/components/calendar-workspace.tsx");
+  const entry = { id: "internal", dateKey: "2027-01-03", type: "custom", title: "Meeting", time: "14:00",
+    meta: "", description: "Private details", href: "/attendance?eventId=private" };
+  const events = new Map([
+    [entry.dateKey, [entry, { ...entry, id: "birthday", type: "birthday", title: "Private name" }]],
+    ["2027-01-10", [{ ...entry, dateKey: "2027-01-10", id: "public", bulletin: true },
+      { ...entry, dateKey: "2027-01-10", id: "planned", type: "worship", isPlanned: true }]],
+  ]);
+  for (locale of ["ko", "en"]) {
+    shares.length = 0;
+    const $ = load(renderToStaticMarkup(createElement(CalendarMonthAgenda, { events, renderActions: () => null })));
+    const links = $("h3 a");
+    assert.equal(links.length, 2);
+    [...events.keys()].forEach((date, index) => {
+      const link = links.eq(index);
+      assert.equal(link.attr("href"), `/calendar?date=${date}#calendar-selected-date`);
+      assert.equal(link.find("time").attr("datetime"), date);
+      const fullDate = new Date(date).toLocaleDateString(locale, { dateStyle: "full", timeZone: "UTC" });
+      assert.equal(link.closest("[aria-labelledby]").length, 0);
+      assert.equal(link.attr("aria-label"), undefined);
+      assert.equal(link.find("time .visually-hidden").text(), fullDate);
+      assert.equal(link.find('time > [aria-hidden="true"]').length, 2);
+      assert.equal($(`[id="${link.attr("aria-describedby")}"]`).text(), translate(locale, "communityHomeOpenDate"));
+    });
+    assert.deepEqual(shares.map(s => s.link), [
+      "https://example.org/calendar?date=2027-01-03#calendar-selected-date", "https://example.org/bulletin",
+    ]);
+    assert.ok(shares[0].description.includes(translate(locale, "shareInternalLink")));
+    assert.equal(shares[0].text, "Meeting\n2027-01-03\n14:00");
+    assert.doesNotMatch(JSON.stringify(shares), /private|eventId|attendance/i);
+  }
 });
 
 test("every Sunday in the day and month agendas uses Newave's Seattle time without duplicate services", () => {

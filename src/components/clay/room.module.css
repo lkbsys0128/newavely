@@ -145,24 +145,25 @@
 .grid svg { position: absolute; right: 3px; top: 3px; color: var(--interaction-solid-ink); background: var(--interaction-solid); border-radius: 50%; }
 .reading { display: grid; gap: 12px; line-height: 1.65; }
 .reading p:last-child { background: var(--surface); padding: 16px; border-radius: 12px; }
-/* 7% on either side leaves 86% grass. Keep this gutter fixed during drags. */
-.playfield { margin-inline: -10px; padding: 7%; }
+/* Editor, profile and card share the same crop. Clip shadows and selection
+   highlights with the artwork, including at the rounded corners. */
 .lawn {
   --wash: linear-gradient(transparent, transparent);
-  --grass: var(--wash), url("/newave/clay/lawn.webp") center/cover;
   width: 100%;
   aspect-ratio: 3/2;
   border-radius: 18px;
-  background: var(--grass);
+  overflow: hidden;
+  overflow: clip;
+  background: var(--wash), url("/newave/clay/lawn.webp") center/cover;
 }
 .lawn[data-zone="1"] { --wash: linear-gradient(140deg,#ffd385ad,#f8dd9b60); }
 .lawn[data-zone="2"] { --wash: linear-gradient(#63b58077,#86a58d60); }
 .lawn[data-zone="3"] { --wash: linear-gradient(150deg,#ffe28288 45%,#61bdc5b5 67%,#48aadd); }
 .lawn[data-zone="4"] { --wash: linear-gradient(110deg,#88c88c88,#fdc28777); }
-.lawn > span, .coverScene > span { display: block; position: absolute; filter: drop-shadow(0 2px 2px #48300666); }
-.lawn > span { touch-action: none; cursor: grab; }
+.lawn > span { display: block; position: absolute; filter: drop-shadow(0 2px 2px #48300666); }
+.lawn > [data-piece] { touch-action: none; cursor: grab; }
 .lawn > span[data-selected=true] { z-index: 2; filter: drop-shadow(0 2px 1px white) drop-shadow(0 -2px 1px white); }
-.playfield[data-active=true] { touch-action: none; cursor: crosshair; }
+.lawn[data-active=true] { touch-action: none; cursor: crosshair; }
 .tools {
   display: flex;
   gap: 10px;
@@ -200,9 +201,6 @@
   border-radius: 0;
   pointer-events: none;
 }
-.coverScene { position: relative; aspect-ratio: 3/2; margin-inline: auto; }
-/* Scale the 3:2 scene as a unit without moving the saved pieces. */
-.coverScene[data-inset=true] { width: calc(100% - var(--portrait) * .6 - 6px); }
 .sampleAvatar { display: inline-flex; padding: 4px; vertical-align: top; }
 .profileCover, .waitCover { width: 100%; min-width: 0; position: relative; }
 .profileCover > .lawn { pointer-events: none; }
@@ -221,32 +219,6 @@
   border-radius: 12px;
   cursor: pointer;
 }
-/* Reserve room for an overhanging silhouette, keeping the avatar clear. */
-:is(.coverCard, .profileCover) .lawn[data-overhang=true] {
-  box-sizing: border-box;
-  aspect-ratio: 300 / 214;
-  padding-top: 7%;
-  background: none;
-}
-/* Overlap the visible grass instead of the empty bottom gutter. Keep the
-   gutter when a piece is near the portrait, so the portrait cannot hide it. */
-.profileCover .lawn[data-overhang=true]:has([data-inset=false]) { aspect-ratio: 300 / 193; }
-.lawn[data-overhang=true] .coverScene {
-  width: 86%;
-  background: var(--grass);
-  border-radius: 16px;
-}
-.lawn[data-overhang=true] .coverScene[data-inset=true] { width: calc(86% - var(--portrait) * .6 - 6px); }
-/* When the figures need to move up, extend the grass behind the avatar. */
-.profileCover .lawn[data-overhang=true]:has([data-inset=true])::before {
-  content: "";
-  position: absolute;
-  inset: 0 7%;
-  margin-top: 7%;
-  background: var(--grass);
-  border-radius: 16px;
-}
-.profileCover .lawn[data-overhang=true] .coverScene[data-inset=true] { background: none; }
 .workbench .coverCard header {
   position: relative;
   grid-template-columns: var(--portrait) minmax(0,1fr) 44px;

@@ -5,18 +5,12 @@ import type { Room, Spot } from "@/lib/clay-room";
 import { useLanguage } from "../language-provider";
 import { PrivateBoundary, usePrivate } from "../member-space/common";
 import { ClayCutout, Figure, nameOf } from "./art";
-import { crossesEdge, depth, footprints, place } from "./placement";
+import { depth, footprints, place } from "./placement";
 import css from "./room.module.css";
 
 export function zoneNames(en: boolean) {
   return en ? ["Shepherd’s hill","Field of promise","Royal garden","Sea of Galilee","Our village"] :
     ["목자의 언덕","약속의 들판","왕의 정원","갈릴리 호숫가","우리의 마을"];
-}
-
-// Reserve the lower-left corner for the overlapping portrait on narrow phones.
-function nearPortrait([id, , x, y]: Spot) {
-  const { width, height } = footprints[id];
-  return x - width / 2 < 380 && y + height / 2 > 760;
 }
 
 export function Pieces({ shown, selected }: { shown: Spot[]; selected?: number | null }) {
@@ -30,11 +24,9 @@ export function Pieces({ shown, selected }: { shown: Spot[]; selected?: number |
 }
 
 export function RoomScene({ shown, zone, en }: { shown: Spot[]; zone: number; en: boolean }) {
-  return <div className={css.lawn} data-zone={zone} data-overhang={shown.some(crossesEdge)}>
-    <div className={css.coverScene} role="img" data-inset={shown.some(nearPortrait)}
-      aria-label={[zoneNames(en)[zone], ...shown.map(p=>nameOf(p[0],en))].join(", ")}>
-      <Pieces shown={shown} />
-    </div>
+  return <div className={css.lawn} data-zone={zone} role="img"
+    aria-label={[zoneNames(en)[zone], ...shown.map(p=>nameOf(p[0],en))].join(", ")}>
+    <Pieces shown={shown} />
   </div>;
 }
 

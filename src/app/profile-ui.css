@@ -200,7 +200,6 @@
   text-align: start;
 }
 .self-profile-banner {
-  container-type: inline-size;
   display: grid;
   grid-template-columns: auto minmax(0,1fr);
   width: 100%;
@@ -239,7 +238,6 @@
   overflow-wrap: anywhere;
   cursor: pointer;
 }
-.self-profile-banner:has([data-overhang=true] [data-inset=false]) .self-room-edit { margin-top: calc(8px + 7cqi); }
 .self-profile-banner .self-room-edit:hover { background: var(--interaction-hover); }
 .self-profile-banner .self-room-edit svg { flex-shrink: 0; }
 .self-profile-identity[data-room] > :is(h1,p) { min-width: 0; padding-inline-start: 12px; }

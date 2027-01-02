@@ -1,6 +1,7 @@
 import type { Locale } from "./i18n";
 import type { NavItem } from "./navigation";
 import { parseWorshipTeam, type WorshipTeam } from "./worship-workspaces";
+import { publicBulletinPath } from "./public-bulletin-route";
 
 type Tip = [label: string, description: string, englishLabel: string, englishDescription: string];
 function localize([label, text, enLabel, enText]: Tip, locale: Locale) {
@@ -262,6 +263,7 @@ function serviceTask(task: string | null, edit: boolean) {
 type Query = Pick<URLSearchParams, "get" | "has">;
 
 export function pageHelp(path: string, query: Query, items: readonly NavItem[], signedIn: boolean, mode?: string) {
+  if (path === publicBulletinPath) return guides["/bulletin"];
   if (path === "/design-preview") {
     const view = query.get("view");
     if (view === "member-home" && !["guest", "pending"].includes(query.get("state") ?? "")) return guides["/"];

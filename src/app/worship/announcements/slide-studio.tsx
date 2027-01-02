@@ -24,6 +24,7 @@ import { prepareSlides, screenSlide, themes, type Slide, type Theme } from "./sl
 import { CopyAssist, Handles, MiriTools, TypeTools } from "./studio-tools";
 import type { Layer } from "./free-layout";
 import { render, photoBackground, importFinished, fitCopy } from "./studio-render";
+import { finishedPngErrorMessage } from "./finished-png";
 import { isEdition } from "./slide-series";
 import { choices, compositions, compositionLabels } from "./slide-variants";
 import { changeSlide, projectFile } from "./studio-project";
@@ -131,6 +132,7 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
   const preview = useRef<HTMLCanvasElement>(null);
   const codes = useRef<HTMLDivElement>(null);
   const exporting = useRef(false);
+  const uploadingPng = useRef(false);
   const videoAbort = useRef<AbortController | null>(null);
   const [videoProgress, setVideoProgress] = useState<number | null>(null);
   const [videoStatus, setVideoStatus] = useState("");
@@ -215,7 +217,9 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
         setPainted({ slide: current, position, sanctuary });
         setFault(ok ? "" : "size");
       })
-      .catch(() => { if (!stale) {canvas.getContext("2d")?.clearRect(0,0,1920,1080);setFault("load");} });
+      .catch(() => { if (!stale) {canvas.getContext("2d")?.clearRect(0,0,1920,1080);setFault("load");} })
+      // Keep only the painted preview, even if this render was superseded.
+      .finally(() => { buffer.width = buffer.height = 0; });
     return () => { stale = true; };
   }, [current, position, retry, sanctuary]);
 
@@ -270,14 +274,17 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
   }
 
   async function uploadFinished(file:File) {
+    if (locked || uploadingPng.current) return;
+    uploadingPng.current = true;
     setBusy(true);
+    setStatus(ko ? "PNG를 예배용 해상도로 맞추는 중이에요." : "Optimizing PNG for the screen…");
     try {
       const finished = await importFinished(file);
       edit({finished});
       remember({...current, finished});
-      setStatus(ko?"이 장에 완성 PNG를 넣었습니다. 일정과 QR을 직접 확인해 주세요.":"PNG added. Verify all details and QR codes.");
-    } catch {setStatus(ko?"8 MB 이하, 1,677만 픽셀 이하의 PNG 파일을 선택하세요.":"Choose a PNG up to 8 MB and 16 megapixels.");}
-    finally {setBusy(false);}
+      setStatus(ko?"1920 × 1080 PNG를 넣었습니다. 일정과 QR을 직접 확인해 주세요.":"1920 × 1080 PNG added. Verify all details and QR codes.");
+    } catch (error) {setStatus(finishedPngErrorMessage(error, ko));}
+    finally {uploadingPng.current = false; setBusy(false);}
   }
 
   async function importFile(file: File, photo: boolean, confirmedReplace = false) {
@@ -383,7 +390,7 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
     } catch {
       setStatus(failure);
     } finally {
-      canvas.width = 0;
+      canvas.width = canvas.height = 0;
       exporting.current = false;
       setBusy(false);
     }
@@ -463,7 +470,9 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
       validate={async (candidate,i)=>{
         const buffer=document.createElement("canvas");
         buffer.width=960;buffer.height=540;
-        return render(buffer,candidate,sanctuary,codes.current?.querySelector<SVGSVGElement>('[data-qr="'+i+'"] svg'),false,"light");
+        try {
+          return await render(buffer,candidate,sanctuary,codes.current?.querySelector<SVGSVGElement>('[data-qr="'+i+'"] svg'),false,"light");
+        } finally { buffer.width = buffer.height = 0; }
       }}
       apply={next=>{
         setBatchUndo({before:slides,after:next});
