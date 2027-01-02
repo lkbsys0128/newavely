@@ -70,6 +70,12 @@ export function AttendanceByMember({ members, groups, initialGroup, events, toda
         <input ref={search} type="search" aria-label={t("atMemberSearch")} placeholder={t("atMemberSearchHint")}
           value={query} onChange={e => { setQuery(e.target.value); resetList(); }} />
       </label>
+      {!roster.length && <ListEmptyState inline={Boolean(term)}
+        message={filtered && available.length
+          ? (locale === "ko" ? "현재 검색 조건에 맞는 멤버가 없습니다." : "No members match these filters.")
+          : t("atRosterEmpty")}
+        action={filtered && available.length ? (locale === "ko" ? "검색·필터 초기화" : "Clear search and filters") : undefined}
+        onReset={clearFilters} />}
       {groups.length > 1 && <select aria-label={t("atGroupFilter")} value={group}
         onChange={e => { setGroup(e.target.value); resetList(); }}>
         {groups.map(option => <option key={option.id} value={option.id}>{option.id === "all" ? t("atAllGroups") : option.name}</option>)}
@@ -83,12 +89,6 @@ export function AttendanceByMember({ members, groups, initialGroup, events, toda
     <div className={css.columns}>
       <span>{t("atName")} · {roster.length}</span><span>{t("atWorshipShort")}</span><span>{t("atGroup")}</span>
     </div>
-    {!roster.length && <ListEmptyState
-      message={filtered && available.length
-        ? (locale === "ko" ? "현재 검색 조건에 맞는 멤버가 없습니다." : "No members match these filters.")
-        : t("atRosterEmpty")}
-      action={filtered && available.length ? (locale === "ko" ? "검색·필터 초기화" : "Clear search and filters") : undefined}
-      onReset={clearFilters} />}
     {roster.slice(0, limit).map(member => {
       const expanded = open === member.id;
       const rates = memberAttendanceRates(member, events, start, today);

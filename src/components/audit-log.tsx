@@ -1,5 +1,6 @@
 "use client";
 
+import { ListEmptyState } from "@/components/list-empty-state";
 import { MemberName } from "@/components/member-name";
 import { TitleHelp } from "@/components/page-help-button";
 import { useState } from "react";
@@ -47,6 +48,7 @@ export function AuditLogPageContent({ role, initial }: { role: Role; initial?: A
   const [filters, setFilters] = useState(defaultAuditFilters);
   const [applied, setApplied] = useState(defaultAuditFilters);
   const [results, setResults] = useState(initial);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<"auditError" | "auditInvalid">();
   async function search(next: AuditFilters, page = 1) {
@@ -69,6 +71,8 @@ export function AuditLogPageContent({ role, initial }: { role: Role; initial?: A
       setBusy(false);
     }
   }
+  const empty = !busy && !error && results?.total === 0;
+  const showByName = filtersOpen && applied.name.trim() !== "" && filters.name === applied.name;
   const pages = Math.ceil((results?.total ?? 0) / auditPageSize);
   const format = new Intl.DateTimeFormat(locale, { timeZone: "America/Los_Angeles", year: "numeric",
     month: "short", day: "numeric", hour: "numeric", hour12: true, minute: "2-digit", second: "2-digit", timeZoneName: "short" });
@@ -89,7 +93,7 @@ export function AuditLogPageContent({ role, initial }: { role: Role; initial?: A
               <label>{t("auditEnd")}<input type="date" required value={filters.end} min={filters.start || undefined}
                 onChange={e => setFilters({ ...filters, end: e.target.value })} /></label>
             </>}
-            <details className="audit-filter-options">
+            <details className="audit-filter-options" onToggle={e => setFiltersOpen(e.currentTarget.open)}>
               <summary>{t("viewFilters")}{(filters.name || filters.category !== "all") && ` · ${t(categories[filters.category])}`}</summary>
               <div className="audit-filter-fields">
                 <label>{t("auditScope")}
@@ -101,6 +105,7 @@ export function AuditLogPageContent({ role, initial }: { role: Role; initial?: A
                   <input type="search" placeholder={t("auditPlaceholder")} autoComplete="off" maxLength={80}
                     value={filters.name} onChange={e => setFilters({ ...filters, name: e.target.value })} />
                 </label>
+                {empty && showByName && <ListEmptyState inline message={t("auditEmpty")} />}
                 <label>{t("auditType")}
                   <select value={filters.category} onChange={e => setFilters({ ...filters, category: e.target.value as AuditFilters["category"] })}>
                     {auditCategories.map(key => <option key={key} value={key}>{t(categories[key])}</option>)}
@@ -134,7 +139,7 @@ export function AuditLogPageContent({ role, initial }: { role: Role; initial?: A
           </nav>}
         </div>
         <div className="audit-list" aria-busy={busy}>
-          {results?.total === 0 && <p>{t("auditEmpty")}</p>}
+          {empty && !showByName && <p>{t("auditEmpty")}</p>}
           {results?.items.map(log => {
             const key = "audit." + log.action;
             const { meetingKind, meetingDate, groupName } = log.metadata;

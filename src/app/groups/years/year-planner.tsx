@@ -1,5 +1,6 @@
 "use client";
 
+import { ListEmptyState } from "@/components/list-empty-state";
 import { useUnsavedDraftGuard } from "@/components/use-unsaved-draft-guard";
 
 import { MemberName } from "@/components/member-name";
@@ -271,12 +272,20 @@ export function YearPlanner({ initial, preview, practice, draftOnly = initial.dr
 
   const placed = draft.rows.length - result.missing - result.held;
   const term = query.trim().toLowerCase();
+  const matchesSearch = (row: Assignment) =>
+    [people.get(row.id)?.name, current(row.id), destination(row)].join(" ").toLowerCase().includes(term);
+  // Phones show one tab at a time. Matches in another tab must not suppress its empty state.
+  const tabEmpty = Boolean(term) && !draft.rows.some(row => {
+    const name = destination(row);
+    const tab = name === heldKey ? "hold" : name ? "groups" : "pool";
+    return tab === view && matchesSearch(row);
+  });
   const groupAverages = new Map(attendance ? yearGroupAttendanceAverages(draft, attendance).map(item => [item.name, item]) : []);
   function column(name: string) {
     const all = draft.rows.filter(row => destination(row) === name);
     const group = name !== heldKey && !!name;
     const average = groupAverages.get(name);
-    const visible = all.filter(row => [people.get(row.id)?.name,current(row.id),name].join(" ").toLowerCase().includes(term))
+    const visible = all.filter(matchesSearch)
       .sort((a,b) => compareYearAttendance(a, b, attendance, attendanceSort));
     return <DropGroup name={name} key={name}>
       <div className={css.bar}>
@@ -291,7 +300,7 @@ export function YearPlanner({ initial, preview, practice, draftOnly = initial.dr
       {group && result.leaders.includes(name) && <small className={css.warning}>
         {t(all.some(r => r.duty === "staff") ? "planLeaderConflict" : "planLeaderNeeded")}
       </small>}
-      {!visible.length && (term || !group) && <p className={css.fine}>
+      {!visible.length && (term || !group) && <p className={tabEmpty ? css.wideHint : css.fine}>
         {t(term ? "planNoResults" : name ? "planHoldHint" : "planAllPlaced")}
       </p>}
       <div className={css.roster}>{visible.map(row => {
@@ -432,7 +441,9 @@ export function YearPlanner({ initial, preview, practice, draftOnly = initial.dr
               value={query} onChange={event => search(event.target.value)} />
           </label>
           <small className={css.wideHint}>{t("planHint")}</small>
-          <small className={css.narrowHint}>{t("planMobileHint")}</small>
+          {tabEmpty
+            ? <div className={css.narrowHint}><ListEmptyState inline message={t("planNoResults")} /></div>
+            : <small className={css.narrowHint}>{t("planMobileHint")}</small>}
         </div>
         {result.leaders.length > 0 && <p className={css.warning}>{text("순장이 한 명이어야 합니다","One leader required")} · {result.leaders.join(", ")}</p>}
         {!!result.invalid.length && <p className={css.warning}>{text("역할 확인","Check roles")} · {result.invalid.map(r => people.get(r.id)?.name).join(", ")}</p>}

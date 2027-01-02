@@ -1,5 +1,6 @@
 "use client";
 
+import { ListEmptyState } from "@/components/list-empty-state";
 import { newUuid, cloneBulletinData } from "@/lib/browser-compat";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -21,7 +22,7 @@ import { bulletinProgressSteps } from "@/lib/ai-generation-progress";
 const kinds: { kind: GenerationKind; label: MessageKey }[] = [{ kind: "sermon", label: "sermonEnglish" }, { kind: "sharing", label: "sermonSharing" }];
 export function BulletinSermonSource({ content, date, onChange, onBusy, ai = true }: { ai?: boolean; content: BulletinContent; date: string; onChange: (content: BulletinContent) => void; onBusy: (busy: boolean) => void }) {
   const { t, locale } = useLanguage();
-  const [list, setList] = useState<SermonSummary[]>([]), [query, setQuery] = useState("");
+  const [list, setList] = useState<SermonSummary[] | null>(null), [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Sermon | null>(null);
   const [message, setMessage] = useState<MessageKey | null>(null);
   const [busy, setBusy] = useState<GenerationKind | "load" | null>(null);
@@ -34,9 +35,9 @@ export function BulletinSermonSource({ content, date, onChange, onBusy, ai = tru
   const progress = generation.progress?.context === context ? generation.progress : undefined;
   const latestContext = useRef(context);
   useEffect(() => { currentContent.current = content; latestContext.current = context; }, [content, context]);
-  useEffect(() => { let active = true; void listSermons().then(result => { if (active) { setList(result.sermons); if (result.error) setMessage("sermonLoadFailed"); } }).catch(() => { if (active) setMessage("sermonLoadFailed"); }); return () => { active = false; }; }, []);
+  useEffect(() => { let active = true; void listSermons().then(result => { if (active) { setList(result.error ? null : result.sermons); if (result.error) setMessage("sermonLoadFailed"); } }).catch(() => { if (active) setMessage("sermonLoadFailed"); }); return () => { active = false; }; }, []);
   async function refresh() {
-    try { const result = await listSermons(); setList(result.sermons); if (result.error) setMessage("sermonLoadFailed"); }
+    try { const result = await listSermons(); setList(result.error ? null : result.sermons); if (result.error) setMessage("sermonLoadFailed"); }
     catch { setMessage("sermonLoadFailed"); }
   }
   async function select(id: string) {
@@ -98,19 +99,22 @@ export function BulletinSermonSource({ content, date, onChange, onBusy, ai = tru
     retry.current = cancelled ? undefined : { id, context: `${context}:${busy}` };
     setBusy(null); onBusy(false); setMessage(cancelled ? "sermonCancelled" : "bulletinAiConnection");
   }
-  const ready = list.filter(item => item.state === "ready" && `${item.date} ${item.title} ${item.preacher}`.toLowerCase().includes(query.toLowerCase()));
-  const sourceUpdate = content.sermonSource && list.find(item => item.id === content.sermonSource!.id && item.version !== content.sermonSource!.version);
+  const prepared = list?.filter(item => item.state === "ready") ?? [];
+  const search = query.trim().toLowerCase();
+  const ready = prepared.filter(item => `${item.date} ${item.title} ${item.preacher}`.toLowerCase().includes(search));
+  const sourceUpdate = content.sermonSource && list?.find(item => item.id === content.sermonSource!.id && item.version !== content.sermonSource!.version);
   return <section className={styles.section} lang={locale}>
     <div className="bulletin-heading"><h3>{t("sermonSelect")}</h3><Link href="/sermons" target="_blank" rel="noopener noreferrer">{t("sermons")}</Link></div>
     {content.sermonSource ? <p>{content.sermonSource.date} · {content.sermonSource.title} · v{content.sermonSource.version}</p> : null}
     {sourceUpdate ? <p role="status">{t("sermonSourceUpdated")}</p> : null}
     <label>{t("sermonSearch")}<input type="search" value={query} disabled={Boolean(busy)} onChange={e => setQuery(e.target.value)} /></label>
+    {list && !ready.length && <ListEmptyState inline={Boolean(search)}
+      message={t(prepared.length ? "sermonNoMatches" : "sermonNone")} />}
     <div className={styles.actions}><label className={styles.field}>{t("sermonChoose")}<select value={selected?.id ?? ""} disabled={Boolean(busy)} onChange={e => void select(e.target.value)}>
       <option value="">{t("sermonChoose")}</option>
       {selected && !ready.some(row => row.id === selected.id) ? <option value={selected.id}>{selected.data.date} · {selected.data.title}</option> : null}
       {ready.sort((a, b) => Number(b.date === date) - Number(a.date === date)).map(row => <option key={row.id} value={row.id}>{row.date} · {row.title} · {row.preacher}</option>)}
     </select></label><button type="button" className="secondary-button action-icon" disabled={Boolean(busy)} title={t("sermonRefresh")} aria-label={t("sermonRefresh")} onClick={() => void refresh()}><RefreshCw size={17} /></button></div>
-    {!ready.length ? <p>{t("sermonNone")}</p> : null}
     {selected ? <>
       <p>{selected.data.passage} · {selected.data.preacher}</p>
       <div className={styles.actions}>

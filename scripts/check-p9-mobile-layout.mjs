@@ -22,6 +22,28 @@ async function reachable(button) {
   }), "A mobile action is clipped or covered: " + await button.innerText());
 }
 
+async function checkEmptySearch(region) {
+  const field = region.getByRole("searchbox");
+  const notice = region.locator("[data-inline-search] [role=status]:visible");
+  await field.fill("no-matching-person");
+  await field.blur();
+  await notice.waitFor();
+  await settle(field.page());
+  const input = await field.boundingBox();
+  assert.ok(input && input.y >= 0);
+  assert.ok(await notice.evaluate((el, inputBottom) => {
+    const rect = el.getBoundingClientRect();
+    const dock = document.querySelector(".mx-bottom")?.getBoundingClientRect();
+    const limit = dock?.height ? dock.top - 32 : innerHeight;
+    return rect.top >= inputBottom - 1 && rect.top - inputBottom < 32 &&
+      rect.bottom <= limit && rect.left >= 0 && rect.right <= innerWidth &&
+      el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1 &&
+      el.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.bottom - 2));
+  }, input.y + input.height), "Empty results must be readable directly below the search field");
+  await field.fill("");
+  await notice.waitFor({ state: "hidden" });
+}
+
 async function checkNestedKeyboard(page) {
   const heading = page.locator("main h1");
   await visit(page, "/guide", heading);
@@ -119,6 +141,7 @@ export async function checkP9MobileLayout(browser) {
       const add = panel.getByRole("button", { name: /^(추가|Add) 가상 새가족/ }).first();
       const save = panel.getByRole("button", { name: /^(명단 저장|Save list)$/ });
       await visit(page, "/design-preview?view=new-family&state=graduation-roster#new-family-graduates", add);
+      await checkEmptySearch(panel);
       await add.click();
       await reachable(save);
       assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "Graduation controls overflow");
@@ -131,6 +154,7 @@ export async function checkP9MobileLayout(browser) {
       if (width === 320) {
         const roster = page.getByRole("region", { name: "By member" });
         await visit(page, "/design-preview?view=attendance&eventId=worship-0#attendance-members", roster.getByRole("searchbox"));
+        await checkEmptySearch(roster);
         await roster.getByRole("searchbox").fill("박예시");
         const member = roster.getByRole("button", { name: /박예시/, expanded: false });
         await reachable(member);

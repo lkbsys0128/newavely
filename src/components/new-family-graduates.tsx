@@ -133,6 +133,10 @@ export function NewFamilyGraduates({ applicants, fixture = false }: { applicants
       <h3>{m.candidates}</h3>
       <div className={css.filters}>
         <label className={css.search}>{m.search}<input ref={search} type="search" value={query} onChange={e => {setQuery(e.target.value);setPage(0);}} /></label>
+        {!matches.length && <ListEmptyState inline={Boolean(query.trim())}
+          message={!applicants.length ? m.noApplicants : !available.length ? m.allSelected : m.noResults}
+          action={filtered && available.length ? m.clearFilters : undefined}
+          onReset={() => { setQuery(""); setStatus("all"); setPage(0); search.current?.focus(); }} />}
         <label className={css.search}>{m.status}<select value={status} onChange={e=>{setStatus(e.target.value as typeof status);setPage(0);}}>
           <option value="all">{m.allStatuses}</option>
           {Object.entries(m.statuses).map(([key,value])=><option key={key} value={key}>{value}</option>)}
@@ -143,10 +147,6 @@ export function NewFamilyGraduates({ applicants, fixture = false }: { applicants
         <small role="status">{matches.length ? `${start+1}–${Math.min(start+pageSize,matches.length)} / ${matches.length} ${m.count}` : `0 ${m.count}`}</small>
         <button type="button" className="secondary-button" disabled={busy || currentPage===lastPage} onClick={()=>setPage(currentPage+1)}>{m.next}</button>
       </div>
-      {!matches.length && <ListEmptyState
-        message={!applicants.length ? m.noApplicants : !available.length ? m.allSelected : m.noResults}
-        action={filtered && available.length ? m.clearFilters : undefined}
-        onReset={() => { setQuery(""); setStatus("all"); setPage(0); search.current?.focus(); }} />}
       <ul ref={roster} className={css.candidates}>
         {matches.slice(start, start + pageSize).map(a => <li key={a.id}><span><strong>{a.name}</strong><small>{label(a)}{data.elsewhere[a.id] && ` · ${m.elsewhere} (${data.elsewhere[a.id]})`}</small></span>
           <button type="button" className="secondary-button" aria-label={`${m.add} ${a.name}`} disabled={busy || !!data.elsewhere[a.id] || ids.length >= 100} onClick={() => toggle(a.id)}>{m.add}</button>
