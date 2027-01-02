@@ -5,7 +5,7 @@ import { polishCandidates, polishSources, privacyCheck, scheduleAndLinks } from 
 import type { Notice } from "./worship-materials";
 
 type Line = { id:string; phase:"start"|"end"; title:string; body:string; mode:"notice"|"welcome"|"visit" };
-export type ScriptInput = { day:string; title:string; passage:string; items:Line[] };
+export type ScriptInput = { day:string; title:string; passage:string; style?:string; items:Line[] };
 export type ScriptResponse = { greeting:string; items:{id:string;text:string;warnings:string[]}[]; warnings:string[] };
 
 const prefix=/^(먼저|마지막으로|다음으로|이어서), /;
@@ -25,10 +25,10 @@ export function prepareScript(day:string,source:string,sermon:Pick<Host,"title"|
   const base=draftFromAnnouncements(rows,{...hostFields(day,sermon),source},"all","",confirmed,includeSavedDraftRoster);
   const {host,text}=base;
   const blocks=text.split("\n\n");
-  const {notices,roster}=announcementRosters(rows,true);
+  const {notices,roster,privateNames}=announcementRosters(rows,true);
   const openingNames=notices.filter(row=>row.phase==="start").flatMap(row=>row.body.split("\n"))
     .filter(line=>privateLine.test(line)).map(line=>line.replace(privateLine,""));
-  const protectedHost={...host,...roster,guests:[...openingNames,roster.guests].join(", ")};
+  const protectedHost={...host,...roster,guests:[...openingNames,...privateNames,roster.guests].join(", ")};
   const candidates=polishCandidates(text,protectedHost);
   const items:Line[]=polishSources(text,protectedHost,rows,candidates.map(item=>item.id)).map(item=>{
     // The legacy template adds a canned introduction to bullet lists. It is
@@ -78,7 +78,7 @@ export function prepareScript(day:string,source:string,sermon:Pick<Host,"title"|
 }
 
 type Plan = ReturnType<typeof prepareScript>;
-type Problem = "mcSourceMismatch" | "mcUnsafeLine" | "mcInvalidLine" | "mcUncertainLine" | "mcCopiedLine" | "mcRosterMissing";
+type Problem = "mcSourceMismatch" | "mcUnsafeLine" | "mcInvalidLine" | "mcUncertainLine" | "mcCopiedLine" | "mcRosterMissing" | "mcReviewOrder" | "mcReviewSpeech" | "mcReviewCue" | "mcReviewFarewell" | "mcReviewWedding";
 export type Fallback = { index:number; reason:Problem };
 type Review = { blocks:Map<number,string>; greeting?:string; issues:Fallback[] };
 
@@ -88,7 +88,7 @@ export function spokenQuality(body:string) {
   if (!speech.length) return false;
   return speech.every(line=>{
     const plain=line.replace(/https?:\/\/\S+|www\.\S+/gi,"");
-    return !/\p{Extended_Pictographic}|[\uFE0F\u200D]|^[-•●▶▪]|^\s*(?:일시|장소|대상|신청 방법)\s*[:：]/u.test(plain) &&
+    return !/\p{Extended_Pictographic}|[\uFE0F\u200D]|^[-•●▶▪]|^\s*(?:주제|강사|일시|장소|대상|신청 방법|(?:현장\s*)?참가비)\s*[:：]/u.test(plain) &&
       !/(?:^[가-힣]{2,5}(?:\s*[,，·ㆍ、]\s*[가-힣]{2,5})+\s*$)/.test(plain.replace(prefix,"")) &&
       /(?:[.!?]|니다|세요|해요|예요|이에요|해주시길|바랍니다)\s*$/.test(plain.trim());
   });
@@ -101,10 +101,10 @@ export function finalQualityIssues(text:string):Fallback[] {
   const boundary=blocks.indexOf(divider);
   if (boundary>=0) {
     if (blocks[boundary+1]!==closingStart+"\n"+closingWelcome)
-      problems.push({index:Math.min(boundary+1,blocks.length-1),reason:"mcInvalidLine"});
+      problems.push({index:Math.min(boundary+1,blocks.length-1),reason:"mcReviewCue"});
     const end=blocks.at(-1);
     if (end!==closingFinish && end!==[closingFinish,closingPrayerWords,prayerCue].join("\n"))
-      problems.push({index:blocks.length-1,reason:"mcInvalidLine"});
+      problems.push({index:blocks.length-1,reason:"mcReviewCue"});
   }
   for (const [index,block] of blocks.entries()) {
     if (block===divider) {number=0;continue;}
@@ -112,9 +112,15 @@ export function finalQualityIssues(text:string):Fallback[] {
     const [heading,...lines]=block.split("\n");
     const rosterAt=lines.findIndex(line=>privateLine.test(line));
     const incompleteRoster=rosterAt>=0 && (rosterAt===0 || !lines.slice(rosterAt+1).some(line=>/축하|환영|격려|축복/.test(line)));
-    if (!heading.startsWith(++number+". ") || !prefix.test(lines[0] ?? "") || incompleteRoster ||
-        !spokenQuality(lines.join("\n")) || incomplete.test(lines.join("\n")))
-      if (!problems.some(problem=>problem.index===index)) problems.push({index,reason:lines.join("\n").includes("[확인 필요: 광고 명단]")?"mcRosterMissing":"mcInvalidLine"});
+    const body=lines.join("\n");
+    const ordered=heading.startsWith(++number+". ") && prefix.test(lines[0] ?? "");
+    let reason:Problem | undefined;
+    if (body.includes("[확인 필요: 광고 명단]")) reason="mcRosterMissing";
+    else if (!ordered) reason="mcReviewOrder";
+    else if (incompleteRoster || !spokenQuality(body) || incomplete.test(body)) {
+      reason=heading.includes("전출") ? "mcReviewFarewell" : heading.includes("결혼") ? "mcReviewWedding" : "mcReviewSpeech";
+    }
+    if (reason && !problems.some(problem=>problem.index===index)) problems.push({index,reason});
   }
   return problems.sort((a,b)=>a.index-b.index);
 }

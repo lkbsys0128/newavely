@@ -643,11 +643,53 @@ a.workspaceLink:hover { background: var(--interaction-hover); }
   .proposalScroll { padding-block:12px; }
   .proposalActions { padding-block:8px; }
 }
-.rewriteDialog .fallbackSummary { margin:16px 0; padding-block:12px; border-block:1px solid var(--line); }
-.fallbackSummary strong { display:block; font-size:.94rem; }
-.rewriteDialog .fallbackSummary button { text-decoration:underline; text-underline-offset:4px; margin-right:12px; }
-.rewriteDialog [data-fallback] { scroll-margin:20px; border-inline-start:3px solid var(--gold); padding-inline-start:14px; }
-.rewriteDialog .fallbackLabel { display:block; margin-bottom:8px; color:var(--review); line-height:1.5; }
+/* Keep the review index out of the script and its clipboard text. */
+.proposalScroll > h2 { font-size:1.18rem; color:var(--ink); margin:0 0 4px; }
+.proposalScroll > h2 + p { font-size:.9rem; color:var(--secondary-ink); line-height:1.55; margin:0; }
+.proposalScroll .transcript { margin-top:16px; }
+.reviewFlags {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start;
+  margin:14px 0; padding:4px 12px; border-radius:12px;
+  background:var(--waiting-surface); color:var(--waiting-ink);
+}
+.reviewFlags details { grid-area:1 / 1 / 2 / -1; min-width:0; }
+.board .reviewFlags summary, .board .reviewFlags button, .board .reviewNext {
+  display:flex; gap:6px; align-items:center; min-height:44px;
+  margin:0; padding:4px 0; color:inherit; font-size:.875rem; line-height:1.45;
+  font-weight:var(--font-weight-ui); text-align:start; overflow-wrap:anywhere;
+}
+.reviewFlags svg, .fallbackLabel svg { flex-shrink:0; }
+.board .reviewFlags summary { list-style:none; width:fit-content; cursor:pointer; }
+.board .reviewFlags:has(>button) summary { max-width:calc(100% - 6rem); }
+.reviewFlags summary::-webkit-details-marker { display:none; }
+.reviewFlags details[open] summary svg:last-child { transform:rotate(180deg); }
+.board .reviewFlags > button { grid-area:1 / 2; z-index:1; }
+.reviewFlags details > div { padding:10px 0 5px; border-top:1px solid color-mix(in srgb,currentColor 22%,transparent); }
+.board .reviewFlags strong { display:block; color:inherit; font-size:.8rem; margin:0; }
+.board .reviewFlags div button { width:100%; justify-content:space-between; color:var(--ink); }
+.board .reviewFlags p { font-size:.9rem; margin:8px 0; color:var(--ink); }
+.reviewFlags p small { display:block; color:var(--secondary-ink); }
+.reviewFlags :is(summary,button):focus-visible, .reviewNext:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+.scriptPhasePicker .flagCount {
+  display:inline-grid; place-items:center; padding:0 4px; min-width:1.32rem; min-height:1.32rem;
+  margin-inline-start:6px; font-size:.78rem; border-radius:1rem; background:var(--interaction-solid); color:var(--interaction-solid-ink);
+}
+.rewriteDialog [data-fallback] {
+  scroll-margin-block:14px; border:1px solid var(--line); border-inline-start:3px solid var(--gold);
+  background:var(--control-face); border-radius:12px; padding:14px 14px 4px;
+}
+.rewriteDialog [data-fallback]:focus { outline:2px solid var(--interaction-border); outline-offset:2px; }
+.rewriteDialog .fallbackLabel { display:flex; align-items:flex-start; gap:6px; margin-bottom:10px; color:var(--review); font-size:.875rem; line-height:1.55; }
+.fallbackLabel svg { margin-top:.1em; }
+.board .reviewNext { margin:6px 0 0 auto; color:var(--gold); }
+.rewriteDialog .scriptPhaseBody { border-top:none; margin-top:0; padding:0; }
+.rewriteDialog .scriptPhasePicker { margin-bottom:6px; }
+.rewriteDialog .scriptPhaseHeading h2 { margin:0; }
+.rewriteDialog .scriptPhaseHeading { min-height:36px; }
+.reviewCopy { display:flex; flex-wrap:wrap; align-items:center; column-gap:14px; }
+.board .reviewCopy button { padding:0; font-size:.8125rem; gap:4px; }
+.board .reviewCopy button:first-child { color:var(--secondary-ink); }
+.reviewCopy small { flex-basis:100%; }
 
 /* Shared worship team masthead: navigation, Sunday and cue sheet. */
 .board:is([data-team="service"], [data-team="music"]) {
@@ -917,6 +959,7 @@ a.workspaceLink:hover { background: var(--interaction-hover); }
 }
 .scriptPhasePicker button:disabled { opacity: .5; }
 .scriptPhaseHeading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
+.rewriteDialog .styleNote { display:block; margin-top:8px; font-size:.85rem; line-height:1.55; color:var(--gold); }
 .qualityPassed { color:var(--accent-3); }
 
 .transcript > .scriptPhaseBody, .reader .transcript > .scriptPhaseBody {

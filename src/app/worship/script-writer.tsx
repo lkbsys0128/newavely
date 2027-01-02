@@ -7,15 +7,15 @@ import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
 import type { Task, Week } from "@/lib/weekly-worship";
 import { adsConfirmed, canPrepareScript, scriptSource, type Notice } from "@/lib/worship-materials";
-import { draftFromAnnouncements, hasSermon, hostFields, splitScript, type Host } from "@/lib/worship-mc";
+import { draftFromAnnouncements, hasSermon, hostFields, type Host } from "@/lib/worship-mc";
 import { finalQualityIssues, type Fallback } from "@/lib/worship-script-ai";
 import { hostDraft } from "./actions";
 import { preparePendingScript } from "./prepare-script";
 import { ScriptReview } from "./script-review";
-import { ScriptText } from "./script-reader";
+import { ScriptText, ReviewFlags } from "./script-reader";
 import css from "./worship.module.css";
 
-export type ScriptSample = { text:string; host:Host; issues:Fallback[] };
+export type ScriptSample = { text:string; host:Host; issues:Fallback[]; styleWeeks?:number };
 type Proposal = ScriptSample & {week:Week};
 
 export function ScriptWriter({week,previous,preview,sample,busy,setBusy,stale,dirty,onOverwrite,apply}:{
@@ -28,6 +28,7 @@ export function ScriptWriter({week,previous,preview,sample,busy,setBusy,stale,di
   const confirmed=adsConfirmed(week);
   const overwrite=confirmed && direct && !!previous;
   const [message,setMessage]=useState<MessageKey>();
+  const [styleWeeks,setStyleWeeks]=useState(0);
   const [proposal,setProposal]=useState<Proposal>();
   const modal=useRef<HTMLDialogElement>(null);
   const running=useRef(false);
@@ -59,6 +60,7 @@ export function ScriptWriter({week,previous,preview,sample,busy,setBusy,stale,di
     }
     running.current=true;
     setBusy(true);
+    setStyleWeeks(0);
     setMessage("mcWriting");
     try {
       const revision=week.tasks.script?.revision ?? 0;
@@ -72,6 +74,7 @@ export function ScriptWriter({week,previous,preview,sample,busy,setBusy,stale,di
       if (!generated.week || !generated.host || !generated.text || !Array.isArray(generated.issues)) {
         setMessage("mcAiFailed");return;
       }
+      setStyleWeeks(generated.styleWeeks ?? 0);
       if (generated.overwritten) {
         setMessage(undefined);
         onOverwrite(generated.week,generated.issues);
@@ -79,17 +82,19 @@ export function ScriptWriter({week,previous,preview,sample,busy,setBusy,stale,di
       }
       if (!generated.issues.length && !stale && generated.text===previous && generated.host.source===source) {setMessage("syncNoChanges");return;}
       setMessage(undefined);
-      if (!confirmed || previous || generated.issues.length) setProposal({week:generated.week,text:generated.text,host:generated.host,issues:generated.issues});
+      if (!confirmed || previous || generated.issues.length || generated.styleWeeks) setProposal({week:generated.week,text:generated.text,host:generated.host,issues:generated.issues,styleWeeks:generated.styleWeeks});
       else apply(generated.week,generated.text,generated.host);
     } catch {setMessage("mcAiFailed");}
     finally {running.current=false;setBusy(false);}
   }
 
+  const styleNote=(count:number)=>t(preview?"mcStyleExample":"mcStyleUsed").replace("{n}",String(count));
   return <div className={css.writer}>
     <div className={css.writerHeading}>
       <div className={css.writerIcon}><Sparkles size={21} aria-hidden/></div>
       <div><strong>{t("mcAiWorkspace")}</strong>
         <p>{t(stale?"mcNewBasis":confirmed?"mcWriteHint":"mcDraftAiHint")}</p>
+        {!preview && <p>{styleWeeks ? styleNote(styleWeeks) : t("mcStyleHint")}</p>}
       </div>
     </div>
     <button type="button" className={css.generate} disabled={busy} onClick={write}>
@@ -116,21 +121,10 @@ export function ScriptWriter({week,previous,preview,sample,busy,setBusy,stale,di
         const header=<>
           <h2 tabIndex={-1}>{t("mcNewScript")}</h2>
           <p>{t("mcReviewAi")}</p>
+          {!!proposal.styleWeeks && <small className={css.styleNote}>{styleNote(proposal.styleWeeks)}</small>}
           {!confirmed && week.materials?.managedAds && <p role="status" className={css.draftRosterStatus}>{t("mcDraftRosterReview")}</p>}
           {!proposal.issues.length && <p role="status" className={css.qualityPassed}>{t("mcQualityPassed")}</p>}
-      {proposal.issues.length>0 && <aside className={css.fallbackSummary}>
-        <strong>{t("mcFallback")}</strong>
-        {proposal.issues.map(({index,reason})=>previous && previous!==proposal.text ?
-          <small key={index}>{index===1?t("mcGreetingText"):proposal.text.split("\n\n")[index]?.split("\n")[0]} · {t(reason)}</small> :
-          <button type="button" key={index} className={css.hostAction}
-            onClick={()=>{
-              const phase=index>splitScript(proposal.text).start.length?"end":"start";
-              modal.current?.querySelector<HTMLButtonElement>(`[data-script-phase="${phase}"]`)?.click();
-              requestAnimationFrame(()=>modal.current?.querySelector<HTMLElement>(`[data-fallback="${index}"]`)?.focus());
-            }}>
-            {index===1?t("mcGreetingText"):proposal.text.split("\n\n")[index]?.split("\n")[0]}
-          </button>)}
-      </aside>}
+          {comparison && <ReviewFlags text={proposal.text} issues={proposal.issues}/>}
         </>;
         return comparison ? <ScriptReview current={previous} proposed={proposal.text}
         dialogHeader={header} canRetain={false} cancel={()=>modal.current?.close()} apply={value=>{

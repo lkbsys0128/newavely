@@ -44,6 +44,71 @@ function parseNames(raw: string) {
 
 export const pendingRoster = "[확인 필요: 광고 명단]";
 
+// A combined list is one announcement, not two numbered rituals. Only an
+// explicit suffix conveys a status. Unmarked names receive a welcome only.
+function mixedWelcome(row:Notice, includeNames:boolean) {
+  if (row.phase!=="end" || !/^새가족등록[/／·]수료$/.test(row.title.replace(/\s/g,""))) return;
+  const raw=row.body.trim().replace(/^[-•▪▶]\s*/,"").replace(/^명단\s*[:：]\s*/,"");
+  const marked=/[(（]\s*(?:수료|등록)/.test(raw);
+  const missing={body:pendingRoster,names:[]};
+  if (!marked) {
+    // Keep ordinary instructions and existing source wording when no status is given.
+    const names=parseNames(raw);
+    if (!names) return;
+    return includeNames ? {body:row.body,names} : missing;
+  }
+  if (!includeNames || raw.length>500) return missing;
+  const entries=raw.split(/[,，·ㆍ、]/);
+  if (entries.length>100) return missing;
+  const names=new Set<string>();
+  const groups:{status:string; people:string[]}[]=[];
+  for (const entry of entries) {
+    const match=/^([가-힣]{2,5}(?:\s*님)?)\s*(?:\(\s*(수료|등록)\s*\)|（\s*(수료|등록)\s*）)?$/.exec(entry.trim());
+    const name=match && parseNames(match[1])?.[0];
+    if (!match || !name || names.has(name) || /^(등록|수료)$/.test(name)) return missing;
+    const status=match[2] ?? match[3] ?? "";
+    names.add(name);
+    if (groups.at(-1)?.status!==status) groups.push({status,people:[]});
+    groups.at(-1)!.people.push(name+" 님");
+  }
+  const lines=groups.map(({status,people})=>people.join(", ")+(status==="수료"
+    ? "이 새가족 과정을 수료하셨습니다." : status==="등록"
+    ? "이 뉴웨이브에 새로 등록하셨습니다." : "을 소개합니다."));
+  return {body:["새가족 소식을 전해 드립니다.",...lines,"따뜻한 박수로 축하하고 환영해 주세요!"].join("\n"),names:[...names]};
+}
+
+// Personal news may be given entirely in the heading. Speak only names and
+// roles supplied by the editor; retain separate venue, date and cue lines.
+function personalNews(row:Notice,includeNames:boolean) {
+  if (row.phase!=="end") return;
+  const heading=/^(전출|축\s*결혼|결혼\s*축하)(?:\s*안내)?(?:\s*[:：–-]\s*(.+))?$/.exec(row.title.trim());
+  if (!heading) return;
+  const lines=row.body.trim().split(/\r?\n/).map(s=>s.trim().replace(/^[-•▪▶]\s*/,"")).filter(Boolean);
+  const subject=heading[2] || lines[0];
+  if (!subject || (!heading[2] && heading[1]==="전출" && !/형제|자매|님$/.test(subject))) return;
+  const farewell=heading[1]==="전출";
+  const parts=farewell?[subject]:subject.split(/\s*[,，·&]\s*|(?<=형제|자매|님)[와과]\s+/);
+  if (parts.length!==(farewell?1:2)) return;
+  const people:string[]=[];
+  const names:string[]=[];
+  for (const part of parts) {
+    const match=/^([가-힣]{2,5}?)\s*(형제|자매)?(?:님)?$/.exec(part);
+    const name=match?.[1];
+    if (!name || !parseNames(name) || names.includes(name) || /^(?:인사|전출|결혼|축하|예배|예배후인사|추후|안내|확인)$/.test(name)) return;
+    names.push(name);
+    people.push(name+" "+(match[2] ?? "")+"님");
+  }
+  if (!includeNames) return {title:heading[1],body:pendingRoster,names:[]};
+  if (lines[0]===subject) lines.shift();
+  const intro=farewell ? people[0]+"의 전출 소식을 전해 드립니다."
+    : people.join("과 ")+"의 결혼을 진심으로 축하드립니다!";
+  const details=lines.map(line=>farewell && /^(예배 후 )?인사$/.test(line)
+    ? (line==="인사"?"":"예배 후 ")+people[0]+"께 따뜻한 인사를 건네 주세요." : line);
+  const closing=farewell ? "새로운 곳에서도 주님과 동행하시도록 함께 기도해 주세요."
+    : "두 분이 믿음 안에서 아름다운 가정을 이루도록 함께 기도해 주세요.";
+  return {title:row.title,body:[intro,...details,closing].join("\n"),names};
+}
+
 // Parse this week's verified snapshot only. Names in opening announcements stay
 // in their original paragraph. Only closing lists populate the closing rituals.
 export function announcementRosters(rows: readonly Notice[], includeNames: boolean) {
@@ -52,8 +117,19 @@ export function announcementRosters(rows: readonly Notice[], includeNames: boole
   };
   const invalid = new Set<RosterKey>();
   const slots = new Map<RosterKey,Notice>();
+  const privateNames:string[]=[];
   const notices = rows.flatMap(row => {
     if (row.phase==="other") return row;
+    const news=personalNews(row,includeNames);
+    if (news) {
+      privateNames.push(...news.names);
+      return {...row,title:news.title,body:news.body};
+    }
+    const mixed=mixedWelcome(row,includeNames);
+    if (mixed) {
+      privateNames.push(...mixed.names);
+      return {...row,body:mixed.body};
+    }
     const [title,...extra] = row.title.split(/\r?\n/);
     const opening=row.phase==="start";
     const keys=new Set<RosterKey>();
@@ -98,5 +174,5 @@ export function announcementRosters(rows: readonly Notice[], includeNames: boole
     const slot=slots.get(key);
     if (slot) slot.body=pendingRoster;
   }
-  return {notices,roster};
+  return {notices,roster,privateNames};
 }

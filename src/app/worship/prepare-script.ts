@@ -1,6 +1,7 @@
 "use server";
 
 import { announcementImport, announcementRows } from "@/lib/announcements";
+import { applyPublishedStyle } from "@/lib/worship-script-style";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { seattleDate } from "@/lib/prayer-meetings";
 import { upcomingSunday } from "@/lib/sermons";
@@ -72,6 +73,7 @@ export async function preparePendingScript(day: string, source: string, previous
         next.sermonInfo?.title===sermon?.title && next.sermonInfo?.passage===sermon?.passage ? next : undefined;
     }
     try {
+      const styleWeeks=await applyPublishedStyle(supabase,day,plan);
       const reply=await generateWorshipScript(plan.input,undefined,"draft");
       let verified=await stillCurrent();
       if (!verified) return {error:"wwChanged"} as const;
@@ -89,7 +91,7 @@ export async function preparePendingScript(day: string, source: string, previous
       }
       const generated=assembleScript(plan,review,undefined);
       if (!generated) return {error:"mcAiCheck"} as const;
-      return {...generated,week:verified};
+      return {...generated,styleWeeks,week:verified};
     } catch (error) {
       return {error:error instanceof Error && error.message==="not_configured"?"mcAiUnavailable":"mcAiFailed"} as const;
     }

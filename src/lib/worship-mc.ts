@@ -137,7 +137,14 @@ function cleanBody(row:Notice) {
     const intro=/수료/.test(row.title)?"수료하신 분들을 축하하겠습니다.":/완독|통독/.test(row.title)?"성경 통독을 마치신 분들을 축하하겠습니다.":"새가족분들을 환영하겠습니다.";
     return intro+"\n"+body+"\n축하와 환영의 박수 부탁드립니다!";
   }
-  return body ? introduce(row.title,row.body)+body : "";
+  if (!body) return "";
+  if (/^강사(?:는|로는) /m.test(body)) {
+    const intro=/^(?:주제는 |‘|강사(?:는|로는) |일시는 |장소는 )/.test(body)
+      ? row.title.replace(/\s*안내$/,"")+" 소식을 전해 드립니다.\n" : "";
+    // Leave the full street address on screen as a cue, outside the spoken sentence.
+    return intro+body.replace(/^장소는 (.+?) \((\d+ [^()\n]+, [A-Z]{2} \d{5})\)입니다\.$/gm,"장소는 $1입니다.\n[주소: $2]");
+  }
+  return introduce(row.title,row.body)+body;
 }
 
 // Closing rituals replace the corresponding sheet row. Keep logistical details.
@@ -281,8 +288,11 @@ function facts(text:string) {
   return (text.replace(/(이번|다음)\s*주/g,"$1 주").match(/https?:\/\/[^\s\]]+|\[[^\]\n]*\]|(?:오전|오후|오늘|내일|모레|이번 주|다음 주)|\d+(?:[.,:/~-]\d+)*(?:월|일~|일|시|분|원|층|호|명|까지)?/g) ?? []).join("|");
 }
 export function sameFacts(a:string,b:string) {
+  const detail=/^(?:주제|강사|장소|대상|신청(?: 방법| 마감)?|마감|일시|시간|회비|(?:현장\s*)?참가비)(?:\s*[:：]|[은는] )|^강사로는 | 주제로 .+ 강해가 진행됩니다/;
+  const roster=/형제자매님들입니다|통독 범위는| 님(?:이 새가족 과정을 수료하셨습니다|이 뉴웨이브에 새로 등록하셨습니다|을 소개합니다)/;
+  const news=/님의 (?:전출 소식을|결혼을)|님께 따뜻한 인사를/;
   const keyLines=(s:string)=>s.split("\n").map(l=>l.replace(/^(먼저|마지막으로|다음으로|이어서), /,""))
-    .filter(l=>/^(?:장소|대상|신청(?: 방법| 마감)?|마감|일시|시간|회비|참가비)(?:\s*[:：]|[은는] )|형제자매님들입니다|통독 범위는/.test(l)).join("\n");
+    .filter(l=>detail.test(l) || roster.test(l) || news.test(l)).join("\n");
   const left=comparableSchedule(spokenFormatting(a)), right=comparableSchedule(spokenFormatting(b));
   return facts(left)===facts(right) && keyLines(left)===keyLines(right);
 }
