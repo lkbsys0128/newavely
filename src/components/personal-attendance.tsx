@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageDisclosure } from "@/lib/page-return";
 import { useId, useState } from "react";
 import { Check, X, Clock3, Minus } from "lucide-react";
 import { useLanguage } from "./language-provider";
@@ -18,7 +19,7 @@ export function PersonalAttendance({ member, events }: { member: Member; events:
   const [start, setStart] = useState(attendancePeriodStart(today, 12));
   const [end, setEnd] = useState(today);
   const [selected, setSelected] = useState("");
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = usePageDisclosure("attendance", false);
   if (member.attendanceHistoryHidden) return null;
   const invalid = !end || (period !== "all" && !start) || start > end || end > today;
   const days = invalid ? [] : personalAttendanceDays(member, events, start, end);

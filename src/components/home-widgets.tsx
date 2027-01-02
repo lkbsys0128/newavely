@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageDisclosure } from "@/lib/page-return";
 import { MemberName } from "@/components/member-name";
 import Link from "next/link";
 import { useRef, useState, useSyncExternalStore } from "react";
@@ -69,7 +70,7 @@ export function useHomeWidgets({ memberId, teams, attendance }: HomeWidgets, rot
   // Only iterate server-authorized teams, never keys read from storage.
   const visible = (id: WidgetId, fallback = true) => typeof choices[id] === "boolean" ? choices[id] : fallback;
   const activeTeams = teams.filter(({ team, assigned }) => visible(team, assigned));
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = usePageDisclosure("home-options", false);
   const rotations = useRotations(true, !!memberId && rotationsEnabled &&
     (open || visible("prayerRotation", false) || visible("qtRotation", false)));
   const activeRotations = rotations?.lists.filter(({ kind }) => visible(rotationLabels[kind], false));

@@ -68,6 +68,8 @@ export async function withRoutingServer(check) {
       const reply = data => res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(data));
       if (path === "/auth/v1/user") return reply(editor);
       if (records) {
+        if (name === "get_dashboard_birthdays") return reply({ month: 1, members: [] });
+        if (path === "/rest/v1/calendar_events" || name === "get_community_notes" || name === "my_postcard_challenge") return reply([]);
         if (path === "/rest/v1/members" || name === "get_public_dashboard_members") {
           return reply([{ id: editor.id, auth_user_id: editor.id, role: "member", status: "active",
             display_name: "Test member", name: "Test member", group_id: null }]);
