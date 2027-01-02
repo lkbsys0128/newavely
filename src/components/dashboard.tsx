@@ -27,6 +27,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { ActionOptions, IconAction } from "@/components/action-tools";
 import { MemberProfilePeek } from "@/components/member-avatar";
 import { mergeCommunityCalendarEvents, type BulletinCalendarSource } from "@/lib/community-calendar";
+import { validBulletinDate } from "@/lib/bulletin";
 import { pacificCalendarToday } from "@/lib/bulletin-calendar";
 import { formatClockTime } from "@/lib/clock-time";
 import {
@@ -811,12 +812,36 @@ const calendarEventTypeLabels: Record<CalendarEvent["eventType"], MessageKey> = 
   notice: "calendarNoticeKind",
 };
 
+function useCalendarSelection(today: string) {
+  const params = useSearchParams();
+  const dates = params.getAll("date");
+  const linkedDate = dates.length === 1 && validBulletinDate(dates[0]) ? dates[0] : today;
+  // Move keyboard focus immediately. On Back/Forward the new URL takes precedence.
+  const [pending, setPending] = useState<{ source: typeof params; date: string }>();
+  const selected = pending?.source === params ? pending.date : linkedDate;
+
+  function select(date: string) {
+    if (!validBulletinDate(date)) return;
+    setPending({ source: params, date });
+    const url = new URL(window.location.href);
+    url.searchParams.set("date", date);
+    if (url.href === window.location.href) return;
+    try {
+      window.history.replaceState(null, "", url);
+    } catch {
+      // WebKit can throttle repeated history writes. Keep the calendar usable.
+    }
+  }
+
+  return [selected, select] as const;
+}
+
 export function CalendarPageContent({
   delegated = false, user, members, groups, attendanceEvents = [], calendarEvents = [],
-  globalStats, bulletinCalendar = null, bulletinCalendarUnavailable = false, today = pacificCalendarToday(), selectedDate = today,
-}: AppDataProps & { delegated?: boolean; today?: string; selectedDate?: string }) {
+  globalStats, bulletinCalendar = null, bulletinCalendarUnavailable = false, today = pacificCalendarToday(),
+}: AppDataProps & { delegated?: boolean; today?: string }) {
   const { t, locale } = useLanguage();
-  const [selectedCalendarDateKey, setSelectedCalendarDateKey] = useState(selectedDate);
+  const [selectedCalendarDateKey, selectCalendarDate] = useCalendarSelection(today);
   const visibleMonth = calendarDate(selectedCalendarDateKey.slice(0, 7) + "-01");
   const monthYear = visibleMonth.getFullYear();
   const monthIndex = visibleMonth.getMonth();
@@ -921,11 +946,8 @@ export function CalendarPageContent({
   const nextEventDate = [...eventsByDate.keys()].find((date) => date > selectedCalendarDateKey);
 
   function moveMonth(offset: number) {
-    setSelectedCalendarDateKey((current) => {
-      const date = calendarDate(current);
-      const firstDate = calendarDateKey(new Date(date.getFullYear(), date.getMonth() + offset, 1));
-      return today.slice(0, 7) === firstDate.slice(0, 7) ? today : firstDate;
-    });
+    const firstDate = calendarDateKey(new Date(monthYear, monthIndex + offset, 1));
+    selectCalendarDate(today.slice(0, 7) === firstDate.slice(0, 7) ? today : firstDate);
   }
 
   function renderCalendarActions(item: CalendarEventItem) {
@@ -946,7 +968,7 @@ export function CalendarPageContent({
     </div>;
   }
 
-  const monthHeading = <CalendarMonthHeading month={visibleMonth} onMove={moveMonth} onToday={() => setSelectedCalendarDateKey(today)} />;
+  const monthHeading = <CalendarMonthHeading month={visibleMonth} onMove={moveMonth} onToday={() => selectCalendarDate(today)} />;
 
   return (
     <div className={calendarStyles.workspace} lang={locale}>
@@ -970,10 +992,10 @@ export function CalendarPageContent({
           <section className={calendarStyles.monthLayout} id="calendar-month" aria-label={t("viewMonth")}>
             <div className={calendarStyles.monthSheet}>
               {monthHeading}
-              <CalendarMonthDates days={calendarDays} selected={selectedCalendarDateKey} events={eventsByDate} onSelect={setSelectedCalendarDateKey} />
+              <CalendarMonthDates days={calendarDays} selected={selectedCalendarDateKey} events={eventsByDate} onSelect={selectCalendarDate} />
             </div>
             <CalendarDayAgenda dateKey={selectedCalendarDateKey} items={selectedEvents} nextDate={nextEventDate}
-              onSelect={setSelectedCalendarDateKey} renderActions={renderCalendarActions} />
+              onSelect={selectCalendarDate} renderActions={renderCalendarActions} />
           </section>
         </PageView>
         <PageView view="calendar-list" activeOnly>
