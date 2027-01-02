@@ -91,26 +91,31 @@ async function checkTemplateReturn(page, ready) {
   }
 }
 
+async function standalonePage(browser, errors) {
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
+    locale: "ko-KR", serviceWorkers: "block",
+  });
+  page.setDefaultTimeout(15000);
+  page.setDefaultNavigationTimeout(45000);
+  page.on("crash", () => errors.push("WebKit page crashed"));
+  page.on("pageerror", error => errors.push(error.message));
+  await page.context().addCookies([{ url: base, name: "newavely-locale", value: "ko" }]);
+  await page.route("**/*", route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
+  // Exercise the iOS standalone path. Wait for the app's install tracker on each fresh document.
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "standalone", { value: true });
+    localStorage.removeItem("newavely:pwa-installed");
+  });
+  const ready = () => page.waitForFunction(() => localStorage.getItem("newavely:pwa-installed") === "1");
+  return { page, ready };
+}
+
 await withRoutingServer(async () => {
   const browser = await webkit.launch();
   try {
-    const page = await browser.newPage({
-      viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
-      locale: "ko-KR", serviceWorkers: "block",
-    });
-    page.setDefaultTimeout(15000);
-    page.setDefaultNavigationTimeout(45000);
     const errors = [];
-    page.on("crash", () => errors.push("WebKit page crashed"));
-    page.on("pageerror", error => errors.push(error.message));
-    await page.context().addCookies([{ url: base, name: "newavely-locale", value: "ko" }]);
-    await page.route("**/*", route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
-    // Exercise the iOS standalone path. Wait for the app's install tracker on each fresh document.
-    await page.addInitScript(() => {
-      Object.defineProperty(navigator, "standalone", { value: true });
-      localStorage.removeItem("newavely:pwa-installed");
-    });
-    const ready = () => page.waitForFunction(() => localStorage.getItem("newavely:pwa-installed") === "1");
+    const { page, ready } = await standalonePage(browser, errors);
     const board = page.locator('[data-team="service"]');
     const link = name => board.getByRole("link", { name, exact: true });
     const date = day => board.locator(`[data-help-row] time[datetime="${day}"]`);
@@ -137,9 +142,15 @@ await withRoutingServer(async () => {
     await link("다음 주일").tap();
     await date(current).waitFor();
     assert.equal(new URL(page.url()).searchParams.get("date"), current);
-    await leaveAndReturn(page, ready, "/design-preview?view=member-home", 'button[aria-controls="home-options"]');
-    await page.locator('button[aria-controls="home-options"]').tap();
-    await page.locator('button[aria-controls="home-options"][aria-expanded="true"]').waitFor();
+    // The stale home fixture refreshes its Seattle date after hydration. Keep it
+    // alive and observable without racing the next scenario's page.goto().
+    const home = await standalonePage(browser, errors);
+    await leaveAndReturn(home.page, home.ready, "/design-preview?view=member-home", 'button[aria-controls="home-options"]');
+    home.page.on("request", request => {
+      if (request.isNavigationRequest() && request.frame() === home.page.mainFrame()) errors.push("Unexpected home navigation");
+    });
+    await home.page.locator('button[aria-controls="home-options"]').tap();
+    await home.page.locator('button[aria-controls="home-options"][aria-expanded="true"]').waitFor();
     await checkTemplateReturn(page, ready);
     await checkPrayerReturn(page, ready);
     assert.deepEqual(errors, []);
