@@ -84,19 +84,85 @@ test("a historical dinner RSVP is excluded from a different event before summari
   }
 });
 
-test("announcement action checks active administrator before calling Google and never writes", async () => {
+function bulletinLoader(role, status, readManagedAnnouncementSnapshot, access = []) {
+  const q = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: { role, status }, error: null }) };
+  return appModuleLoader({ mocks: {
+    "next/cache": { revalidatePath() { throw new Error("unexpected write"); } },
+    "@/lib/supabase/server": { createClient: async () => ({ auth: { getUser: async () => ({ data: { user: { id: "admin-test" } } }) }, from: () => q }) },
+    "@/lib/supabase/individual-access": { readIndividualAccess: async () => access },
+    "@/lib/supabase/announcement-snapshot": { readManagedAnnouncementSnapshot },
+    "@/lib/google-sheets": { readGoogleSheetTabCells: async () => { throw new Error("unexpected spreadsheet read"); } },
+  } })("src/app/bulletin/actions.ts").loadBulletinAnnouncements;
+}
+
+const sunday = "2027-01-03";
+const approved = { approved: true, digest: "a".repeat(64), parsed: { sections: [
+  { name: "예배 후 광고", rows: [{ id: "announcement-1", title: "신년 MT", body: "모임 안내" }] },
+], warnings: [] } };
+
+test("only registered managers or delegated readers can load the selected Sunday's approved notices", async () => {
   for (const role of ["owner", "admin", "leader", "staff", "assistant", "welcome", "member"]) {
     for (const status of ["active", "care", "new", "inactive"]) {
       let reads = 0;
-      const q = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: { role, status }, error: null }) };
-      const actions = appModuleLoader({ mocks: {
-        "next/cache": { revalidatePath() { throw new Error("unexpected write"); } },
-        "@/lib/supabase/server": { createClient: async () => ({ auth: { getUser: async () => ({ data: { user: { id: "admin-test" } } }) }, from: () => q }) },
-        "@/lib/google-sheets": { readGoogleSheetTabCells: async (id, gid) => { reads++; assert.equal(gid, 0); assert.equal(id, "1jxrv_b2DzmjZaXuXz5Lif8f9b226pwplnYpvhZLJgr8"); return { sheetName: "이번주 광고", cells: fixture() }; } },
-      } })("src/app/bulletin/actions.ts");
-      const result = await actions.loadBulletinAnnouncements();
+      const load = bulletinLoader(role, status, async day => { reads++; assert.equal(day, sunday); return approved; });
+      const result = await load(sunday);
       const allowed = ["owner", "admin"].includes(role) && ["active", "care"].includes(status);
-      assert.equal(reads, allowed ? 1 : 0); assert.equal(Boolean(result.data), allowed);
+      assert.equal(reads, allowed ? 1 : 0);
+      assert.equal(result.digest, allowed ? approved.digest : undefined);
+      if (!allowed) assert.equal(result.error, "bulletinAdsForbidden");
     }
   }
+  const delegated = bulletinLoader("member", "active", async () => approved, ["sheetSync"]);
+  assert.equal((await delegated(sunday)).data.sections[0].rows[0].title, "신년 MT");
+});
+
+test("missing, empty, pending or failed approval never imports another source", async () => {
+  for (const [snapshot, error] of [[null, "bulletinAdsEmpty"], [{ approved: false }, "bulletinAdsPending"],
+    [{ ...approved, parsed: { sections: [] } }, "bulletinAdsEmpty"]]) {
+    const load = bulletinLoader("admin", "active", async () => snapshot);
+    const result = await load(sunday);
+    assert.equal(result.error, error);
+    assert.equal(result.data, undefined);
+  }
+  let reads = 0;
+  const load = bulletinLoader("admin", "active", async () => { reads++; throw new Error("offline"); });
+  for (const day of [undefined, "", "2027-01-05"]) assert.equal((await load(day)).error, "bulletinAdsSunday");
+  assert.equal(reads, 0);
+  assert.equal((await load(sunday)).error, "bulletinSyncFailed");
+  assert.equal(reads, 1);
+});
+
+test("worship-to-bulletin sync requires the exact Newavely approval even when a legacy source exists", async () => {
+  let source, saved, legacyReads = 0;
+  const db = { rpc: async (name, input) => {
+    if (name === "read_bulletin_worship_sync") return { data: {
+      draft: null, history: null, source: { adsDigest: approved.digest, sermon: null },
+    } };
+    assert.equal(name, "commit_bulletin_worship_sync");
+    saved = input.p_content.sections[1].rows;
+    return { data: { version: 1, revision: 1, changed: true } };
+  } };
+  const { syncBulletinWorshipDraft } = appModuleLoader({
+    globals: { crypto, structuredClone },
+    mocks: {
+      "next/cache": { revalidatePath() {} },
+      "./supabase/service-role": { createServiceRoleClient: () => db },
+      "./supabase/announcement-snapshot": { readManagedAnnouncementSnapshot: async () => source },
+      "./worship-sources": { effectiveAnnouncements: async () => { legacyReads++; return approved; } },
+      "./prayer-meetings": { seattleDate: () => sunday },
+      "./sermons": { upcomingSunday: () => sunday },
+    },
+  })("src/lib/bulletin-worship-sync-server.ts");
+  for (source of [null, { approved: false }, { ...approved, digest: "b".repeat(64) }]) {
+    const result = await syncBulletinWorshipDraft(sunday);
+    assert.equal(result.view.adsUnavailable, true);
+    assert.equal(saved, undefined);
+  }
+  source = { ...approved, parsed: { sections: [{ rows: [{ ...approved.parsed.sections[0].rows[0],
+    url: "https://example.com", person: "", standing: false, image: "" }] }] } };
+  const result = await syncBulletinWorshipDraft(sunday);
+  assert.equal(result.view?.updated, 1);
+  assert.equal(saved[0].title, "신년 MT");
+  assert.equal(saved[0].url, "");
+  assert.equal(legacyReads, 0);
 });

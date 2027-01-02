@@ -82,13 +82,22 @@ async function checkSundayDownloads(page) {
     const heading = service.locator(`[data-help-row] time[datetime="${day}"]`);
     await heading.waitFor();
     assert.equal(new URL(page.url()).searchParams.get("date"), day);
-    assert.equal(await files.getByRole("button", { name: /가사 TXT$/ }).count(), 4);
+    const details = files.locator("details");
+    const summary = details.locator("summary");
+    assert.equal(await details.getAttribute("open"), null);
+    assert.equal(await files.getByRole("button", { name: /가사 TXT$/ }).count(), 0);
+    assert.ok(await files.getByRole("button", { name: "전체 다운로드 (ZIP)" }).isVisible());
     const [zip] = await Promise.all([
       page.waitForEvent("download"),
       files.getByRole("button", { name: "전체 다운로드 (ZIP)" }).tap(),
     ]);
     assert.equal(zip.suggestedFilename().normalize("NFC"), `${day}_찬양가사.zip`);
     assert.equal(await zip.failure(), null);
+    await summary.tap();
+    assert.notEqual(await details.getAttribute("open"), null);
+    assert.equal(await files.getByRole("button", { name: /가사 TXT$/ }).count(), 4);
+    await summary.tap();
+    assert.equal(await details.getAttribute("open"), null);
   }
 
   // Follow hydrated links. The server-rendered href can still be correct on old Chrome.
@@ -175,6 +184,13 @@ export async function checkLegacyPwa(browser, origin = base) {
     await checkWidths(".prayer-sharing-toggle", 80, 80);
     await page.locator(".prayer-sharing-toggle").tap();
     assert.equal(await page.locator(".prayer-sharing-toggle").getAttribute("aria-expanded"), "true");
+    const sharingInset = await page.locator(".prayer-sharing-panel > p").first().evaluate(text => {
+      const row = text.closest(".prayer-worship-row");
+      const line = getComputedStyle(row, "::before");
+      return text.getBoundingClientRect().left - row.getBoundingClientRect().left
+        - parseFloat(line.left) - parseFloat(line.borderLeftWidth);
+    });
+    assert.ok(sharingInset >= 12, "Prayer sharing notice overlaps the vertical program line");
 
     await open(preview + "prayer-reader&edit=1&state=edit", ".prayer-add-row");
     await page.locator(".prayer-row-summary").filter({ hasText: "주님의 사랑" }).first().tap();

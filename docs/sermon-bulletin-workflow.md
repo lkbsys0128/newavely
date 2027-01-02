@@ -38,7 +38,29 @@ One submission runs two parallel provider requests, never in Role Lab.
 Private sync history tracks a three-minute lease, six pairs per Sunday per
 rolling hour and successful output fingerprints. Repeating a completed pair
 does not regenerate it. Explicit retries after failure may incur both charges.
-No PDF storage, polling, new migration, cron, or extra key is required.
+## Team downloads
+
+Apply `171_sermon_originals.sql` before deploying this feature. A successful paired
+submission uploads only the selected PDFs directly to the private
+`sermon-originals` bucket using the writer's session. Pasted text stays out of
+Storage. The browser reads the original files and uploads them in sequence,
+with a limit of 10 MiB per PDF. Remove private notes before submitting.
+
+On /sermons, members assigned to groups see leader guides. Members assigned to
+service see manuscripts. Dual assignments grant both. Profile labels, shared
+worship access, temporary duties and small-group leadership alone grant neither.
+The team view receives only date, title, preacher and identifiers for available
+files. Storage rechecks membership, file kind and the current ready version on
+each download. The normal editor and all write grants remain separate.
+
+Writers can open a ready sermon and expand 원본 PDF to add a matching missing
+original with confirmation. This does not regenerate the bulletin. There is no
+automatic recovery for past uploads. A retry with identical bytes is safe.
+A different file cannot overwrite the same slot. A new revision hides previous
+files, so attach matching originals for the new revision. Old objects remain
+private and consume storage. Include the bucket separately in backups.
+If access needs to be suspended, revoke the object policies and metadata RPC
+before rolling back the app. Preserve the bucket for recovery.
 
 ## Manual PDF intake
 
@@ -71,9 +93,10 @@ still apply. Test with synthetic guides via node --test test/sermon-pdf.test.mjs
    unrelated announcement and guidance content remains intact. The source ID and
    revision are retained privately. Source edits never mutate published bulletins.
 3. Generate English sermon and sharing from the selected sermon. In the announcements
-   editor, load all sections of the fixed Google Sheet first, then optionally choose
-   AI summary/translation. No sermon selection is required for announcements. The AI
-   receives the reviewed source snapshot, not a second silently refreshed sheet.
+   tab, approved Newavely announcements for the selected Sunday load automatically.
+   Choose AI 주보 광고 작성 to draft detailed Korean and English notices. The server
+   checks the approved revision before and after generation. Missing or pending
+   approvals never fall back to a spreadsheet. No sermon selection is required.
    Review the candidate,
    warnings, translations, and calendar dates/times before applying it. Each explicit
    apply replaces only that part; it does not save or publish the bulletin.
@@ -99,8 +122,8 @@ bulletin editing or publication rights. Pending accounts cannot submit.
 - Server-only environment variables: existing `OPENAI_API_KEY`; explicit
   `BULLETIN_AI_MODEL` supporting Responses structured outputs; `BULLETIN_AI_ENABLED=true`
   only after Preview verification. Without these, manual sermon editing/import works.
-- Existing `GOOGLE_SERVICE_ACCOUNT_EMAIL` and `GOOGLE_PRIVATE_KEY` must have viewer
-  access to the announcements sheet. Preview and Production need separate settings.
+- Bulletin announcements use the approved Newavely revision. The separate
+  announcement workspace can still import spreadsheet content for approval.
 - No `NEXT_PUBLIC_` secrets or new cron. Only the server can invoke the privileged
   draft sync RPC. AI is disabled by default.
 - Deploy code after the migration. Test complete Preview authoring/import/generation/
@@ -111,13 +134,13 @@ bulletin editing or publication rights. Pending accounts cannot submit.
 Both paired submission and the bulletin editor use the same strict schemas and
 server-side generator. Edit the appropriate skill instead of the full weekly prompt:
 
-| Task | Skill in agent/ | Input beyond the shared title and Scripture reference |
+| Task | Skill in agent/ | Input (sermon and sharing also receive the title and Scripture reference) |
 | --- | --- | --- |
 | sermon | [newavely-english-sermon](../agent/newavely-english-sermon/SKILL.md) | Author's manuscript only |
 | sharing | [newavely-group-sharing](../agent/newavely-group-sharing/SKILL.md) | Introduction, numbered reflections with answers and notes, application questions |
+| announcements | [Bulletin notices](../agent/newavely-bulletin-announcements/SKILL.md) | Bulletin date and reviewed announcement rows only |
 
-Only announcements still load the general bulletin skill and December 6 layout
-reference, with the date and announcement rows instead of either sermon source.
+The announcement writer preserves participation details in both languages and removes stage directions. The full-edition layout reference and host script stay separate.
 Keep the dedicated files traced for /sermons, /bulletin and the preparation API.
 Verify routing with `node --test test/bulletin-generation-client.test.mjs`.
 
@@ -147,11 +170,13 @@ permanent recurring-calendar engine. No date or time is silently set to midnight
 Announcement failures keep the loaded original available for manual application.
 Pure MC transitions may be explicitly listed in `excludedSourceIds`; the review
 screen shows these separately using the original source text. Every source ID must
-be accounted for once across summaries and exclusions. This prevents intentional
+be accounted for once across notices and exclusions. This prevents intentional
 removal of stage directions from being mistaken for a failed entire generation.
-Missing summaries retain their original rows with review warnings. Merged items
+Missing notices and blank Korean replacements retain their original rows.
+Review warnings flag incomplete English copy and differences in explicit dollar
+amounts. Editors still check which fee applies to each group. Merged items
 with distinct links also retain originals; invalid calendar dates/times are omitted
-with warnings rather than discarding otherwise valid summaries. Unknown/duplicate
+with warnings rather than discarding otherwise valid notices. Unknown/duplicate
 source IDs still fail validation. Nothing is saved or published by applying a candidate.
 Failures log only request ID, stage and an allowlisted error code, never source text
 or provider responses. Usage remains recorded when output fails domain validation.

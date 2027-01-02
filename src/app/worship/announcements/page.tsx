@@ -27,7 +27,7 @@ export default async function WeeklyAnnouncementsPage({ searchParams }: { search
     </div></main>;
   }
   const day = date ?? current;
-  const { supabase } = await getRequestAuth();
+  const { supabase, user } = await getRequestAuth();
   const { data, error } = await supabase.rpc("read_weekly_announcements", { p_day: day });
   if (error?.code === "42501") redirect("/");
   const canViewService = visibleWorshipTeams(navigation.items.find(item => item.href === "/worship")).includes("service");
@@ -36,7 +36,7 @@ export default async function WeeklyAnnouncementsPage({ searchParams }: { search
 
   return <main className="main-content">
     <div className={css.page}>
-      {data && !error ? <WeeklyAnnouncementsEditor openStudio={studio === "1"} teamArchive={archiveEnabled()} slides={await canUseSlidePreview()} key={day} initial={data} maxDay={shiftWeek(current, 1)} currentDay={current} back={back} />
+      {data && !error ? <WeeklyAnnouncementsEditor openStudio={studio === "1"} teamArchive={archiveEnabled() ? user?.id : undefined} slides={await canUseSlidePreview()} key={day} initial={data} maxDay={shiftWeek(current, 1)} currentDay={current} back={back} />
         : <><h1><LocalizedText id="adsWorkspace" /><TitleHelp /></h1><p role="alert"><LocalizedText id="pastoralUnavailable" /></p></>}
     </div>
   </main>;

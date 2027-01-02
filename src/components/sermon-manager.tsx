@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
 import { ArrowLeft, PencilLine, Plus, Save, Check, Trash2 } from "lucide-react";
 import { CollectionHeading } from "./collection-heading";
-import { SermonLibrary } from "./sermon-library";
+import { SermonLibrary, type LibrarySermon } from "./sermon-library";
 import { useLanguage } from "./language-provider";
 import { PrayerBiblePicker } from "./prayer-bible-picker";
 import { getSermon, saveSermon, type SermonSummary } from "@/app/sermons/actions";
@@ -20,12 +20,15 @@ import { PageViews, PageView } from "./page-views";
 import { EditorSectionNav } from "./editor-section-nav";
 import { TabTransition } from "./tab-transition";
 import { SermonPdfImport } from "./sermon-pdf-import";
+import { archiveOriginals, type Revision } from "@/lib/sermon-originals";
+import type { PdfMode } from "@/lib/sermon-pdf";
+import { AttachOriginals } from "./sermon-downloads";
 import { SermonPairForm } from "./sermon-pair-form";
 import { submitSermonPair } from "@/app/sermons/submit";
 import { EditorFeedback } from "./editor-feedback";
 
-export function SermonManager({ initial, today, loadError = false, worshipDate, initialSermon }: {
-  initial: SermonSummary[]; today: string; loadError?: boolean; worshipDate?: string; initialSermon?: Sermon | null;
+export function SermonManager({ initial, today, loadError = false, pdfLoadError = false, worshipDate, initialSermon }: {
+  initial: LibrarySermon[]; pdfLoadError?: boolean; today: string; loadError?: boolean; worshipDate?: string; initialSermon?: Sermon | null;
 }) {
   const { t, locale } = useLanguage();
   const selectedDate = worshipDate ?? today;
@@ -42,7 +45,15 @@ export function SermonManager({ initial, today, loadError = false, worshipDate, 
   const submitting = useRef(false);
   useUnsavedDraftGuard(dirty || pending, t("sermonDiscard"));
   function remember(item: SermonSummary) {
-    setList(old => [item, ...old.filter(row => row.id !== item.id)]);
+    setList(old => {
+      const previous = old.find(row => row.id === item.id && row.version === item.version);
+      return [{ ...item, originals: previous ? previous.originals : [] }, ...old.filter(row => row.id !== item.id)];
+    });
+  }
+  function markStored(revision: Revision, kind: PdfMode) {
+    setList(old => old.map(item => item.id === revision.id && item.version === revision.version
+      ? { ...item, originals: [...new Set([...(item.originals ?? []), kind])] }
+      : item));
   }
   function change<K extends keyof SermonInput>(key: K, value: SermonInput[K]) { setData(old => ({ ...old, [key]: value })); setDirty(true); }
   function save(state: "draft" | "ready") { setSaving(true); setMessage(null); startTransition(async () => {
@@ -106,7 +117,7 @@ export function SermonManager({ initial, today, loadError = false, worshipDate, 
           <PencilLine size={16} aria-hidden />{t("sermonResume")}{data.title && " · " + data.title}
         </button>}
         <SermonLibrary list={list} query={query} onQuery={setQuery} onOpen={open}
-          pending={pending} selectedId={selected?.id} loadError={loadError && !list.length} />
+          pending={pending} selectedId={selected?.id} pdfLoadError={pdfLoadError} loadError={loadError && !list.length} />
       </div>
     </PageView>
     <PageView view="sermon-editor">
@@ -118,14 +129,19 @@ export function SermonManager({ initial, today, loadError = false, worshipDate, 
     {uploadPair ? <SermonPairForm key={importSession} initial={data} pending={pending}
       onDirty={() => { setDirty(true); setMessage(null); }}
       manual={value => { setData(value); setUploadPair(false); }}
-      submit={(pair, report) => {
+      submit={(pair, originals, report) => {
         if (submitting.current) return;
         submitting.current = true;
         startTransition(async () => {
           try {
             const result = await submitSermonPair(pair);
-            if (result.saved) remember(result.saved);
-            if (result.error) return report(result.error, Boolean(result.saved));
+            const saved = result.saved;
+            if (saved) remember(saved);
+            if (result.error) return report(result.error, Boolean(saved));
+            if (saved && (originals.manuscript || originals.group)) {
+              try { await archiveOriginals(saved, originals, kind => markStored(saved, kind)); }
+              catch { return report("pdfArchiveFailed", true); }
+            }
             setDirty(false);
             setMessage("pairDone");
             setImportSession(old => old + 1);
@@ -134,6 +150,7 @@ export function SermonManager({ initial, today, loadError = false, worshipDate, 
           finally { submitting.current = false; }
         });
       }} /> : <>
+    {selected?.state === "ready" && !dirty && <AttachOriginals key={selected.id + ":" + selected.version} sermon={selected} disabled={pending} onStored={kind => markStored(selected, kind)} />}
     <p className="editor-notice" lang={locale}>{t("sermonEditorNotice")}</p>
     <EditableForm key={selected?.id ?? "new"} initiallyEditing={!selected} busy={pending} className="management-form" onInvalidCapture={event => {
       const field = event.target as HTMLInputElement;

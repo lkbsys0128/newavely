@@ -746,7 +746,7 @@ test("group management uses active member choices and supports audited delete", 
 
 test("group picker defaults to the viewer's visible group and keeps shared counts and details available", () => {
   assert.match(dashboardSource, /visibleGroups\.find\(\(group\) => group.id === selectedGroupId\)\s*\?\? \(user.role === "staff" && currentMember .*group.leaderMemberId === currentMember.id.*\s*\?\? visibleGroups\.find\(\(group\) => group.id === currentMember\?\.groupId\)\s*\?\? visibleGroups\[0\]/);
-  assert.match(dashboardSource, /<GroupWorkspace\s+groups=\{visibleGroups\}\s+members=\{groupLeaderOptions\}/);
+  assert.match(dashboardSource, /<GroupWorkspace\s+groups=\{visibleGroups\}\s+members=\{groupLeaderOptions\.filter\(member => !isStatsExcludedMember\(member\)\)\}/);
   assert.match(dashboardSource, /groupStats\?\.groups \?\? \[\][\s\S]*memberCounts\.set\(group.id, group.memberCount\)/);
   assert.match(dashboardSource, /groupDialog === "create" && canManageGroups/);
   assert.match(dashboardSource, /groupDialog === "unassigned" && !isMemberView/);
@@ -844,7 +844,7 @@ test("ministry labels are displayed while administrator team assignments use a s
   assert.match(memberDetailSource, /getMemberMinistryValues\(member\.customFields\)/);
   assert.match(memberDetailSource, /MemberMinistrySummary/);
   assert.doesNotMatch(dashboardSource + memberDetailSource + actionsSource, /custom_ministries/);
-  assert.match(actionsSource, /\["profile_avatar", "ministries", "ministry_1", "ministry_2"\]\.includes\(fieldKey\)/);
+  assert.match(actionsSource, /\["profile_avatar", "ministries", "ministry_1", "ministry_2", "test_account", "ministry_account"\]\.includes\(fieldKey\)/);
   assert.match(memberPage, /teamAssignmentPanel=\{hasPermission\(readyData\.user\.role, "roles:manage"\)/);
   assert.match(teamForm, /name="team" value=\{team\}/);
   assert.match(assignmentAction, /rpc\("set_worship_team_assignments"/);
@@ -962,14 +962,12 @@ test("new member creation defaults to member role for non-role managers", () => 
 });
 
 test("admins can flag test accounts and shared stats exclude them", () => {
-  assert.match(actionsSource, /const isTestAccount = canManageRoles && formData\.get\("isTestAccount"\) === "on"/);
-  assert.match(actionsSource, /test_account: true/);
-  assert.match(dashboardSource, /name="isTestAccount"/);
-  assert.match(dashboardSource, /t\("uiExclude"\)/);
+  assert.match(actionsSource, /if \(!canManageRoles\) return \{\};/);
+  assert.match(actionsSource, /test_account: kind === "test"/);
+  assert.match(actionsSource, /ministry_account: kind === "ministry"/);
+  assert.match(dashboardSource, /<AccountKindField fields=\{selectedMember.customFields\}/);
   assert.match(dashboardSource, /t\("uiApproveTest"\)/);
-  assert.doesNotMatch(dashboardSource, /테스트 계정으로 등록하고 모든 통계에서 제외/);
-  assert.match(memberDetailSource, /name="isTestAccount"/);
-  assert.match(memberDetailSource, /member\.customFields\.test_account === true/);
+  assert.match(memberDetailSource, /<AccountKindField fields=\{member.customFields\}/);
   assert.match(dashboardSource, /!isStatsExcludedMember\(member\)/);
   assert.match(appPageDataSource, /!isStatsExcludedMember\(member\)/);
 });

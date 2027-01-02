@@ -108,6 +108,52 @@ test("the prayer editor writes through the versioned bulletin RPC and the cue re
     assert.equal((await draft()).draft_content.sections[0].rows.filter(row=>row.title==="기도").length,1);
     await login(ops);
     assert.equal(await cueName(),"이예시 집사");
+
+    // The new roster is live even with conflicting draft and published names.
+    // Use real exchange RPCs so pending and approved swaps exercise the same lookup.
+    const unlinked = crypto.randomUUID();
+    const outsider = crypto.randomUUID();
+    await db.exec("reset role; update app_private.space_policy set enabled=true");
+    await db.query("insert into members(id,name,role,status) values($1,'명단참여','member','active')",[unlinked]);
+    await db.query("insert into auth.users(id) values($1)",[outsider]);
+    await db.query("insert into members(id,auth_user_id,name,role,status) values($1,$1,'외부','member','active')",[outsider]);
+    await db.query("update members set name=case when id=$1 then '첫담당' else '교환담당' end where id in ($1,$2)",[ops,admin]);
+    for (const role of ["anon","authenticated","service_role"]) {
+      assert.equal(await value("has_function_privilege($1,'app_private.worship_prayer_rotation(date)','execute')",[role]),false);
+      assert.equal(await value("has_function_privilege($1,'public.read_worship_cue(date)','execute')",[role]),role==="authenticated");
+    }
+    await login(admin);
+    const before = await draft();
+    const boardName = async () => (await value("worship_week($1)",[day])).rosterPrayer;
+    await value("save_rotation('prayer',0,$1,$2,true)",[day,[ops,admin,unlinked]]);
+    assert.equal(await boardName(),"첫담당");
+    assert.equal(await cueName(),"첫담당");
+    assert.equal((await value("read_worship_cue($1::date-7)",[day])).rosterPrayer,undefined);
+    await assert.rejects(value("read_worship_cue($1::date+7)",[day]),/week_locked/);
+    await login(outsider);
+    await assert.rejects(value("read_worship_cue($1)",[day]),/forbidden/);
+    await login(ops);
+    assert.equal(await cueName(),"첫담당");
+    assert.equal(await boardName(),undefined);
+    const cue = await value("read_worship_cue($1)",[day]);
+    assert.doesNotMatch(JSON.stringify(cue),/교환담당|명단참여|김예시/);
+    await value("request_rotation_exchange('prayer',1,$1,$1::date+7,true)",[day]);
+    await login(admin);
+    assert.equal(await cueName(),"첫담당");
+    await value("review_rotation_exchange('prayer',1,(member_rotations()#>>'{lists,0,requests,0,id}')::uuid,'approve')");
+    assert.equal(await cueName(),"교환담당");
+    assert.equal(await boardName(),"교환담당");
+    await db.exec("reset role; insert into app_private.worship_early_openings(sunday) values(app_private.duty_sunday()+7)");
+    await login(admin);
+    assert.equal((await value("read_worship_cue($1::date+7)",[day])).rosterPrayer,"첫담당");
+    await value("save_rotation('prayer',2,$1,$2,true)",[day,[unlinked,admin]]);
+    assert.equal(await cueName(),"명단참여");
+    await db.exec("reset role");
+    await db.query("update members set status='new' where id=$1",[unlinked]);
+    await login(admin);
+    assert.equal(await boardName(),"");
+    assert.equal(await cueName(),undefined);
+    assert.deepEqual(await draft(),before);
   } finally { await db.close(); }
 });
 

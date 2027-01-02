@@ -62,7 +62,7 @@ Newavely는 Community Church of Seattle · Newave 공동체 운영을 위한 내
 
 - 성도 경험은 [docs/member-experience.md](docs/member-experience.md) 및 075 참조. `/space`, `/community`, 주보 개인노트는 앱·DB 별도 활성화가 필요합니다. 개인 본문은 공개 주보·기도회·SSR·로그·브라우저 영속 저장에 넣지 않습니다. 순장 행정 출석은 기도제목 읽기 권한이 아닙니다. `test/member-experience.test.mjs`와 `test/member-space-api.test.mjs`로 변경을 검증합니다.
 
-- `/sermons`: 등록된 owner/admin 또는 개별 sermons 권한으로 설교 작성. `068_sermon_materials.sql`의 비공개 원본·버전 이력과 감사 RPC를 사용합니다. 설교 원고와 순장 나눔자료 확인·제출(각각 PDF 또는 텍스트 붙여넣기)은 열린 주일에만 기존 110 동기화 RPC로 설교·본문·한영 나눔을 초안에 반영합니다. 수동 수정 충돌 시 중단하고, 공개본 변경이나 일반 주보 권한 부여는 금지합니다. 영문 설교는 `agent/newavely-english-sermon/SKILL.md`, 나눔은 `agent/newavely-group-sharing/SKILL.md`만 사용합니다. 광고 생성만 기존 주보 스킬과 12/6 참조를 읽습니다. `BULLETIN_AI_ENABLED`는 Preview 연결 검증 전 활성화하지 않습니다. 자세한 흐름은 `docs/sermon-bulletin-workflow.md`를 따릅니다.
+- `/sermons`: 등록된 owner/admin 또는 개별 sermons 권한으로 설교 작성. `068_sermon_materials.sql`의 비공개 원본·버전 이력과 감사 RPC를 사용합니다. 설교 원고와 순장 나눔자료 확인·제출(각각 PDF 또는 텍스트 붙여넣기)은 열린 주일에만 기존 110 동기화 RPC로 설교·본문·한영 나눔을 초안에 반영합니다. 수동 수정 충돌 시 중단하고, 공개본 변경이나 일반 주보 권한 부여는 금지합니다. 영문 설교는 `agent/newavely-english-sermon/SKILL.md`, 나눔은 `agent/newavely-group-sharing/SKILL.md`만 사용합니다. 주보 광고 문구는 `agent/newavely-bulletin-announcements/SKILL.md`만 사용합니다. 전체 주보 편집 지침과 사회자 대본 스킬은 광고 문구 생성에 넣지 않습니다. `BULLETIN_AI_ENABLED`는 Preview 연결 검증 전 활성화하지 않습니다. 자세한 흐름은 `docs/sermon-bulletin-workflow.md`를 따릅니다.
 
 - 웹형 주보는 `065_web_bulletins.sql`의 `content` 공개 스냅샷과 `draft_content` 관리자 초안을 분리합니다. `save_web_bulletin`만 저장하며 게시 전 초안은 공개 RPC에 포함하지 않습니다. 숨긴 영역은 공개 응답에서도 제거합니다. `bulletin-assets`는 비공개이며 `/api/bulletin-image`는 사용자 RLS로 최신 공개 이미지 또는 관리자 접근만 허용합니다. 기존 이미지형 주보는 계속 지원합니다.
 
@@ -197,12 +197,9 @@ git pull
 git checkout -b feature/short-description
 ```
 
-작업 후:
+작업 중에는 아래 검증 기준에 따라 확인합니다. 커밋 전에는 `git status --short`와 `git diff --check`로 범위와 공백을 확인하고, 스테이징했다면 `git diff --cached --check`도 실행합니다. 게시할 때는 관련 파일만 선택합니다.
 
 ```bash
-npm run typecheck
-npm test
-npm run build
 git add ...
 git commit -m "Short imperative message"
 git push -u origin feature/short-description
@@ -230,18 +227,23 @@ gh pr create
 - 출석 명단은 현재 멤버의 순 배정을 사용합니다. `명단 새로고침`은 서버 데이터를 다시 읽으며 기존 출석/사유 기록을 삭제하거나 초기화하지 않습니다.
 - 출석 명단/서버 통계는 `member-filters.ts`의 `isAttendanceRosterMember`를 공유합니다. `active`, `care`, 그리고 순에 배정된 `new` 멤버를 포함하며 비활성/테스트/병합 멤버는 제외합니다. 기존 출석 기록 유무로 명단을 제한하면 안 됩니다.
 
-작은 변경이라도 최소 아래를 확인합니다.
+### 변경 범위에 맞춰 검증하기
 
-```bash
-npm run typecheck
-npm test
-```
+- 먼저 `node scripts/validation-plan.mjs`로 작업 트리의 권장 검사를 확인합니다. 스테이징한 파일과 추적 전 파일도 포함합니다. `--run`을 붙이면 표시된 검사를 실행하고 성공 로그를 요약합니다. 이미 커밋한 브랜치는 `node scripts/validation-plan.mjs --base "$(git merge-base origin/main HEAD)"`로 누적 변경을 확인합니다.
+- 디자인을 반복해서 다듬을 때는 바뀐 화면과 조작부터 확인합니다. 디자인이 정리되면 관련 자동 검사를 한 번 실행합니다. 같은 파일 내용과 환경에서 통과한 검사는 반복하지 않습니다. 실패 시 해당 검사부터 다시 실행합니다.
+- 변경 범위가 여러 곳이면 필요한 검사를 합칩니다. 아래 예시는 `scripts/validation-plan.mjs`의 명시적 목록에 해당할 때만 적용합니다. 분류가 실제 변경보다 좁으면 더 넓게 확인합니다.
 
-라우트, cron, build 영향이 있는 변경이면:
+| 변경 | 기본 검증 |
+|---|---|
+| 문서 또는 개별 테스트 | 문서 관련 검사 또는 변경된 테스트와 코드 린트 |
+| 홈·엽서·주보·광고의 등록된 화면 스타일 | 관련 회귀 테스트, 해당 화면의 모바일·데스크톱 접근성 및 레이아웃 |
+| 등록된 표시용 컴포넌트 | 위 화면 검사, 변경 코드 린트와 타입 검사 |
+| 등록된 공용 스타일·언어 파일 | 관련 테스트, 전체 화면 접근성, 빌드 및 Chrome 91 호환성 검사. TypeScript 변경 시 린트와 타입 검사도 포함 |
+| 로그인·권한·출석·개인정보 처리·저장·API·DB·라우팅·의존성·CI, 파일 삭제·이름 변경, 미등록 경로 또는 범위 불명 | 전체 검사와 위험에 맞는 별도 검증 |
 
-```bash
-npm run build
-```
+- 전체 검사는 린트, 타입, 전체 단위·통합 테스트, 빌드, 클라이언트 호환성, Chrome 접근성·화면 이동, 모바일 WebKit 복귀 검사를 포함합니다. 개발 중에는 해당 기능부터 검증하고, 최종 통합본은 로컬 또는 같은 내용의 GitHub 검사에서 전체 결과를 확인합니다. 운영 DB에는 테스트 데이터를 쓰지 않습니다.
+- GitHub Validate는 PR의 실제 병합 부모, main 푸시의 이전 커밋을 기준으로 선택합니다. PR 병합 기준 및 마이그레이션 검사는 항상 유지합니다. 전체 검사를 강제하려면 GitHub Actions의 Validate에서 Run workflow를 실행합니다.
+- 출력은 변경 부분과 실패 지점 위주로 확인합니다. 긴 로그는 저장소 밖에 두고 성공 시 결과와 건수만 보고합니다. 오류가 나면 관련 구간부터 읽습니다. 동일 문서·스크린샷을 반복해서 읽지 않고 CI는 완료 대기 또는 상태 전환 위주로 확인합니다.
 
 권한/visibility/통계 관련 변경이면 테스트를 추가하거나 기존 테스트를 업데이트합니다. 특히 모든 역할에서 공통 통계 수치가 달라지지 않는지 확인합니다.
 
@@ -352,7 +354,7 @@ DB migration을 추가하면:
 
 - 120~122 이후에는 Supabase 기본 권한에 의존하지 않습니다. 새 테이블은 RLS를 켜고 필요한 역할·열·명령만 명시합니다. 함수는 생성과 같은 트랜잭션에서 서명별로 PUBLIC, anon, authenticated, service_role 실행 권한을 회수한 뒤 실제 호출자만 허용합니다. public 스키마 기본값만으로 PostgreSQL 전역 PUBLIC EXECUTE가 제거되지는 않습니다.
 - 직접 SQL, 등록·비등록 사용자, 공개 주보·기도회·링크, 서버 전용 작업을 구분해서 테스트합니다. 역할 체험의 제한 정책이나 열 권한을 운영 수준으로 넓혀 차이를 없애지 마세요. 출석 보정은 일반 출석 명단 조회 권한이 아닙니다.
-- 운영 PR/머지는 Role Lab 동기화·승인 등록·DB 비교를 자동 실행하지 않습니다. 운영 CI는 마이그레이션 번호·이력·보호 구문·트랜잭션 경계 검사와 기존 테스트를 유지합니다. Role Lab 동기화가 별도 요청된 경우에만 main의 검증·운영 배포 성공 후 수동 Sync role lab 및 Database drift 비교 단계를 실행합니다. 예외는 양쪽 정의를 대조한 정확한 지문만 [검사 절차](docs/role-lab.md#database-drift)에 따라 검토합니다. 자동 재기준화·권한 복사·운영 SQL 자동 실행은 금지합니다.
+- 운영 PR/머지는 Role Lab 동기화·승인 등록·DB 비교를 자동 실행하지 않습니다. 운영 CI는 마이그레이션 번호·이력·보호 구문·트랜잭션 경계 검사를 유지하고, DB 변경 시 기존 테스트 전체를 실행합니다. Role Lab 동기화가 별도 요청된 경우에만 main의 검증·운영 배포 성공 후 수동 Sync role lab 및 Database drift 비교 단계를 실행합니다. 예외는 양쪽 정의를 대조한 정확한 지문만 [검사 절차](docs/role-lab.md#database-drift)에 따라 검토합니다. 자동 재기준화·권한 복사·운영 SQL 자동 실행은 금지합니다.
 - 137부터 `node scripts/migration-guard.mjs NNN_name.sql`로 생성하고 잠금·이력 검사 아래에만 본문을 추가합니다. `db/schema.sql`에는 검사 구문 없이 최종 스키마만 반영합니다.
 - 운영 적용 직전 같은 번호의 이력과 파일 해시를 확인합니다. 명시적 승인 후 Supabase `apply_migration`에 파일명(확장자 제외)과 파일 전체를 한 번만 보냅니다. 응답 불명·BUSY·ALREADY_APPLIED 시 재전송하지 말고 [재확인 절차](docs/role-lab.md#migration-replay-prevention)를 따릅니다. 이력 삭제, 보호 구문 제거, 본문만 실행은 금지합니다.
 - `README.md` migration 순서 반영

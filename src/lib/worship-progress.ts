@@ -21,6 +21,7 @@ export function worshipSlideFile(week: Week, step: "sermonSlides" | "adSlides"):
 
 export function worshipTaskProgress(week: Week, key: Step): Progress {
   const task = week.tasks[key];
+  if (key === "sermon" && week.sermon === "ready") return "done";
   if (key === "ads") return adsConfirmed(week) ? "done" : "review";
   if (key === "music") return task && isNativeWorshipMusic(task) ? task.state : "todo";
   if (key === "bulletin") return week.bulletin === "published" ? "done" : week.bulletin === "draft" ? "review" : "todo";

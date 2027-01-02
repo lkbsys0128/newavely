@@ -76,6 +76,7 @@ export function scriptRows(sections: AnnouncementImport["sections"]): Notice[] {
 export function needsReview(week: Week, key: Step) {
   const task = week.tasks[key];
   if (!task || task.state !== "done") return false;
+  if (key === "sermon" && week.sermon === "ready") return false;
   if (key === "music" && isNativeWorshipMusic(task)) return false;
   if (task.basis !== week.basis?.[key]) return true;
   if (key==="ads" && week.materials?.sheetError) return true;

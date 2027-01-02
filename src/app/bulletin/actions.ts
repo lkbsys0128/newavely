@@ -6,8 +6,6 @@ import { bulletinEditionTag } from "@/lib/supabase/cached-public-read";
 import { createClient } from "@/lib/supabase/server";
 import { bulletinBucket, bulletinImageType, bulletinMaxBytes, canManageBulletin, validBulletinDate } from "@/lib/bulletin";
 import { emptyBulletinContent, validBulletinContent } from "@/lib/bulletin-content";
-import { allAnnouncementRows, announcementSpreadsheetId, checkAnnouncementLinks, parseAnnouncementCells, type AnnouncementImport } from "@/lib/bulletin-announcements";
-import { readGoogleSheetTabCells } from "@/lib/google-sheets";
 import { readManagedAnnouncementSnapshot } from "@/lib/supabase/announcement-snapshot";
 import { isSunday, shiftWeek } from "@/lib/weekly-worship";
 import { upcomingSunday } from "@/lib/sermons";
@@ -34,34 +32,23 @@ export async function deleteBulletin(input: { date: string; version: number }): 
   } catch { return { ok: false, error: "failed" }; }
 }
 
-export async function loadBulletinAnnouncements(date?: string): Promise<{ data?: AnnouncementImport; sheetName?: string; fetchedAt?: string; message: string; awaitingApproval?: boolean }> {
+export async function loadBulletinAnnouncements(date: string) {
+  if (typeof date !== "string" || !isSunday(date)) return { error: "bulletinAdsSunday" } as const;
   try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return { message: "로그인이 필요합니다." };
+    if (!user) return { error: "bulletinAdsForbidden" } as const;
     const { data: member, error } = await supabase.from("members").select("role,status").eq("auth_user_id", user.id).maybeSingle();
-    if (error || (!canManageBulletin(member) && !(await readIndividualAccess(supabase)).includes("sheetSync"))) return { message: "광고 동기화 권한이 필요합니다." };
-    if (date && isSunday(date)) {
-      const managed = await readManagedAnnouncementSnapshot(date);
-      if (managed && !managed.approved) return { awaitingApproval: true, message: "이번 주 광고 확정을 기다리고 있습니다." };
-      if (managed?.approved) return { data: managed.parsed, fetchedAt: new Date().toISOString(), message: "확정 광고를 불러왔습니다." };
+    if (error || (!canManageBulletin(member) && !(await readIndividualAccess(supabase)).includes("sheetSync"))) {
+      return { error: "bulletinAdsForbidden" } as const;
     }
-    // Fixed server-owned spreadsheet and gid; never accept arbitrary sheet URLs from clients.
-    const sheet = await readGoogleSheetTabCells(announcementSpreadsheetId, 0);
-    let data: AnnouncementImport;
-    try { data = parseAnnouncementCells(sheet.cells); }
-    catch (error) { return { message: error instanceof Error ? error.message : "광고 형식을 확인해주세요." }; }
-    if (allAnnouncementRows(data).some(row => row.url)) {
-      try {
-        const archive = await readGoogleSheetTabCells(announcementSpreadsheetId, "지난 광고");
-        checkAnnouncementLinks(data, archive.cells);
-      } catch {
-        data.warnings.push("지난 광고와 링크를 대조하지 못했습니다. 링크를 직접 확인해 주세요. / Link history unavailable. Verify links manually.");
-      }
-    }
-    return { data, sheetName: sheet.sheetName, fetchedAt: new Date().toISOString(), message: "광고를 불러왔습니다." };
+    const approved = await readManagedAnnouncementSnapshot(date);
+    if (!approved) return { error: "bulletinAdsEmpty" } as const;
+    if (!approved.approved) return { error: "bulletinAdsPending" } as const;
+    if (!approved.parsed.sections.some(section => section.rows.length)) return { error: "bulletinAdsEmpty" } as const;
+    return { data: approved.parsed, digest: approved.digest } as const;
   } catch {
-    return { message: "시트를 읽지 못했습니다. Google 서비스 계정의 뷰어 권한과 서버 설정을 확인한 뒤 다시 시도해주세요." };
+    return { error: "bulletinSyncFailed" } as const;
   }
 }
 

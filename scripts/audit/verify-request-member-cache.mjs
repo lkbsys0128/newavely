@@ -176,6 +176,8 @@ async function sermonPageFixture(role, status, signedIn = true, date) {
     "@/lib/supabase/individual-access": { renderAccess: async () => [] },
     "@/lib/supabase/request-auth": { getRequestAuth: async () => ({ supabase: db.client, user: signedIn ? user : null }) },
     "@/components/sermon-manager": { SermonManager: "sermons-view" },
+    "@/components/sermon-downloads": { SermonDownloads: "sermon-downloads" },
+    "@/lib/supabase/worship-team-access": { myWorshipAccess: async () => ({ teams: [] }) },
     "next/navigation": { redirect: () => { throw new Error("synthetic-redirect"); } },
     "./actions": {
       listSermons: async () => { listCalls++; return { sermons: [], error: false }; },

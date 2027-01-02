@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { isNativeWorshipMusic } from "@/lib/worship-music";
 import { syncBulletinWorshipDraft } from "@/lib/bulletin-worship-sync-server";
+import { applyPublishedStyle } from "@/lib/worship-script-style";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { upcomingSunday } from "@/lib/sermons";
 import { seattleDate } from "@/lib/prayer-meetings";
@@ -46,7 +47,6 @@ export async function worshipAction(input: z.input<typeof request>): Promise<
     if (!user) return {error:"wwForbidden"};
     const checkAds = current && update?.state==="done" && (update.key==="ads" || usesAds(update.key));
     let materials, review;
-    let confirmedAds: Awaited<ReturnType<typeof effectiveAnnouncements>> | undefined;
     const publishing=update?.key==="script" && update.state==="done";
     if (publishing && (!current || !update.reviewed)) return {error:"mcReview"};
     if (update?.key==="script" && !publishing && update.state!=="review") return {error:"mcReview"};
@@ -68,7 +68,6 @@ export async function worshipAction(input: z.input<typeof request>): Promise<
         try { sheet=week.materials?.managedAds ? await effectiveAnnouncements(day) : await announcements(day); }
         catch (error) {return {error:sheetErrorLabel(error instanceof WorshipSheetError?error.issue:undefined)};}
         if (sheet.digest!==week.materials.digest || sheet.digest!==update?.digest) return {error:"wwSheetChanged"};
-        if (update?.key==="ads") confirmedAds=sheet;
         if (publishing) {
           const task=week.tasks.script;
           if (!task || task.revision!==update.revision || task.state!=="review" || task.script!==update.script) return {error:"wwConflict"};
@@ -96,8 +95,8 @@ export async function worshipAction(input: z.input<typeof request>): Promise<
     if (error?.message==="review_required") return {error:"mcReview"};
     if (error?.message==="check_ads") return {error:"wwCheckAds"};
     if (error || !data) return {error: error?.code==="42501" ? "wwForbidden" : error?.message==="changed" ? "wwConflict" : "wwError"};
-    const syncResult = confirmedAds ? await syncBulletinWorshipDraft(day, { ads: confirmedAds })
-      : update?.key === "sermon" && update.state === "done" ? await syncBulletinWorshipDraft(day, { only: "sermon" })
+    // Only approval in the announcement workspace syncs notices to the bulletin.
+    const syncResult = update?.key === "sermon" && update.state === "done" ? await syncBulletinWorshipDraft(day, { only: "sermon" })
       : undefined;
     const syncDeferred = syncResult && ("error" in syncResult
       ? syncResult.error === "unavailable" || syncResult.error === "stale" : syncResult.view.adsUnavailable);
@@ -245,6 +244,7 @@ export async function hostDraft(day:string,digest:string,input:Host,scope:Scope,
               latest.tasks.script?.revision!==expectedRevision) return {error:"wwChanged"} as const;
           return {week:latest};
         }
+        const styleWeeks=await applyPublishedStyle(supabase,day,plan);
         const reply=await generateWorshipScript(plan.input);
         let current=await checkCurrent();
         if ("error" in current) return current;
@@ -275,9 +275,9 @@ export async function hostDraft(day:string,digest:string,input:Host,scope:Scope,
             assignee:task?.assignee ?? "",note:task?.note ?? "",basis:host.source,
           }});
           if ("error" in saved) return saved;
-          return {...result,week:saved.week,overwritten:true as const};
+          return {...result,styleWeeks,week:saved.week,overwritten:true as const};
         }
-        return revision===undefined ? result : {...result,week:withLinks(latest)};
+        return revision===undefined ? result : {...result,styleWeeks,week:withLinks(latest)};
       } catch (error) {
         return typeof error==="object" && error && "message" in error && error.message==="not_configured" ?
           {error:"mcAiUnavailable"} as const : {error:"mcAiFailed"} as const;

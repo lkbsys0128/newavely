@@ -24,7 +24,7 @@ export function editAnnouncementLink(content: BulletinContent, row: BulletinRow,
   row.url = url;
 }
 
-export const isSheetAnnouncement = (row: BulletinRow) => /^(?:sheet-|worship-ad-)/.test(row.id);
+export const isSheetAnnouncement = (row: BulletinRow) => /^(?:sheet-|worship-ad-|announcement-\d+(?:-\d+)?$)/.test(row.id);
 
 export function resetCopiedSheetLinks(copy: BulletinContent) {
   for (const row of copy.sections[1].rows) {

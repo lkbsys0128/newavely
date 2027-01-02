@@ -65,8 +65,8 @@
 }
 .workspace .resume { text-align: start; margin-bottom: 12px; background: var(--surface); }
 .workspace .resume svg { flex: none; }
-.workspace :is(.create, .back, .resume, .featured, .entry):not(:disabled):active { transform: none; }
-.workspace :is(.create, .back, .resume, .featured, .entry)::after { content: none; }
+.workspace :is(.create, .back, .resume, .editSermon):not(:disabled):active { transform: none; }
+.workspace :is(.create, .back, .resume, .editSermon)::after { content: none; }
 .library { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
 .search { display: flex; align-items: center; position: relative; color: var(--secondary-ink); }
 .search svg { position: absolute; inset-inline-start: 13px; pointer-events: none; }
@@ -78,24 +78,22 @@
 .search input:focus-visible { outline: 2px solid var(--interaction-border); outline-offset: 2px; }
 .library :is(.entry, .featured) {
   display: grid; width: 100%; min-width: 0; align-items: center; text-align: start;
-  color: var(--ink); border: none; line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere;
+  color: var(--ink); line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere;
 }
 .library .featured {
-  position: relative; isolation: isolate; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 12px;
+  position: relative; isolation: isolate; grid-template-columns: minmax(0, 1fr); gap: 6px;
   background: var(--soft); padding: 18px 20px; border-radius: 8px;
 }
 .featured :global(.wave-line) {
-  position: absolute; width: min(64%, 340px); right: -8%; bottom: -4px; margin: 0; z-index: -1;
-  color: var(--highlight-ink); mask-image: linear-gradient(to right, transparent, currentColor 72%);
+  position: absolute; width: min(64%, 340px); right: 0; bottom: 24%; pointer-events: none; margin: 0; z-index: -1;
+  color: var(--highlight-ink); opacity: .5; mask-image: linear-gradient(to right, transparent, currentColor 72%);
 }
 .featured :global(.wave-line) path { stroke-width: 2; }
 .featuredMeta, .featuredMeta time, .meta, .status { display: flex; align-items: center; }
-.featuredMeta { grid-column: 1 / -1; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.featuredMeta { grid-column: 1 / -1; justify-content: space-between; gap: 4px 8px; flex-wrap: wrap; }
 .featuredMeta time { gap: 8px; color: var(--highlight-ink); font-size: .8125rem; }
 .library strong { text-wrap: balance; }
 .featured strong { font-size: clamp(1.2rem, 3vw, 1.5rem); line-height: 1.4; }
-.featured .arrow { grid-column: 2; grid-row: 2 / 4; color: var(--highlight-ink); }
-.featured .byline { grid-column: 1; }
 .byline { font-size: var(--ui-meta-size); color: var(--secondary-ink); font-weight: 400; }
 .status { flex: none; gap: 5px; font-size: .75rem; color: var(--highlight-ink); }
 .status[data-state="ready"] { color: var(--accent-3); }
@@ -111,19 +109,41 @@
 .details { display: grid; gap: 4px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
 .details strong { font-size: 1rem; }
 .meta { gap: 4px 12px; flex-wrap: wrap; }
-.arrow { color: var(--muted); }
+.library .editSermon {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 44px; min-width: 44px; padding: 8px; font-size: .8125rem; line-height: 1.4;
+  background: transparent; border: 0; border-radius: var(--radius-control); color: var(--secondary-ink);
+}
+.editSermon svg, .noOriginals svg { flex: none; }
+.libraryFiles, .noOriginals { grid-column: 1 / -1; min-width: 0; }
+.libraryFiles { display: flex; flex-wrap: wrap; gap: 8px; }
+.libraryFiles .originalAction button {
+  width: 100%; padding: 10px 12px; font-size: .875rem; gap: 6px;
+  background: var(--bg); border: 1px solid var(--line-strong);
+}
+.libraryFiles .originalAction button:enabled:hover { background: var(--interaction-hover); }
+.featured .libraryFiles, .featured .noOriginals { margin-top: 10px; }
+.noOriginals { display: flex; align-items: center; gap: 6px; font-size: .8125rem; color: var(--muted); }
+.library :is(.editSermon, .originalAction button):focus-visible {
+  outline: 2px solid var(--interaction-border); outline-offset: 2px;
+}
+@media (max-width: 599px) {
+  .libraryFiles .originalAction { flex: 1 1 auto; width: auto; }
+}
+@media (min-width: 600px) {
+  .entry :is(.libraryFiles, .noOriginals) { grid-column: 2 / -1; }
+}
 .library .entry[aria-current="true"] { background: var(--interaction-selected); color: var(--interaction-ink); }
 .library .featured[aria-current="true"] { background: var(--soft-strong); }
 .empty { margin: 0; padding: 24px 12px; text-align: center; color: var(--secondary-ink); line-height: 1.6; }
 @media (hover: hover) {
-  .workspace :is(.entry, .resume, .back):hover:not(:disabled) { background: var(--interaction-hover); }
+  .workspace :is(.editSermon, .resume, .back):hover:not(:disabled) { background: var(--interaction-hover); }
   .workspace .create:hover:not(:disabled) { background: var(--interaction-solid-hover); }
-  .library .featured:hover:not(:disabled) { background: var(--soft-strong); }
 }
 @media (min-width: 600px) {
   .library .featured { padding: 24px 28px; }
   .entry .details { grid-template-columns: minmax(0, 1fr) 40%; align-items: center; gap: 16px; }
-  .meta { justify-content: space-between; }
+  .entry .meta { justify-content: space-between; }
   .entry .byline { flex: 1; min-width: 0; }
 }
 @media (max-width: 360px) {
@@ -154,4 +174,23 @@
   .section { gap: 12px; }
   .actions > button { flex: 1 1 auto; }
   .accessRow { grid-template-columns: 1fr; gap: 4px; }
+}
+
+.originalRow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 20px 8px; overflow-wrap: anywhere; }
+.originalRow time { color: var(--highlight-ink); font-size: .875rem; font-weight: var(--font-weight-ui); }
+.originalRow h2 { margin: 0; font-size: 1.15rem; line-height: 1.45; }
+.originalActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.originalAction { min-width: 0; }
+.originalAction button {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 46px; padding: 10px 14px; max-width: 100%; white-space: normal;
+  color: var(--highlight-ink); background: var(--interaction-selected); border: 0;
+  border-radius: var(--radius-control); font: inherit; font-weight: var(--font-weight-ui);
+  font-size: .9375rem; overflow-wrap: anywhere; cursor: pointer;
+}
+.originalAction button:enabled:hover { background: var(--interaction-hover); }
+.originalAction svg { flex: none; }
+.originalAction small { display: block; color: var(--danger); margin-top: 6px; }
+@media (max-width: 460px) {
+  .originalAction, .originalAction button { width: 100%; }
 }

@@ -1,3 +1,4 @@
+import { teamPdfKinds } from "./sermon-originals";
 import type { Duty } from "./worship-duties";
 import type { IndividualKey } from "./permission-center";
 import type { MessageKey } from "./i18n";
@@ -70,7 +71,7 @@ export function getVisibleNavItems(role: Role | null, access: readonly Individua
     }
     if (item.href === "/worship" && (role === "leader" || access.some(key =>
       ["ministryLead","sermons","bulletin","publish","sheetSync"].includes(key)))) return [item];
-    if (item.href === "/sermons" && access.includes("sermons")) return [item];
+    if (item.href === "/sermons" && (access.includes("sermons") || teamPdfKinds(assignedTeams).length)) return [item];
     if (item.href === "/attendance" && (access.includes("attendanceCheck") || access.includes("attendanceManage"))) return [item];
     if (item.href === "/new-family" && access.includes("newFamily")) return [item];
     if (!item.requiredPermission || hasPermission(role, item.requiredPermission)) return [item];

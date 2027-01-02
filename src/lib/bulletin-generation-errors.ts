@@ -1,5 +1,5 @@
 export const generationErrorMessages = {
-  sheet_failed: "bulletinAiSheetFailed", input_too_large: "bulletinAiTooLarge",
+  announcements_changed: "bulletinAdsChanged", announcements_empty: "bulletinAdsEmpty", input_too_large: "bulletinAiTooLarge",
   rate_limit: "bulletinAiRateLimit", quota: "bulletinAiQuota", running: "bulletinAiRunning",
   timeout: "bulletinAiTimeout", provider_error: "bulletinAiProvider", not_configured: "sermonAiUnavailable",
   invalid_output: "bulletinAiInvalid", incomplete_output: "bulletinAiIncomplete",

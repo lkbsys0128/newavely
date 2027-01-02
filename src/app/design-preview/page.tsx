@@ -4,7 +4,10 @@ import { localeCookie, parseLocale } from "@/lib/i18n";
 import { addLeaderGroups, assignMembers, prepareDraft, type YearState } from "@/lib/group-years";
 import { PastoralOverview } from "../pastoral/pastoral-overview";
 import { YearPlanner } from "../groups/years/year-planner";
-import { GuestCover } from "@/components/member-space/navigation";
+import { ChevronRight } from "lucide-react";
+import { LocalizedText } from "@/components/language-provider";
+import { spaceEnabled } from "@/lib/supabase/member-space";
+import { BottomNav, GuestCover } from "@/components/member-space/navigation";
 import { AuditLogPageContent } from "@/components/audit-log";
 import { OnboardingPanel } from "@/components/onboarding-panel";
 import { SpacePage } from "@/components/member-space/pages";
@@ -34,6 +37,7 @@ import { PrayerEntryLinks } from "@/components/prayer-entry-links";
 import { MemberAttendanceRates } from "@/components/member-attendance-rates";
 import { UnregisteredAccounts } from "@/components/unregistered-accounts";
 import { decemberBulletin } from "./december-bulletin";
+import { SermonDownloads } from "@/components/sermon-downloads";
 import { SermonManager } from "@/components/sermon-manager";
 import { RoleViewInspector } from "@/components/role-view-inspector";
 import { PermissionCenter } from "@/components/permission-center";
@@ -198,10 +202,22 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
   if (view === "permissions") {
     const user = { id: "fixture-admin", name: "미리보기", role: state === "member" ? "member" : "admin", email: "preview@example.test" } as const;
     return <main className="main-content management-content"><PermissionCenter
-      me={user} members={sampleMembers.map((member) => ({ id: member.id, name: member.displayName, role: member.role, groupName: member.groupName }))}
+      linkCount={state === "accounts" ? 1 : 0} me={user} members={sampleMembers.map((member) => ({ id: member.id, name: member.displayName, role: member.role, groupName: member.groupName }))}
       requests={[]} counts={roles.map((role) => ({ role, count: sampleMembers.filter((member) => member.role === role).length }))}
       unavailable={state === "error"} inspector={null} accounts={user.role === "admin" ? <PermissionAccounts
-        user={user} members={sampleMembers} groups={sampleGroups} unregistered={null} /> : null} /></main>;
+        user={user} members={sampleMembers} groups={sampleGroups} unregistered={null}
+        memberLinkRequests={state === "accounts" ? [{
+          id: "demo", requesterMemberId: "pending-team", requesterName: "찬양팀", requesterEmail: "music@example.test",
+          requesterStatus: "new", targetMemberId: null, targetName: "", targetEmail: "", status: "pending",
+          note: "찬양팀 전용 계정", createdAt: "2027-01-01T10:00:00Z", resolvedAt: null,
+        }] : []} /> : null} /></main>;
+  }
+  if (view === "sermons" && (state === "groups" || state === "service" || state === "both")) {
+    const kinds = state === "groups" ? ["group" as const] : state === "service" ? ["manuscript" as const] : ["group" as const, "manuscript" as const];
+    const files = ["2027-01-03", "2026-12-27"].flatMap(day => kinds.map(kind => ({
+      id: "sample-" + day, version: 1, day, kind, title: "말씀을 따라 함께 걷는 새로운 한 해", preacher: "김예시 목사",
+    })));
+    return <main className="main-content"><SermonDownloads files={files} kinds={kinds} /></main>;
   }
   if (view === "sermons") {
     const samples = [
@@ -373,6 +389,17 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
         createdAt:"2026-12-06T00:00:00Z",updatedAt:"2026-12-10T00:00:00Z",
       }))}/>
   </main>;
+  if (view === "members" && state === "owner") return <>
+    <div className="nav-current-location">
+      <span><LocalizedText id="navOperations" /></span><ChevronRight size={14} aria-hidden />
+      <span aria-current="page"><LocalizedText id="uiMembers" /></span>
+    </div>
+    <main className="main-content management-content">
+      <MembersManager user={{ id: "design-preview", name: "김하늘", email: "preview@example.test", role: "owner" }}
+        members={sampleMembers} groups={sampleGroups} attendanceEvents={[]} />
+    </main>
+    {!spaceEnabled && <BottomNav />}
+  </>;
   const views = { members: MembersManager, "new-family": NewFamilyPageContent };
   const Preview = view && Object.hasOwn(views, view) ? views[view as keyof typeof views] : PreviewOverview;
 
@@ -380,7 +407,11 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     <main className="main-content">
       <Preview
         user={{ id: "design-preview", name: view === "new-family" ? "Alex" : "미리보기", email: "preview@example.com", role: "admin" }}
-        members={state === "participation" ? sampleMembers.map(member => ({ ...member, participationHistory: [] })) : sampleMembers}
+        members={state === "accounts" ? [
+          { ...sampleMembers[0], name: "찬양팀", displayName: "찬양팀", email: "music@example.test", authUserId: "demo-music", role: "member", groupName: "", groupId: null, customFields: { ministry_account: true } },
+          { ...sampleMembers[1], name: "역할 체험", displayName: "역할 체험", email: "demo@example.test", authUserId: "demo-test", groupName: "", groupId: null, customFields: { test_account: true } },
+          ...sampleMembers.slice(2),
+        ] : state === "participation" ? sampleMembers.map(member => ({ ...member, participationHistory: [] })) : sampleMembers}
         groups={sampleGroups}
         attendanceEvents={[]}
         memberStatusMessages={state === "timestamp-hydration" ? [{
@@ -391,7 +422,13 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
         newFamilyApplicants={view === "new-family" ? [{
           id: "preview-applicant", sourceRowNumber: 2, submittedAt: "2026-12-06T00:00:00Z", name: "Jamie",
           email: "preview@example.test", phone: "", groupInterest: "청년부", expectedGroup: "", memo: "모바일 화면 검증용 가상 항목",
-          status: "new", sourceData: {}, convertedMemberId: null, convertedAt: null,
+          status: state === "registered-assignment" || state === "registered-assigned" ? "completed" : "new",
+          sourceData: {},
+          convertedMemberId: state === "registered-assignment" || state === "registered-assigned" ? "preview-registered-member" : null,
+          convertedAt: state === "registered-assignment" || state === "registered-assigned" ? "2026-12-10T00:00:00Z" : null,
+          registeredMember: state === "registered-assignment" || state === "registered-assigned"
+            ? { role: "member", status: state === "registered-assigned" ? "active" : "new", groupId: state === "registered-assigned" ? sampleGroups[0].id : null }
+            : null,
           lastSyncedAt: "2026-12-10T00:00:00Z", createdAt: "2026-12-06T00:00:00Z", updatedAt: "2026-12-10T00:00:00Z",
         }] : []}
       />

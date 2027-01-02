@@ -124,17 +124,17 @@ export function WebBulletinEditor({ manager = true, publishable = manager, sync 
   }} />;
   return <section className={editorStyles.editor} data-pwa-blocked="true">
     <header data-help-row className={editorStyles.header} lang={locale}><div><h1>{t(copy || !bulletin ? "bulletinEditorNew" : "bulletinEditorTitle")}<TitleHelp /></h1><div className={editorStyles.editionStatus}><time dateTime={date}>{date.replaceAll("-", ". ")}</time><span data-published={!creating && !!bulletin?.published}>{!creating && bulletin?.published ? (locale === "ko" ? "게시됨" : "Published") : t("bulletinDraft")}</span>{!creating && bulletin?.published && bulletin?.draft_content && <span>{t("bulletinDraft")}</span>}{modified && <span>{locale === "ko" ? "미저장 변경" : "Unsaved changes"}</span>}</div></div><div className={editorStyles.tools}>
-      <button type="button" aria-label={t(preview ? "edit" : "bulletinEditorPreview")} title={t(preview ? "edit" : "bulletinEditorPreview")} aria-pressed={preview} onClick={() => setPreview(!preview)}>{preview ? <Pencil size={19} /> : <Eye size={19} />}</button>
+      <button type="button" aria-label={t(preview ? "edit" : "bulletinEditorPreview")} title={t(preview ? "edit" : "bulletinEditorPreview")} aria-pressed={preview} disabled={generating} onClick={() => setPreview(!preview)}>{preview ? <Pencil size={19} /> : <Eye size={19} />}</button>
       <button type="button" aria-label={t("close")} title={t("close")} disabled={pending} onClick={() => { if (confirm(t("bulletinEditorCloseConfirm"))) onClose(); }}><X size={20} /></button></div></header>
     {!preview ? <p className={editorStyles.notice} lang={locale}>{t("bulletinEditorDraftNotice")}</p> : null}
     <EditorFeedback pending={savePending} message={actionNotice(message, t)} tone={saveError ? "error" : "info"} />
-    {preview ? <WebBulletinDocument title={title} date={date} content={content} links={links} linksError={linksError} /> : <fieldset className={`management-form web-bulletin-fields ${editorStyles.fields}`} disabled={pending}>
-      <EditorSectionNav label={t("bulletinEditorSections")} value={String(activeSection)} onChange={value => setActiveSection(Number(value))} disabled={pending}
+    {preview ? <WebBulletinDocument sermonPreview title={title} date={date} content={content} links={links} linksError={linksError} /> : <fieldset className={`management-form web-bulletin-fields ${editorStyles.fields}`} disabled={pending}>
+      <EditorSectionNav label={t("bulletinEditorSections")} value={String(activeSection)} onChange={value => setActiveSection(Number(value))} disabled={pending || generating}
         sections={sectionLabels.map((label, index) => ({ id: String(index - 1), label, count: index > 0 ? content.sections[index - 1].rows.length : undefined }))} />
       <TabTransition active={String(activeSection)} ids={sectionLabels.map((_, index) => String(index - 1))} onChange={value => setActiveSection(Number(value))} disabled={pending || generating} spaced>
       <div className={editorStyles.sectionHeader}><h2>{sectionLabels[activeSection + 1]}</h2><div className={editorStyles.languages} role="group" aria-label={t("bulletinEditLanguage")}>
-        <button type="button" aria-pressed={!editingEnglish} onClick={() => setEditingEnglish(false)}>{t("uiKorean")}</button><span aria-hidden="true">/</span>
-        <button type="button" aria-pressed={editingEnglish} onClick={() => setEditingEnglish(true)}>English</button>
+        <button type="button" aria-pressed={!editingEnglish} disabled={generating} onClick={() => setEditingEnglish(false)}>{t("uiKorean")}</button><span aria-hidden="true">/</span>
+        <button type="button" aria-pressed={editingEnglish} disabled={generating} onClick={() => setEditingEnglish(true)}>English</button>
       </div></div>
       {editingEnglish ? <BulletinEnglishEditor content={content} title={title} section={activeSection} links={links} update={update} /> : <>
       <section className="web-bulletin-edit-section" hidden={activeSection !== -1}>
@@ -185,7 +185,7 @@ export function WebBulletinEditor({ manager = true, publishable = manager, sync 
             } catch { return false; }
           }} />}
         <div className="bulletin-heading"><h3>{sectionLabels[si + 1]} <small>{section.rows.length}{t("uiFields")}</small></h3><label className="web-bulletin-toggle"><input type="checkbox" checked={section.visible} onChange={e => update(next => { next.sections[si].visible = e.target.checked; })} />{t("uiShowBulletin")}</label></div>
-        {sync && section.title === "광고" ? <BulletinAnnouncementSync ai={manager} disabled={pending} date={date} onBusy={setGenerating}
+        {sync && section.title === "광고" ? <BulletinAnnouncementSync active={activeSection === si} ai={manager} disabled={pending} date={date} onBusy={setGenerating}
           draft={{ rows: section.rows, dates: content.sections[3].rows }} onApply={({ rows, dates }) => {
           update(next => { next.sections[si].rows = rows; next.sections[3].rows = dates; });
         }} /> : null}

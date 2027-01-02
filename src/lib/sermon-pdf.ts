@@ -45,7 +45,8 @@ export function pdfDate(filename: string) {
 const questionsHeading = /^(?:나눔\s*질문|적용하기|적용\s*질문)\s*[:：]?\s*/m;
 
 function pdfSource(text: string) {
-  const source = text.normalize("NFC").replace(/\r\n?/g, "\n").replace(/^[ \t]+|[ \t]+$/gm, "").trim();
+  // Some Chrome-printed Korean PDFs map the space glyph to U+0001 in PDF.js.
+  const source = text.normalize("NFC").replaceAll("\u0001", " ").replace(/\r\n?/g, "\n").replace(/^[ \t]+|[ \t]+$/gm, "").trim();
   if (!source || source.length > 60000) throw new Error("pdfText");
   return source;
 }
@@ -124,4 +125,21 @@ export function mergeDiscussion(rows: BulletinRow[], candidates: BulletinRow[]) 
   }
   if (result.length > 50) throw new Error("tooManyRows");
   return result;
+}
+
+// Attaching a previously submitted original must not change the sermon or re-run AI.
+export function matchesSermonOriginal(input: SermonInput, filename: string, text: string, mode: PdfMode) {
+  const date = pdfDate(filename);
+  if (date && date !== input.date) return false;
+  const parsed = parseSermonPdf(text, mode);
+  const same = (a: string, b: string) => a.normalize("NFC").replace(/\s/g, "") === b.normalize("NFC").replace(/\s/g, "");
+  if (!parsed.title || !same(parsed.title, input.title) || !parsed.passage ||
+      parsed.passage !== normalizePassage(input.passage)?.passage) return false;
+  if (parsed.mode === "manuscript") return same(parsed.manuscript, input.manuscript);
+  const guide = parsed.discussion;
+  return same(guide.introduction, input.introduction) && same(guide.applications, input.applications) &&
+    guide.reflections.length === input.reflections.length && guide.reflections.every((row, i) => {
+      const current = input.reflections[i];
+      return same(current.text, row.text) && same(current.note, row.note) && same(current.answer, row.answer);
+    });
 }

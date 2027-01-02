@@ -5,7 +5,8 @@ import Link from "next/link";
 import { LocalizedText } from "@/components/language-provider";
 import { adsConfirmed, scriptAdsSource } from "@/lib/worship-materials";
 import { draftFromAnnouncements, hostFields } from "@/lib/worship-mc";
-import { prepareScript, reviewScriptReply, assembleScript } from "@/lib/worship-script-ai";
+import { personalizeScript } from "@/lib/worship-script-style";
+import { prepareScript, reviewScriptReply, assembleScript, finalQualityIssues } from "@/lib/worship-script-ai";
 import { notFound } from "next/navigation";
 import { isSunday, shiftWeek, steps, type Progress, type Step, type Task, type Week } from "@/lib/weekly-worship";
 import { parseWorshipTask, parseWorshipTeam, worshipHref, type WorshipPreviewParams } from "@/lib/worship-workspaces";
@@ -87,11 +88,23 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
       {phase:"end", title:"새로운 순배정", body:"새로운 순 편성표에서 본인의 이름을 확인하시고 해당 순장님을 찾아주시면 되겠습니다."},
     );
   }
+  const styleExample=first && task==="script" && params.view==="editor" && params.partial==="1";
+  if (styleExample) {
+    // Structured event and personal notices use the local reading rules.
+    notices[2]={phase:"start",title:"신년 사경회",body:"- 주제: 다시 시작하는 믿음 (룻기서 강해)\n- 강사: 김가명 교수 (전 예시대 교수) 구약학\n- 일시: 2027. 1. 11(월) - 15(금) 저녁 7시 30분\n- 장소: 예시캠퍼스 빌딩 1 본당 (1200 Example St, Bothell, WA 98021)\n- 현장 참가비: 어른 $20 (메인로비 등록테이블에서 받습니다.)"};
+    notices.splice(3,notices.length-3,
+      {phase:"end",title:"새가족 등록/수료",body:"한가명 (수료), 이예시, 박가명"},
+      {phase:"end",title:"전출: 윤가명",body:"예배 후 인사"},
+      {phase:"end",title:"축 결혼 - 이예시 형제, 최가명 자매",body:""},
+    );
+  }
   notices.push({phase:"end",title:"순모임 안내",body:"예배 후 각 순별로 모여주세요."});
   const sample = (state:Task["state"], assignee:string, time:string, note=""):Task => ({
     state, assignee, revision:1, at:saturday+"T"+time+":00-08:00", who:assignee, note,
   });
+  const rosterPrayer = day >= "2027-01-03" && day >= current && params.draft !== "1" ? "이하람" : undefined;
   const week:Week = {
+    rosterPrayer,
     day, sourceRevision:1, editor:!assignedTeam && params.view!=="read" && day >= current,
     canManageOpening:!assignedTeam && params.view!=="read" && params.view!=="editor", nextOpen:false,
     canBulletin: !assignedTeam && params.view !== "read", canImport:!assignedTeam, canSermon:!assignedTeam, ...(params.noSermon==="1" ? {sermonInfo:null} : {sermon:"ready" as const,sermonInfo:{title:"세상의 빛",passage:"마태복음 5:14-16"}}),
@@ -187,7 +200,7 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
           seconds:180, mic:"W-18", note:"사회자 소개 후 무대로 올라와 주세요.",
         }, ...cueItemIds.slice(3)],
       } : {} },
-      host:missing ? undefined : "정유진", prayer:missing ? undefined : "이하람",
+      host:missing ? undefined : "정유진", rosterPrayer, prayer:missing || rosterPrayer ? undefined : "이하람",
       order:missing ? undefined : [{title:"축도", person:"김하늘 목사"}],
       sermon:missing ? undefined : {title:"세상의 빛", passage:"마태복음 5:14-16", preacher:"김하늘 목사"},
       songs:missing ? [] : exampleSongs.map(s=>s.title),
@@ -204,6 +217,14 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
   }
   // Exercise the same validation and fallback paths with fictitious data only.
   let scriptSample;
+  if (styleExample && adsConfirmed(week)) {
+    const plan=prepareScript(day,"sample",week.sermonInfo,notices);
+    const styleWeeks=personalizeScript(plan,[
+      "1. 봄 사경회\n먼저, 봄 사경회 소식을 전해 드립니다.\n\n2. 새가족 환영\n함께 예배드리게 되어 반갑습니다.",
+      "1. 전출\n다음으로, 따뜻한 축복을 부탁드립니다.",
+    ]);
+    scriptSample={...plan.base,styleWeeks,issues:finalQualityIssues(plan.base.text)};
+  }
   if (partial && week.sermonInfo && params.pending!=="1" && !wrongWeek) {
     const plan=prepareScript(day,"sample",week.sermonInfo,notices);
     const items=plan.input.items.map(({id,title})=>({id,warnings:[],text:title==="뉴웨이브 MT"
@@ -232,7 +253,7 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
   return <main className="main-content"><PreviewContext worship />
     <WorshipBoard key={`${day}:${team ?? ""}:${task ?? ""}`} initial={week} current={current}
       team={team} task={task} musicPlan={musicPlan} songExports={songExports} previewSongs={songExports ? exampleSongs : undefined}
-      prayer={week.canBulletin ? { initial: { name: params.draft === "1" ? "" : "이하람", rotation: "" }, canPublish: !!week.canManageOpening } : undefined}
+      prayer={week.canBulletin ? { initial: { name: params.draft === "1" ? "" : rosterPrayer ? "김예시" : "이하람", rotation: "" }, canPublish: !!week.canManageOpening } : undefined}
       preview={notices} previewParams={previewParams} scriptSample={scriptSample ?? undefined}
       permittedTeams={assignedTeam ? [assignedTeam] : undefined} />
   </main>;

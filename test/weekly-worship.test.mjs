@@ -81,6 +81,27 @@ test("untouched tasks stay neutral while waiting and active tasks are distinct",
   assert.equal(worshipTaskProgress(waiting, "sermonSlides"), "todo");
 });
 
+test("a submitted sermon completes only its preparation step, even without private details or a task", () => {
+  const { worshipTaskProgress, worshipTaskStatus, nextWorshipTask } = loadTsModule("../src/lib/worship-progress.ts");
+  const day = "2027-01-03";
+  const week = { day, advertisementsConfirmed: true, tasks: {}, basis: { sermon: "new", sermonSlides: "new" } };
+  for (const sermon of [undefined, "draft"]) {
+    assert.equal(worshipTaskProgress({ ...week, sermon }, "sermon"), "todo");
+  }
+  assert.equal(worshipTaskProgress({ ...week, tasks: { sermon: { state: "working" } } }, "sermon"), "working");
+  for (const state of [undefined, "todo", "working", "review", "done"]) {
+    const ready = { ...week, sermon: "ready", tasks: {
+      ...(state && { sermon: { state, basis: "old" } }),
+      sermonSlides: { state: "done", basis: "old" },
+    }, materials: { sermonZip: "file" } };
+    assert.deepEqual({ ...worshipTaskStatus(ready, "sermon", day) }, { state: "done", label: "wwDone" });
+    assert.equal(needsReview(ready, "sermon"), false);
+    assert.equal(worshipTaskProgress(ready, "sermonSlides"), "review");
+    assert.equal(nextWorshipTask(ready, day), "sermonSlides");
+    assert.deepEqual([...steps].filter(key => worshipTaskProgress(ready, key) === "done").sort(), ["ads", "sermon"]);
+  }
+});
+
 test("worship progress uses actual confirmation, publication and separate file and review states", () => {
   const { nextWorshipTask, worshipTaskProgress, worshipTaskStatus, worshipWaitsForAds } = loadTsModule("../src/lib/worship-progress.ts");
   const current = "2026-12-27";

@@ -1,21 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, CalendarDays, ChevronRight, ClipboardCheck, ClipboardList,
-  HandHeart, Link2, Music2, Presentation, UsersRound, type LucideIcon } from "lucide-react";
+import { ArrowRight, BookOpen, CalendarDays, ChevronRight, ClipboardCheck, HandHeart, Link2, UsersRound, type LucideIcon } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
 import { adsConfirmed } from "@/lib/worship-materials";
-import { isSunday, labels, steps, type Step, type Week } from "@/lib/weekly-worship";
+import { isSunday, labels, type Step, type Week } from "@/lib/weekly-worship";
 import { nextWorshipTask, worshipTaskProgress, worshipTaskStatus } from "@/lib/worship-progress";
-import { canOpenWorshipTask, tasksForWorshipView, worshipTeamIds, worshipTeams,
-  type WorshipTeam, type WorshipView } from "@/lib/worship-workspaces";
+import { canOpenWorshipTask, type WorshipTeam, type WorshipView } from "@/lib/worship-workspaces";
 import css from "./worship.module.css";
-import { TaskSegments, TaskStatus } from "./task-progress";
-
-const teamIcons: Record<WorshipTeam, LucideIcon> = {
-  music: Music2, service: Presentation, welcome: HandHeart, groups: UsersRound, admin: ClipboardList,
-};
+import { TaskStatus } from "./task-progress";
+import { PrepSections } from "./prep-sections";
 
 type LinkProps = {
   hrefFor: (view?: WorshipView) => string;
@@ -30,71 +25,39 @@ export function WorshipOverview({ week, current, hrefFor, taskHrefFor, beforeNav
   const suggested = nextWorshipTask(week, current);
   const canOpen = (step: Step) => canOpenWorshipTask(week,step) || (step === "ads" && canOpenAds);
   const next = suggested && canOpen(suggested) ? suggested : undefined;
-  const teams = (week.overviewTeams ?? worshipTeamIds).filter(id => tasksForWorshipView(id).length > 0);
   const needsAds = next === "ads" && !adsConfirmed(week);
-  const nextStatus = next ? worshipTaskStatus(week, next, current) : undefined;
+  const shortcut = next && <Link className={css.nextTaskLink} href={taskHrefFor(next)}
+    onNavigate={beforeNavigate} prefetch={false}>
+    <span>{t("wwNextTask")}</span>
+    <strong>{t(needsAds ? "wwReviewAdsAction" : next === "script" ? "wwScriptText" : labels[next][0])}</strong>
+    <ArrowRight size={16} aria-hidden />
+  </Link>;
 
-  return <div className={css.overview}>
-    {next && <section className={css.nextTask} aria-labelledby="worship-next-task">
-      <div>
-        <p className={css.nextTaskLabel}>{t("wwNextTask")}{nextStatus && <TaskStatus status={nextStatus} />}</p>
-        <h2 id="worship-next-task">{t(next === "script" ? "wwScriptText" : labels[next][0])}</h2>
-        <p className={css.nextTaskHint}>
-          {week.editableSteps?.includes(next) && t("wwMine")+" · "}
-          {needsAds ? t("wwNextAdsHint") : t(labels[next][1])}
-        </p>
-        {next === "sermon" && !week.overviewTeams && <p className={css.sermonSummary}>{week.sermonInfo?.title || t("wwSermonMissing")}{week.sermonInfo?.passage && <small>{week.sermonInfo.passage}</small>}</p>}
-        {nextStatus?.file && <small className={css.fileStatus}>{t(nextStatus.file)}</small>}
-      </div>
-      <Link className={css.nextTaskLink} href={taskHrefFor(next)}
-        onNavigate={beforeNavigate} prefetch={false}>
-        {t(needsAds ? "wwReviewAdsAction" : next === "sermon" && week.canSermon && week.sermon ? "wwSermonOpen" : "wwOpenTask")}<ArrowRight size={16} aria-hidden />
-      </Link>
-    </section>}
-
-    <section className={`${css.workspaceSection} ${css.prepTasksSection}`}>
-      <div className={css.overviewSectionTitle}>
-        <h2>{t("wwTaskDetails")}</h2>
-        {!!teams.length && <a className={css.teamJump} href="#worship-teams">{t("wwTeamPages")}<ChevronRight size={15} aria-hidden /></a>}
-      </div>
-      {steps.filter(key => key !== next).map(key => {
-        const status = worshipTaskStatus(week, key, current);
-        const body = <>
-          <span className={css.detail}><strong>{t(key === "script" ? "wwScriptText" : labels[key][0])}</strong>
-            <small>{week.editableSteps?.includes(key) && t("wwMine")+" · "}{week.tasks[key]?.assignee || t(labels[key][1])}</small>
-            {key === "sermon" && !week.overviewTeams && <span className={css.sermonSummary}>{week.sermonInfo?.title || t("wwSermonMissing")}{week.sermonInfo?.passage && <small>{week.sermonInfo.passage}</small>}</span>}
-          </span>
-          <span className={css.taskIndicators}>
-            <TaskStatus status={status} />
-            {status.file && <small className={css.fileStatus}>{t(status.file)}</small>}
-          </span>
-        </>;
-        return canOpen(key) ? <Link key={key} href={taskHrefFor(key)} onNavigate={beforeNavigate} prefetch={false}
-          className={css.prepTaskLink}>{body}<ChevronRight size={16} aria-hidden /></Link>
-          : <div key={key} className={css.prepTaskLink}>{body}<span className={css.taskSpacer} aria-hidden /></div>;
-      })}
-    </section>
-
-    {!!teams.length && <section className={`${css.workspaceSection} ${css.teamsSection}`} id="worship-teams">
-      <h2>{t("wwTeams")}</h2>
-      {teams.map(id => {
-        const team = worshipTeams[id];
-        const Icon = teamIcons[id];
-        const tasks = tasksForWorshipView(id);
-        const done = tasks.filter(key => worshipTaskProgress(week, key) === "done").length;
-        return <Link key={id} href={hrefFor({ team: id })} onNavigate={beforeNavigate} prefetch={false}
-          className={css.workspaceLink}>
-          <Icon size={19} aria-hidden />
-          <span className={css.detail}><strong>{t(team.title)}</strong><small>{t(team.description)}</small></span>
-          <small className={css.teamProgress} data-team-complete={done === tasks.length}
-            aria-label={`${t("wwDone")} ${done} / ${tasks.length}`}>{done} / {tasks.length}
-            <TaskSegments tasks={tasks} week={week} current={current} />
-          </small>
-          <ChevronRight size={16} aria-hidden />
-        </Link>;
-      })}
-    </section>}
-  </div>;
+  return <PrepSections
+    shortcut={shortcut}
+    teamHref={team => !week.overviewTeams || week.overviewTeams.includes(team) ? hrefFor({ team }) : undefined}
+    beforeNavigate={beforeNavigate}
+    isDone={key => worshipTaskProgress(week, key) === "done"}
+    renderTask={key => {
+      const status = worshipTaskStatus(week, key, current);
+      const assignee = week.tasks[key]?.assignee || (key === "ads" && t("wwAdsOwner"));
+      const owner = [week.editableSteps?.includes(key) && t("wwMine"), assignee].filter(Boolean).join(" · ");
+      const body = <>
+        <span className={css.detail}><strong>{t(key === "script" ? "wwScriptText" : labels[key][0])}</strong>
+          {owner && <small>{owner}</small>}
+          {key === "ads" && needsAds && <small>{t("wwNextAdsHint")}</small>}
+          {key === "sermon" && !week.overviewTeams && (week.sermon !== "ready" || week.sermonInfo) && <span className={css.sermonSummary}>{week.sermonInfo?.title || t("wwSermonMissing")}{week.sermonInfo?.passage && <small>{week.sermonInfo.passage}</small>}</span>}
+        </span>
+        <span className={css.taskIndicators}>
+          <TaskStatus status={status} />
+          {status.file && <small className={css.fileStatus}>{t(status.file)}</small>}
+        </span>
+      </>;
+      return canOpen(key) ? <Link key={key} href={taskHrefFor(key)} onNavigate={beforeNavigate} prefetch={false}
+        className={css.prepTaskLink}>{body}<ChevronRight size={16} aria-hidden /></Link>
+        : <div key={key} className={css.prepTaskLink}>{body}<span className={css.taskSpacer} aria-hidden /></div>;
+    }}
+  />;
 }
 
 const teamShortcuts = {
@@ -108,6 +71,7 @@ const teamShortcuts = {
     { path: "/attendance", label: "wwWelcomeAttendance", icon: ClipboardCheck },
   ],
   groups: [
+    { path: "/sermons", label: "pdfGroup", icon: BookOpen },
     { path: "/groups", label: "groups", icon: UsersRound },
     { path: "/calendar", label: "calendar", icon: CalendarDays },
     { path: "/attendance", label: "wwGroupAttendance", icon: ClipboardCheck },
@@ -130,7 +94,7 @@ export function WorshipTeamShortcuts({ team, shortcuts, day, preview = false, be
     {!preview && links.length === 0 && <p className={css.empty}>{t("wwTeamNoLinks")}</p>}
     {links.map(({ path, label, icon: Icon }) => preview
       ? <div key={path} className={css.workspaceLink}><Icon size={18} aria-hidden /><strong>{t(label)}</strong></div>
-      : <Link key={path} href={path === "/calendar" && day && isSunday(day) ? `${path}?date=${day}`
+      : <Link key={path} href={(path === "/calendar" || path === "/sermons") && day && isSunday(day) ? `${path}?date=${day}`
           : team === "welcome" && path === "/attendance" ? "/attendance?focus=extras#attendance-extra-entry" : path} className={css.workspaceLink} prefetch={false} onNavigate={beforeNavigate}>
         <Icon size={18} aria-hidden /><strong>{t(label)}</strong><ArrowRight size={16} aria-hidden />
       </Link>)}

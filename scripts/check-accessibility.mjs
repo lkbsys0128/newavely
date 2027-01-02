@@ -22,17 +22,31 @@ function setAuditTheme(page) {
   }, { keys: themeKeys, value: theme });
 }
 
-const routes = [
-  "/week-preview", "/week-preview?day=sun", "/week-preview?day=tue", "/week-preview?day=sat", "/week-preview?view=prayer&day=mon",
+const allRoutes = [
+  "/week-preview", "/week-preview?view=gifts", "/week-preview?day=sun", "/week-preview?day=tue", "/week-preview?day=sat", "/week-preview?view=prayer&day=mon",
   ...["home", "member-home", "profile", "member-space", "public-links", "prayer-reader",
     "prayer", "prayer-generation", "bulletin-december", "bulletin-calendar", "bulletin",
     "sermons", "attendance", "permissions", "feedback", "audit", "group-years", "members",
     "new-family", "groups", "calendar", "member-rates", "visits", "member-bulletin",
     "prayer-usage", "unregistered", "role-views", "year-practice"].map(view => "/design-preview?view=" + view),
+  "/design-preview?view=new-family&state=registered-assignment", "/design-preview?view=new-family&state=registered-assigned",
   "/week-preview?day=thu", "/week-preview?day=fri",
   "/worship/preview", "/worship/preview?cue=1&first=1", "/worship/preview/announcements",
   "/worship/preview?task=script&view=editor", "/worship/preview?team=music&view=team",
 ];
+
+const filter = process.argv.find(arg => arg.startsWith("--screens="));
+const screens = filter?.slice("--screens=".length).split(",");
+const screenGroups = {
+  home: ["/design-preview?view=home", "/design-preview?view=member-home"],
+  postcards: ["/design-preview?view=member-home", ...allRoutes.filter(path => path.startsWith("/week-preview"))],
+  bulletin: allRoutes.filter(path => /^\/design-preview\?view=(?:member-)?bulletin/.test(path)),
+  studio: ["/worship/preview/announcements"],
+};
+const routes = screens ? [...new Set(screens.flatMap(name => {
+  if (!Object.hasOwn(screenGroups, name) || !screenGroups[name].length) throw new Error("Unknown screen group: " + name);
+  return screenGroups[name];
+}))] : allRoutes;
 
 // No writing, timer, or seven-day commitment is needed for the first check.
 async function checkFirstMoment(page) {
@@ -358,6 +372,18 @@ async function checkLargeTextLayout(browser) {
         if (rows.length !== 5 || rows[0] !== rows[1] || rows[2] !== rows[3]) {
           throw new Error("Expected paired mobile filters and a participation filter");
         }
+        await elements.fill("no-matching-member");
+        const empty = page.locator("#member-list [role=status]");
+        await empty.waitFor({ state: "visible" });
+        const fits = await empty.evaluate(el => {
+          const bounds = el.getBoundingClientRect();
+          return bounds.left >= 0 && bounds.right <= document.documentElement.clientWidth + 1 &&
+            el.scrollWidth <= el.clientWidth + 1 && Array.from(el.children).every(child =>
+              child.scrollWidth <= child.clientWidth + 1 && child.scrollHeight <= child.clientHeight + 1);
+        });
+        if (!fits) throw new Error("Empty member search message is clipped");
+        await elements.fill("");
+        await page.locator("#member-list tbody tr").first().waitFor({ state: "visible" });
         await selects.last().selectOption("away");
         const selected = await selects.last().boundingBox();
         if (!selected || selected.width < 180 || selected.x + selected.width > width) {
@@ -388,6 +414,27 @@ async function checkLargeTextLayout(browser) {
         }
       }
     }
+
+    // Include the operations breadcrumb, owner label and bottom navigation.
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto(base + "/design-preview?view=members&state=owner");
+    const search = page.locator(".member-filter-search input");
+    await page.locator("#member-list tbody tr").first().waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    await search.fill("no-matching-member");
+    await search.blur();
+    const notice = page.locator(".empty-table-state:visible");
+    await notice.waitFor();
+    const fits = await notice.evaluate(el => {
+      const dock = document.querySelector(".mx-bottom").getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      return scrollY === 0 && box.top >= 0 && box.bottom <= dock.top - 32 &&
+        box.left >= 0 && box.right <= document.documentElement.clientWidth &&
+        [...el.children].every(line => line.scrollWidth <= line.clientWidth + 1 && line.scrollHeight <= line.clientHeight + 1);
+    });
+    if (!fits) throw new Error("Empty search must fit above the mobile landscape and navigation without scrolling");
+    await search.fill("");
+    await page.locator("#member-list tbody tr").first().waitFor();
   } finally {
     await page.close();
   }
@@ -716,6 +763,23 @@ try {
       // The server-rendered title is visible before its client controls are ready.
       const titleHelp = page.locator('main h1 button[aria-controls="page-help"]');
       if (await titleHelp.count()) await titleHelp.and(page.locator(":enabled")).first().waitFor({ state: "attached" });
+      if (path.startsWith("/design-preview?view=new-family&state=registered-")) {
+        await page.locator(".new-family-open-applicant").first().click();
+        const card = page.locator(".new-family-management-modal .new-family-conversion-form");
+        await card.waitFor({ state: "visible" });
+        const button = card.getByRole("button", { name: lang === "en" ? "Assign group" : "순 배정", exact: true });
+        const select = card.locator('select[name="groupId"]');
+        if (path.endsWith("registered-assignment")) {
+          if (!await button.isEnabled() || !await select.isVisible() || await select.getAttribute("required") === null) {
+            throw new Error("Registered newcomer must have an enabled, required first-assignment form");
+          }
+          if (await select.locator("option").count() < 2) throw new Error("Missing group choices");
+          await select.selectOption({ index: 1 });
+          if (!await select.inputValue()) throw new Error("Group selection did not work");
+        } else if (await button.count() || await select.count()) {
+          throw new Error("An already assigned newcomer must not have a first-assignment form");
+        }
+      }
       if (path === "/week-preview?day=sat") await checkPostcardChallenge(page);
       if (path === "/week-preview?day=tue") await checkPostcardTopics(page);
       if (path === "/week-preview?day=thu") await openPostcardStarter(page, "greeting");
@@ -727,6 +791,13 @@ try {
       }
       await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
       const result = await page.evaluate(async () => {
+        // Cold loads can still be transitioning from the initial theme after fonts are ready.
+        // Wait only for short, active colour transitions, never polling or retrying a failed audit.
+        const colors = document.getAnimations().filter(animation =>
+          animation instanceof CSSTransition && animation.playState === "running" &&
+          ["color", "background-color"].includes(animation.transitionProperty) &&
+          animation.effect?.getComputedTiming().endTime <= 1000);
+        await Promise.allSettled(colors.map(animation => animation.finished));
         const { violations, incomplete } = await window.axe.run({ exclude: ["nextjs-portal"] }, {
           runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
         });
@@ -771,10 +842,12 @@ try {
     }
     await page.close();
   }
-  await checkMobileActions(browser);
-  await checkLargeTextLayout(browser);
-  await checkP4Contrast(browser, { base, themeKeys, localOnly });
-  await checkP5Accessibility(browser, { base, localOnly });
+  if (!screens) {
+    await checkMobileActions(browser);
+    await checkLargeTextLayout(browser);
+    await checkP4Contrast(browser, { base, themeKeys, localOnly });
+    await checkP5Accessibility(browser, { base, localOnly });
+  }
 } finally {
   server.kill();
   await browser?.close();

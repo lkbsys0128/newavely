@@ -3,9 +3,12 @@ import test from "node:test";
 import { createPrayerModuleLoader } from "./helpers/load-prayer-module.mjs";
 import { loadTsModule } from "./load-ts-module.mjs";
 
-const input = { id: "11111111-1111-4111-8111-111111111111", date: "2026-12-06", kind: "announcements", announcements: [{ id: "sheet-0-row-1", title: "Event", body: "Details", url: "https://example.com" }] };
+const input = { id: "11111111-1111-4111-8111-111111111111", date: "2026-12-06", kind: "announcements", announcementDigest: "a".repeat(64) };
+const approved = { approved: true, digest: input.announcementDigest, parsed: { sections: [{ rows: [
+  { id: "announcement-1", title: "Event", body: "Details", url: "https://example.com" },
+] }] } };
 const candidate = { kind: "announcements", rows: [], events: [], warnings: [] };
-function setup({ role = "admin", status = "active", claim, failure, parseFailure, rpc, provider } = {}) {
+function setup({ role = "admin", status = "active", claim, failure, parseFailure, rpc, provider, snapshot = () => approved } = {}) {
   const calls = []; let providerCalls = 0;
   const supabase = {
     from(table) {
@@ -20,7 +23,9 @@ function setup({ role = "admin", status = "active", claim, failure, parseFailure
     "next/cache": { revalidatePath() {} },
     "@/lib/supabase/request-auth": { getRequestAuth: async () => ({ supabase, user: { id: "editor" } }) },
     "@/lib/bulletin-content": { newBulletinRow: title => ({ title }) },
-    "@/app/bulletin/actions": { loadBulletinAnnouncements: async () => { throw new Error("must use reviewed snapshot"); } },
+    "@/lib/supabase/announcement-snapshot": { readManagedAnnouncementSnapshot: async date => {
+      assert.equal(date, input.date); return snapshot();
+    } },
     "@/lib/bulletin-generation": { ...loadTsModule("../src/lib/bulletin-generation.ts"), parseBulletinGeneration: () => { if (parseFailure) throw new Error(parseFailure); return structuredClone(candidate); } },
     "@/lib/bulletin-generation-server": { generateBulletinPart: async () => { providerCalls++; if (provider) return provider(); if (failure) throw typeof failure === "string" ? new Error(failure) : failure; return { raw: {}, usage: { total_tokens: 42 } }; } },
   } });
@@ -39,10 +44,31 @@ test("all non-admin or unregistered roles are blocked before provider calls", as
   }
   const app = setup({ status: "new" }); assert.equal((await app.actions.prepareBulletinPart(input)).error, "bulletinAiForbidden");
 });
-test("invalid links and duplicate source identifiers never reach the provider", async () => {
-  for (const announcements of [[{ ...input.announcements[0], url: "javascript:alert(1)" }], [...input.announcements, ...input.announcements]]) {
-    const app = setup(); assert.ok((await app.actions.prepareBulletinPart({ ...input, announcements })).error); assert.equal(app.providerCalls(), 0);
+test("only the approved server revision can reach the provider", async () => {
+  for (const changes of [{ announcements: [{ title: "Unreviewed" }] }, { announcementDigest: undefined },
+    { date: "2026-12-07" }, { announcementDigest: "b".repeat(64) }]) {
+    const app = setup();
+    assert.ok((await app.actions.prepareBulletinPart({ ...input, ...changes })).error);
+    assert.equal(app.providerCalls(), 0);
+    assert.equal(app.calls.length, 0);
   }
+  for (const value of [null, { approved: false }, { ...approved, parsed: { sections: [] } }]) {
+    const app = setup({ snapshot: () => value });
+    assert.ok((await app.actions.prepareBulletinPart(input)).error);
+    assert.equal(app.providerCalls(), 0);
+  }
+});
+test("a changed approval during writing discards the candidate and preserves usage", async () => {
+  let current = approved;
+  const app = setup({ snapshot: () => current, provider: () => {
+    current = { approved: false };
+    return { raw: {}, usage: { total_tokens: 12 } };
+  } });
+  const result = await app.actions.prepareBulletinPart(input);
+  assert.equal(result.error, "bulletinAdsChanged");
+  assert.equal(result.candidate, undefined);
+  assert.equal(app.calls.at(-1).params.p_state, "failed");
+  assert.equal(app.calls.at(-1).params.p_usage.total_tokens, 12);
 });
 test("completed retries recover the candidate without a second API charge", async () => {
   const app = setup({ claim: { data: { claimed: false, state: "completed", result: candidate } } });
