@@ -453,8 +453,10 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
       </div>
       <div className={css.workspaceMeta}>
         {(!week.overviewTeams || availableTeams.length > 0) && (dashboard || service || (!task && team === "music")) &&
-          <Link href={cueHref(day, previewParams)} prefetch={false} onNavigate={beforeNavigate}>
-            {teamMasthead ? <ListMusic size={18} aria-hidden /> : <Clock3 size={16} aria-hidden />}{t("cueTitle")}
+          <Link data-cue-primary={dashboard || undefined} href={cueHref(day, previewParams)} prefetch={false} onNavigate={beforeNavigate}>
+            {teamMasthead ? <ListMusic size={18} aria-hidden /> : <Clock3 size={dashboard ? 18 : 16} aria-hidden />}
+            <span>{t("cueTitle")}</span>
+            {dashboard && <ChevronRight size={18} aria-hidden />}
           </Link>}
         {team === "music" && availableTeams.includes("music") &&
           <Link href={preview ? worshipHref({team}, day, {...previewParams,view:"space"}) : ministryTeamHref(team, day)}

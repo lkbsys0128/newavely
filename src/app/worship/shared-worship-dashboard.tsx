@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ClipboardList } from "lucide-react";
+import { ClipboardList, ChevronRight } from "lucide-react";
 import { LocalizedText } from "@/components/language-provider";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { isSunday, labels, states, stateLabels, steps, type Step, type Progress } from "@/lib/weekly-worship";
@@ -32,7 +32,9 @@ export function SharedWorshipDashboard({ data, teams, preview }: { data: Dashboa
       <time className={css.date} dateTime={data.day}>{data.day}</time>
     </div>
     <div className={css.workspaceMeta}>
-      <Link href={cueHref(data.day, preview)} prefetch={false}><ClipboardList size={18} aria-hidden /><LocalizedText id="cueTitle" /></Link>
+      <Link data-cue-primary href={cueHref(data.day, preview)} prefetch={false}>
+        <ClipboardList size={18} aria-hidden /><span><LocalizedText id="cueTitle" /></span><ChevronRight size={18} aria-hidden />
+      </Link>
       {teams.filter(team => !tasksForWorshipView(team).length).map(team =>
         <Link key={team} href={worshipTeamHomeHref(team, data.day)} prefetch={false}>
           <LocalizedText id={worshipTeams[team].title} />

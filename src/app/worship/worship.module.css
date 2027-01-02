@@ -345,6 +345,28 @@ dialog.reader {
 .workspaceMeta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; margin-block: 2px; }
 .workspaceMeta .setlistAccess { color: var(--interaction-selected-ink); font-weight: var(--font-weight-ui); }
 .workspaceMeta a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-size: .875rem; }
+.workspaceMeta a[data-cue-primary] {
+  gap: 8px;
+  min-height: 44px;
+  max-width: 100%;
+  margin-block: 4px;
+  padding: 8px 14px;
+  border-radius: var(--radius-control);
+  background: var(--interaction-solid);
+  color: var(--interaction-solid-ink);
+  font-size: .9375rem;
+  font-weight: var(--font-weight-ui);
+  line-height: 1.4;
+  text-decoration: none;
+}
+.workspaceMeta a[data-cue-primary] span { min-width: 0; overflow-wrap: anywhere; }
+.workspaceMeta a[data-cue-primary] svg { flex: none; color: currentColor; }
+.workspaceMeta a[data-cue-primary] svg:last-child { margin-inline-start: auto; }
+.workspaceMeta a[data-cue-primary]:focus-visible { outline: 2px solid var(--interaction-border); outline-offset: 2px; }
+@media (hover: hover) {
+  .workspaceMeta a[data-cue-primary]:hover { background: var(--interaction-solid-hover); text-decoration: none; }
+}
+.workspaceMeta a[data-cue-primary]:active { background: var(--interaction-solid-hover); }
 .workspaceMeta .opening { margin-inline-start: auto; }
 .progressCard {
   margin-block: 10px 8px;
@@ -508,6 +530,7 @@ a.workspaceLink:hover { background: var(--interaction-hover); }
 }
 
 @media (max-width: 420px) {
+  .workspaceMeta a[data-cue-primary] { flex: 1 1 100%; }
   .workspaceMeta .opening { margin-inline-start: 0; }
   .taskIndicators { max-width: 8.5rem; }
   :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .nextTaskLink {
