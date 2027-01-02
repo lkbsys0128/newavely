@@ -3,6 +3,14 @@
 import { revalidatePath } from "next/cache";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { worshipArchiveFileLimit, worshipArchiveImport, type WorshipArchive } from "@/lib/worship-song-archive";
+import type { ArtistVersion } from "@/lib/worship-artist-choices";
+
+export async function readWorshipSongArtists(): Promise<ArtistVersion[] | null> {
+  const { user, supabase } = await getRequestAuth();
+  if (!user) return null;
+  const { data, error } = await supabase.rpc("read_worship_song_artists");
+  return error || !Array.isArray(data) ? null : data;
+}
 
 export async function readWorshipSongArchive() {
   const { user, supabase } = await getRequestAuth();

@@ -1,4 +1,8 @@
 export const worshipMusicKo = {
+  praiseLink: "성도용 YouTube 링크",
+  praiseTitle: "찬양 플레이리스트",
+  praiseLogin: "교적이 연결된 계정으로 로그인하면 주일별 찬양을 볼 수 있어요.",
+  praiseScope: "공개된 주일별 찬양 목록 열람",
   musicTeamOverview: "팀 홈",
   musicTeamMembers: "팀원 · 파트",
   musicTeamRotation: "4주 로테이션",
@@ -149,7 +153,7 @@ export const worshipMusicKo = {
   worshipMusicApply: "편집에 반영",
   worshipMusicApplied: "선택한 내용을 반영했어요. 내용을 확인하고 초안 저장 또는 확정을 눌러 주세요.",
   worshipMusicSaved: "콘티 초안을 저장했습니다.",
-  worshipMusicConfirmed: "콘티가 확정됐어요. 예배 준비에 완료로 표시됩니다.",
+  worshipMusicConfirmed: "콘티를 확정하고 성도에게 플레이리스트를 공개했어요.",
   worshipMusicBulletinUpdated: "주보 초안의 경배와 찬양에 곡 목록을 반영했어요.",
   worshipMusicBulletinReview: "콘티를 저장했어요. 주보 편집 화면에서 곡 목록 동기화를 확인해 주세요.",
   worshipMusicPostSermon: "결단 찬양",
@@ -170,6 +174,10 @@ export const worshipMusicKo = {
 };
 
 export const worshipMusicEn: Record<keyof typeof worshipMusicKo, string> = {
+  praiseLink: "YouTube link for members",
+  praiseTitle: "Worship playlists",
+  praiseLogin: "Sign in with your linked member account to see Sunday playlists.",
+  praiseScope: "View shared Sunday playlists",
   musicTeamOverview: "Team home",
   musicTeamMembers: "Team members and parts",
   musicTeamRotation: "4-week rotation",
@@ -320,7 +328,7 @@ export const worshipMusicEn: Record<keyof typeof worshipMusicKo, string> = {
   worshipMusicApply: "Apply to editor",
   worshipMusicApplied: "Selections applied. Review the setlist, then save a draft or confirm it.",
   worshipMusicSaved: "Setlist draft saved.",
-  worshipMusicConfirmed: "Setlist confirmed and marked done on the worship board.",
+  worshipMusicConfirmed: "Setlist confirmed and playlist shared with members.",
   worshipMusicBulletinUpdated: "Song titles were added to Praise & Worship in the bulletin draft.",
   worshipMusicBulletinReview: "Setlist saved. Check song list sync in the bulletin editor.",
   worshipMusicPostSermon: "Song of Response",

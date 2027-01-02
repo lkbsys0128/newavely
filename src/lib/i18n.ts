@@ -1519,5 +1519,5 @@ export const navMessageKeys: Record<string, MessageKey> = {
   "/worship/teams/admin": "wwAdminTeam",
   "/": "communityHomeTitle", "/operations/overview": "operationsOverview", "/profile": "profile", "/members": "members", "/new-family": "newcomers",
   "/groups": "navGroupsManage", "/attendance": "attendance", "/calendar": "calendar", "/prayer": "prayer",
-  "/bulletin": "bulletin", "/links": "navImportantLinks", "/feedback": "navSendFeedback", "/permissions": "navMyPermissions", "/audit": "audit",
+  "/praise": "praiseTitle", "/bulletin": "bulletin", "/links": "navImportantLinks", "/feedback": "navSendFeedback", "/permissions": "navMyPermissions", "/audit": "audit",
 };

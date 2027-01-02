@@ -8,6 +8,7 @@ const responsePrefix = "설교 후 찬양: ";
 export const responseTitleLimit = worshipTitleLimit - responsePrefix.length;
 export type WorshipSong = {
   title: string; key: string; flow: string; scoreUrl: string; referenceUrl: string; partLyrics?: WorshipPartLyrics[];
+  listen?: { artist: string } | { videoId: string };
   segue?: true;
 };
 export type WorshipMusicPlan = {

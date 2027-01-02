@@ -63,3 +63,8 @@
   scroll-margin-top: calc(88px + env(safe-area-inset-top));
   outline-offset: 4px;
 }
+
+.playlist {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px;
+  color: var(--interaction-ink); font-size: .875rem; font-weight: var(--font-weight-ui);
+}
