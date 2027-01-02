@@ -11,7 +11,7 @@ const date = "2026-12-27";
 const row = (title, body) => ({ id: title, title, body, person: "", url: "", image: "", standing: false });
 const section = (title, ...rows) => ({ title, visible: true, rows });
 
-// Only public snapshots. No credentials, account cookies or writes to a real database.
+// Public snapshots by default. The preview fixture below is local to this mock server.
 const expiredScore = "https://blog.kakaocdn.net/dna/mock/btsKVRKQrno/mock/img.png?expires=123&signature=fixture";
 const replies = {
   get_seasonal_setting: { preference: "off", version: 1 },
@@ -39,12 +39,30 @@ const replies = {
   },
 };
 
+// A separate browser context opts in to a synthetic saved draft. No live sessions.
+const editor = { id: "eeeeeeee-1111-4111-8111-111111111111", role: "authenticated", aud: "authenticated" };
+const previewToken = "local-sermon-preview";
+export function sermonPreviewCookie() {
+  const session = { user: editor, access_token: previewToken, refresh_token: "fixture", token_type: "bearer",
+    expires_at: Math.floor(Date.now() / 1000) + 3600 };
+  return { url: base, name: "sb-127-auth-token", value: "base64-" + Buffer.from(JSON.stringify(session)).toString("base64url") };
+}
+
 export async function withRoutingServer(check) {
   const unexpected = new Set();
   const api = createServer((req, res) => {
     const path = new URL(req.url, base).pathname;
     const name = path.match(/^\/rest\/v1\/rpc\/(\w+)$/)?.[1];
     req.resume();
+    if (req.headers.authorization === "Bearer " + previewToken) {
+      const reply = data => res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(data));
+      if (path === "/auth/v1/user") return reply(editor);
+      if (path === "/rest/v1/members") return reply([{ id: editor.id, role: "admin", status: "active", group_id: null }]);
+      if (name === "my_individual_permissions" || name === "member_inbox_v2") return reply([]);
+      if (name === "get_bulletin_history") return reply([{ event_date: "2027-01-03", draft_content: {
+        sections: [], englishSermon: { title: "A New Beginning in the Light of Grace", text: "Preview sample." },
+      } }]);
+    }
     if (!Object.hasOwn(replies, name)) {
       unexpected.add(path);
       res.writeHead(404).end();
