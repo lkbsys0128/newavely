@@ -2,7 +2,8 @@
 
 import { MemberName } from "@/components/member-name";
 import { ChevronDown, MessageSquare, Search } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { ListEmptyState } from "./list-empty-state";
 import { expectsAttendance } from "@/lib/member-participation";
 import type { AttendanceEvent, Member } from "@/lib/types";
 import { attendancePeriodStart, memberAttendanceRates } from "@/lib/member-attendance-rates";
@@ -28,6 +29,7 @@ const batchSize = 30;
 export function AttendanceByMember({ members, groups, initialGroup, events, today, pending, refreshing, onToggle, onDetails }: Props) {
   const { t, locale } = useLanguage();
   const [query, setQuery] = useState("");
+  const search = useRef<HTMLInputElement>(null);
   const [group, setGroup] = useState(initialGroup);
   const [weeks, setWeeks] = useState(0);
   const [open, setOpen] = useState("");
@@ -35,7 +37,10 @@ export function AttendanceByMember({ members, groups, initialGroup, events, toda
   const [dateLimit, setDateLimit] = useState(12);
   const start = weeks ? attendancePeriodStart(today, weeks) : "";
   const term = query.trim().toLowerCase();
-  const roster = members.filter(member => !member.attendanceHistoryHidden &&
+  const available = members.filter(member => !member.attendanceHistoryHidden);
+  const canResetGroup = group !== "all" && groups.some(option => option.id === "all");
+  const filtered = Boolean(term) || canResetGroup;
+  const roster = available.filter(member =>
     (group === "all" || (member.groupId || "unassigned") === group) &&
     [member.displayName, member.groupName].some(value => value.toLowerCase().includes(term)));
   const dates = new Map<string, Map<string, AttendanceEvent>>();
@@ -51,11 +56,18 @@ export function AttendanceByMember({ members, groups, initialGroup, events, toda
     setLimit(batchSize);
   }
 
+  function clearFilters() {
+    setQuery("");
+    if (canResetGroup) setGroup("all");
+    resetList();
+    search.current?.focus();
+  }
+
   return <section className={css.panel} aria-label={t("atByMember")} lang={locale}>
     <div className={css.filters}>
       <label className={css.search}>
         <Search className="directory-search-icon" size={17} aria-hidden />
-        <input type="search" aria-label={t("atMemberSearch")} placeholder={t("atMemberSearchHint")}
+        <input ref={search} type="search" aria-label={t("atMemberSearch")} placeholder={t("atMemberSearchHint")}
           value={query} onChange={e => { setQuery(e.target.value); resetList(); }} />
       </label>
       {groups.length > 1 && <select aria-label={t("atGroupFilter")} value={group}
@@ -71,7 +83,12 @@ export function AttendanceByMember({ members, groups, initialGroup, events, toda
     <div className={css.columns}>
       <span>{t("atName")} · {roster.length}</span><span>{t("atWorshipShort")}</span><span>{t("atGroup")}</span>
     </div>
-    {!roster.length && <p>{t("atRosterEmpty")}</p>}
+    {!roster.length && <ListEmptyState
+      message={filtered && available.length
+        ? (locale === "ko" ? "현재 검색 조건에 맞는 멤버가 없습니다." : "No members match these filters.")
+        : t("atRosterEmpty")}
+      action={filtered && available.length ? (locale === "ko" ? "검색·필터 초기화" : "Clear search and filters") : undefined}
+      onReset={clearFilters} />}
     {roster.slice(0, limit).map(member => {
       const expanded = open === member.id;
       const rates = memberAttendanceRates(member, events, start, today);

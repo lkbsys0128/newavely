@@ -258,8 +258,8 @@ export function WeeklyAnnouncementsEditor({initial,maxDay,currentDay,back,previe
   const approveButton = canApprove && <button type="button" className={ui.action} onClick={() => open("approve")}>
     <Check aria-hidden size={18} /><span className={ui.buttonLabel}>{t("adsConfirm")}</span>
   </button>;
-  const headerAction = approveButton || ((canShare || approved) && <PageShare labelled title={t("adsWorkspace")}
-    label={canShare ? t("adsShare") : t("share")} className={ui.compactAction}
+  const headerAction = approveButton || ((canShare || approved) && <PageShare title={t("adsWorkspace")}
+    label={canShare ? t("adsShare") : t("share")}
     description={t(approved ? "shareInternal" : "shareInternalLink")}
     text={approved ? approvedAnnouncementShareText(day,rows,t,locale) : undefined}
     buildLink={origin=>new URL(announcementWorkspaceHref(day),origin).href} />);

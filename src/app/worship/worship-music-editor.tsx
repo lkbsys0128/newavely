@@ -254,7 +254,7 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
             {t(plan.ready ? "wwSetlistConfirmed" : plan.version > 0 ? "wwSetlistDraft" : "wwSetlistMissing")}
           </span>}
         </div>
-        {!editing && (plan.ready && !preview ? <PageShare labelled className={css.textButton} disabled={pending} title={t("worshipMusicTitle")} description={t("shareInternal")} text={worshipMusicText(plan,locale)} buildLink={origin=>new URL(worshipHref({team:"music",task:"music"},plan.day),origin).href} /> : <CopySetlist day={plan.day} songs={plan.songs} memo={plan.memo} disabled={pending} />)}
+        {!editing && (plan.ready && !preview ? <PageShare disabled={pending} title={t("worshipMusicTitle")} description={t("shareInternal")} text={worshipMusicText(plan,locale)} buildLink={origin=>new URL(worshipHref({team:"music",task:"music"},plan.day),origin).href} /> : <CopySetlist day={plan.day} songs={plan.songs} memo={plan.memo} disabled={pending} />)}
       </div>
       {!editing && <div className={css.headerActions}>
         {plan.songs.length > 0 && <button type="button" className={`secondary-button ${css.textButton}`} aria-pressed={rehearsal}

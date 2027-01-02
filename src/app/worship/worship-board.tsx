@@ -530,7 +530,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
       {finalScript && (!scriptEditor || !open) && <div className={css.finalReader}>
         <div className={css.hostToolbar}>
           <span>{t("mcLive")}</span>
-          {preview ? <CopyScript text={finalScript}/> : <PageShare labelled title={t("wwScriptText")} description={t("shareInternal")} text={finalScript} buildLink={origin=>new URL(worshipHref(worshipTaskView("script"),day),origin).href} />}
+          {preview ? <CopyScript text={finalScript}/> : <PageShare title={t("wwScriptText")} description={t("shareInternal")} text={finalScript} buildLink={origin=>new URL(worshipHref(worshipTaskView("script"),day),origin).href} />}
           {scriptEditor && isCurrent && <button type="button" className={css.hostAction} disabled={busy}
             onClick={()=>toggle("script")}>{t("mcEdit")}</button>}
           <ScriptReader text={finalScript}/>

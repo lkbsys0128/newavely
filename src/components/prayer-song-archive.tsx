@@ -5,6 +5,7 @@ import { Library, Music2, X } from "lucide-react";
 import { listPrayerSongs } from "@/app/prayer/archive-actions";
 import { archiveKey, archivedSongs, type ArchivedSong } from "@/lib/prayer-song-archive";
 import { prayerEntryLinks } from "@/lib/prayer-meetings";
+import { ListEmptyState } from "./list-empty-state";
 import { useLanguage } from "./language-provider";
 
 type Target = { ai?: boolean; choose: (song: ArchivedSong) => void };
@@ -84,7 +85,12 @@ export function PrayerSongArchive({ children, load = listPrayerSongs }: { childr
               <small>{song.date} · {labels.join(" · ") || t("songArchiveTitleOnly")}</small></span>
             </button>;
           })}
-          {!loading && !failed && !results.length && <p role="status" className="meta">{t("songArchiveEmpty")}</p>}
+          {!loading && !failed && !results.length && <ListEmptyState
+            message={cursor !== null ? t("songArchiveEmpty") : term
+              ? (locale === "ko" ? "보관함에 검색 조건과 일치하는 찬양이 없습니다." : "No archived songs match your search.")
+              : (locale === "ko" ? "선택할 수 있는 보관 찬양이 없습니다." : "There are no archived songs available to select.")}
+            action={term ? (locale === "ko" ? "검색어 지우기" : "Clear search") : undefined}
+            onReset={() => { setQuery(""); search.current?.focus(); }} />}
           {failed && <p role="alert">{t("songArchiveFailed")}</p>}
           {loading ? <p role="status">{t("songArchiveLoading")}</p> : cursor !== null &&
             <button type="button" onClick={() => void more()}>{t(failed ? "songArchiveRetry" : "songArchiveOlder")}</button>}

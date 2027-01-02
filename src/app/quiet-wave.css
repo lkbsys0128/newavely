@@ -342,7 +342,6 @@ body { font-weight: 400; line-height: 1.65; }
 }
 .web-bulletin-tools > .action-icon { --interaction-hover: transparent; }
 .web-bulletin-tools .language-toggle button:hover { color: var(--ink); }
-.web-bulletin-tools > .action-icon svg { width: 17px; height: 17px; }
 .bulletin-page-heading > .bulletin-actions:only-child { margin-left: auto; }
 @media print { .web-bulletin-tools { display: none; } }
 .bulletin-edition-heading { display: flex; align-items: center; gap: 28px; }

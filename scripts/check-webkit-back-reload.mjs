@@ -91,31 +91,30 @@ async function checkTemplateReturn(page, ready) {
   }
 }
 
-async function standalonePage(browser, errors) {
-  const page = await browser.newPage({
-    viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
-    locale: "ko-KR", serviceWorkers: "block",
-  });
-  page.setDefaultTimeout(15000);
-  page.setDefaultNavigationTimeout(45000);
-  page.on("crash", () => errors.push("WebKit page crashed"));
-  page.on("pageerror", error => errors.push(error.message));
-  await page.context().addCookies([{ url: base, name: "newavely-locale", value: "ko" }]);
-  await page.route("**/*", route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
-  // Exercise the iOS standalone path. Wait for the app's install tracker on each fresh document.
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, "standalone", { value: true });
-    localStorage.removeItem("newavely:pwa-installed");
-  });
-  const ready = () => page.waitForFunction(() => localStorage.getItem("newavely:pwa-installed") === "1");
-  return { page, ready };
-}
-
 await withRoutingServer(async () => {
   const browser = await webkit.launch();
   try {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
+      locale: "ko-KR", serviceWorkers: "block",
+    });
+    context.setDefaultTimeout(15000);
+    context.setDefaultNavigationTimeout(45000);
     const errors = [];
-    const { page, ready } = await standalonePage(browser, errors);
+    context.on("page", tab => {
+      tab.on("crash", () => errors.push("WebKit page crashed"));
+      tab.on("pageerror", error => errors.push(error.message));
+    });
+    await context.addCookies([{ url: base, name: "newavely-locale", value: "ko" }]);
+    await context.route("**/*", route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
+    // Exercise the iOS standalone path. Wait for the app's install tracker on each fresh document.
+    await context.addInitScript(() => {
+      Object.defineProperty(navigator, "standalone", { value: true });
+      localStorage.removeItem("newavely:pwa-installed");
+    });
+    const page = await context.newPage();
+    const readyFor = tab => () => tab.waitForFunction(() => localStorage.getItem("newavely:pwa-installed") === "1");
+    const ready = readyFor(page);
     const board = page.locator('[data-team="service"]');
     const link = name => board.getByRole("link", { name, exact: true });
     const date = day => board.locator(`[data-help-row] time[datetime="${day}"]`);
@@ -142,17 +141,19 @@ await withRoutingServer(async () => {
     await link("다음 주일").tap();
     await date(current).waitFor();
     assert.equal(new URL(page.url()).searchParams.get("date"), current);
-    // The stale home fixture refreshes its Seattle date after hydration. Keep it
-    // alive and observable without racing the next scenario's page.goto().
-    const home = await standalonePage(browser, errors);
-    await leaveAndReturn(home.page, home.ready, "/design-preview?view=member-home", 'button[aria-controls="home-options"]');
-    home.page.on("request", request => {
-      if (request.isNavigationRequest() && request.frame() === home.page.mainFrame()) errors.push("Unexpected home navigation");
+    await leaveAndReturn(page, ready, "/design-preview?view=member-home", 'button[aria-controls="home-options"]');
+    page.on("request", request => {
+      if (request.isNavigationRequest() && request.frame() === page.mainFrame()) errors.push("Unexpected home navigation");
     });
-    await home.page.locator('button[aria-controls="home-options"]').tap();
-    await home.page.locator('button[aria-controls="home-options"][aria-expanded="true"]').waitFor();
-    await checkTemplateReturn(page, ready);
-    await checkPrayerReturn(page, ready);
+    await page.locator('button[aria-controls="home-options"]').tap();
+    await page.locator('button[aria-controls="home-options"][aria-expanded="true"]').waitFor();
+    // Keep the restored home document alive instead of racing WebKit's reload with another goto.
+    const homeDocument = await page.evaluate(() => performance.timeOrigin);
+    const prayer = await context.newPage();
+    await checkTemplateReturn(prayer, readyFor(prayer));
+    await checkPrayerReturn(prayer, readyFor(prayer));
+    assert.equal(await page.evaluate(() => performance.timeOrigin), homeDocument, "Home reloaded unexpectedly");
+    assert.equal(await page.locator('button[aria-controls="home-options"]').getAttribute("aria-expanded"), "true");
     assert.deepEqual(errors, []);
     console.log(`WebKit ${browser.version()} passed Back → reload, home, prayer templates, landscape help, Sunday selection and lyrics ZIP`);
   } finally {

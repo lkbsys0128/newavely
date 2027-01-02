@@ -586,7 +586,17 @@ async function checkMobileActions(browser) {
       if (width > height) await close.tap();
       else await page.keyboard.press("Escape");
       await page.locator("#page-help").waitFor({ state: "hidden" });
-      if (view === "public-links") await checkTarget(page.locator(".resource-copy").nth(1), "copy link");
+      if (view === "public-links") {
+        const trigger = page.locator(".resource-copy").nth(1);
+        await checkTarget(trigger, "share link", inset);
+        await trigger.tap();
+        const sheet = page.locator(".prayer-share-dialog:modal");
+        await sheet.waitFor();
+        await checkTarget(sheet.getByRole("button", { name: "링크 복사" }), "copy shared link", inset);
+        if (await sheet.getByRole("button", { name: "텍스트 복사" }).count()) throw new Error("Link has no copyable text");
+        await page.keyboard.press("Escape");
+        await sheet.waitFor({ state: "hidden" });
+      }
       if (view === "audit") await checkTarget(page.getByRole("button", { name: "다음", exact: true }), "next audit page");
       if (view.startsWith("bulletin")) {
         await page.locator(".bulletin-management summary").first().tap();
