@@ -73,7 +73,8 @@ type BoardProps = {
 
 function taskFields(week: Week, key: Step) {
   const value = fields(week.tasks[key]);
-  if ((key === "ads" && needsReview(week, key)) || (isSlideTask(key) && value.state === "done")) {
+  if ((key === "sermon" && week.sermon === "ready") ||
+      (key === "ads" && needsReview(week, key)) || (isSlideTask(key) && value.state === "done")) {
     value.state = worshipTaskProgress(week, key);
   }
   return value;
@@ -589,7 +590,8 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
         // A verified legacy sheet can still use its dated approval flow.
         const legacyAds = key === "ads" && !managedAds && isCurrent && Boolean(materials?.digest) && !materials?.sheetError;
         const canEditTask = (editor || assigned(key)) && (key === "sermon" || slide || legacyAds);
-        const actionLabel = t(canEditTask ? "wwChangeStatus" : key === "ads" && adsPage ? "wwReviewAdsAction" : "wwOpenTask");
+        const autoComplete = key === "sermon" && week.sermon === "ready";
+        const actionLabel = t(canEditTask && !autoComplete ? "wwChangeStatus" : key === "ads" && adsPage ? "wwReviewAdsAction" : "wwOpenTask");
 
         if (directAds && adsPage && key === "ads") {
           const confirmed = shownState === "done";
@@ -620,7 +622,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
             <span className={css.detail}>
               <strong>{t(name)}</strong>
               {!service && status}
-              {key === "sermon" && <span className={css.sermonSummary}>{week.sermonInfo?.title || t("wwSermonMissing")}{week.sermonInfo?.passage && <small>{week.sermonInfo.passage}</small>}</span>}
+              {key === "sermon" && (!autoComplete || week.sermonInfo) && <span className={css.sermonSummary}>{week.sermonInfo?.title || t("wwSermonMissing")}{week.sermonInfo?.passage && <small>{week.sermonInfo.passage}</small>}</span>}
               {file && <small className={css.fileStatus}>{t(file)}</small>}
               {task?.assignee && <small><MemberNames inline names={task.assignee} /></small>}
             </span>
@@ -663,7 +665,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
                     : <button type="button" disabled={busy} onClick={() => toggle("ads")}>{t("wwReviewAdsAction")}<ChevronRight size={15} aria-hidden /></button>)}
                 </div>}
               {canEditTask ? <WorshipTaskStatusForm
-                draft={draft} busy={busy} blocked={blocked} verified={verified} slide={slide}
+                draft={draft} busy={busy} blocked={blocked} verified={verified} slide={slide} automatic={autoComplete}
                 needsDateConfirmation={key === "ads" && Boolean(materials?.digest)}
                 day={day} error={error}
                 onChange={setDraft} onVerify={setVerified}

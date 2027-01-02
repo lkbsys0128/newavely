@@ -8,7 +8,7 @@ import { stateLabels, states, type Update } from "@/lib/weekly-worship";
 import css from "./worship.module.css";
 
 export function WorshipTaskStatusForm({
-  draft, day, busy, blocked, verified, slide, needsDateConfirmation, error,
+  draft, day, busy, blocked, verified, slide, automatic, needsDateConfirmation, error,
   onChange, onVerify, onClose, onSave,
 }: {
   draft: Update;
@@ -17,6 +17,7 @@ export function WorshipTaskStatusForm({
   blocked: boolean;
   verified: boolean;
   slide: boolean;
+  automatic: boolean;
   needsDateConfirmation: boolean;
   error?: MessageKey;
   onChange: (update: Update) => void;
@@ -34,14 +35,14 @@ export function WorshipTaskStatusForm({
     if (!saveDisabled) onSave();
   }}>
     <fieldset disabled={busy}>
-      <legend>{t(slide ? "wwSlideReviewStatus" : "wwStatus")}</legend>
-      <div className={css.statusChoices}>
+      <legend>{t(automatic ? "wwReady" : slide ? "wwSlideReviewStatus" : "wwStatus")}</legend>
+      {!automatic && <div className={css.statusChoices}>
         {states.map(value => <label key={value} className={css.statusChoice}>
           <input type="radio" name={statusGroup} value={value} checked={draft.state === value}
             disabled={value === "done" && blocked} onChange={() => onChange({ ...draft, state: value })} />
           {t((slide ? slideReviewLabels : stateLabels)[value])}
         </label>)}
-      </div>
+      </div>}
       {confirm && <label className={css.check}>
         <input required type="checkbox" checked={verified} onChange={event => onVerify(event.target.checked)} />
         {t("mcDate")} · <time dateTime={day}>{day}</time>
@@ -56,7 +57,7 @@ export function WorshipTaskStatusForm({
       {error && <p role="alert">{t(error)}</p>}
       <div className={css.actions}>
         <button type="button" className={css.closeTask} onClick={onClose}>{t("wwCancel")}</button>
-        <button type="submit" className={css.save} disabled={saveDisabled}>{t(confirm ? "wwApprove" : "wwSaveStatus")}</button>
+        <button type="submit" className={css.save} disabled={saveDisabled}>{t(automatic ? "wwSave" : confirm ? "wwApprove" : "wwSaveStatus")}</button>
       </div>
     </fieldset>
   </form>;

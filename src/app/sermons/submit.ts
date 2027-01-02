@@ -74,6 +74,7 @@ export async function submitSermonPair(input: unknown): Promise<Result> {
       if (result.error || !result.data) return { error: "sermonSaveFailed" };
       sermon = result.data as Sermon;
       revalidatePath("/sermons");
+      revalidatePath("/worship");
     }
     saved = { id: sermon.id, version: sermon.version, updated_at: sermon.updated_at, state: sermon.state,
       date: day, title: data.title, preacher: data.preacher };
