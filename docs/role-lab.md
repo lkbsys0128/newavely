@@ -6,6 +6,8 @@ An authenticated, registered **owner** can open the role experience link in Perm
 
 The top bar selects owner, admin, leader, staff, assistant, welcome, member, pending, or guest. Staff/assistant/member fixtures exist in two groups. Switching reloads the document to discard privileged router caches and unsaved forms. **Return to owner** signs out the local test session, clears the controller cookie, and opens production Permissions; the production session on the other hostname is unchanged.
 
+For the poster studio, use a synthetic account assigned to the Service team and open Weekly announcements > Role Lab sample. This opens the same editor and per-slide archive dialog with sample copy and designs. Applying a design retains the current announcement copy. Nothing is saved or published, no AI request is sent, and the production archive remains disabled.
+
 ## Automatic sync after merge
 
 Automatic sync is disabled. Production CI and deployments do not connect to or update the role lab. The dedicated Preview may be behind production until a separately requested manual sync.

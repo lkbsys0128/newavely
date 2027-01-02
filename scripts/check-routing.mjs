@@ -743,6 +743,24 @@ async function checkSlideDrag(page) {
   await page.waitForURL(base+"/worship/preview/announcements");
 }
 
+async function checkSampleSlideArchive(page) {
+  await visit(page, "/worship/preview/announcements?view=sample-studio", "#approved-slides");
+  const studio = page.locator("#approved-slides");
+  const launch = studio.getByRole("button", { name: /^(슬라이드 보관함|Slide archive)$/ });
+  const archive = studio.getByRole("dialog", { name: /^(슬라이드 보관함|Slide archive)$/ });
+  const title = studio.getByRole("textbox", { name: /화면 제목|Slide title/ });
+  const before = await title.inputValue();
+  await launch.click();
+  await archive.getByText(/겨울 환영 포스터|Winter welcome poster/).waitFor();
+  await archive.getByRole("combobox", { name: /보관함 선택|Archive source/ }).selectOption("sample-team");
+  await archive.getByText(/지난주 팀 시안|Last week's team design/).click();
+  await archive.getByRole("button", { name: /디자인 적용|Apply design/ }).click();
+  await archive.waitFor({ state: "hidden" });
+  assert.equal(await title.inputValue(), before);
+  assert.equal(await studio.getByRole("button", { name: /AI 제안 받기|Get AI suggestion/ }).count(), 0);
+  await studio.getByRole("button", { name: /^(한 단계 취소|Undo)$/ }).click();
+}
+
 async function checkBirthdayDraft(page) {
   const path = "/worship/preview/announcements?role=editor&date=";
   const form = page.locator("#ads-item-form");
@@ -1642,6 +1660,7 @@ await withRoutingServer(async () => {
         await checkAnnouncementOrder(page);
         await checkBirthdayDraft(page);
         await checkSlideDrag(page);
+        await checkSampleSlideArchive(page);
         await checkPlannerRates(page);
         await checkAttendanceDeleteVisibility(page);
         await checkAttendanceByMember(page);

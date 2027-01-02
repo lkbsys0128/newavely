@@ -6,6 +6,7 @@ import { HomeDemo } from "./home-demo";
 import { notFound } from "next/navigation";
 import { isSunday, shiftWeek } from "@/lib/weekly-worship";
 import { ReviewDemo } from "./review-demo";
+import { LabSlideSample } from "../../announcements/lab-slide-sample";
 
 export const dynamic="force-dynamic";
 export const metadata={robots:{index:false,follow:false}};
@@ -13,6 +14,8 @@ export const metadata={robots:{index:false,follow:false}};
 export default async function Page({searchParams}:{searchParams:Promise<{date?:string;role?:string;view?:string;first?:string;teamOnly?:string}>}) {
   if (process.env.NODE_ENV!=="development" && process.env.VERCEL_ENV!=="preview") notFound();
   const {date,role,view,first,teamOnly}=await searchParams;
+  if (view === "sample-studio" && process.env.ROLE_LAB_ENABLED !== "true")
+    return <main className="main-content"><LabSlideSample day="2027-01-03" /></main>;
   if (view === "video") {
     if (process.env.ROLE_LAB_ENABLED === "true") notFound();
     const { VideoDemo } = await import("./video-demo");
