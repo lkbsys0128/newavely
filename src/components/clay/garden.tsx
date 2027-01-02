@@ -6,6 +6,13 @@ import { Figure, nameOf } from "./art";
 import { depth, footprints, nearby, place } from "./placement";
 import css from "./room.module.css";
 
+// At the narrowest card width the portrait overlaps the left 32% and
+// bottom 18% of the cover. Keep every piece visible, even at that edge.
+function nearPortrait([id, , x, y]: Spot) {
+  const { width, height } = footprints[id];
+  return x - width / 2 < 320 && y + height / 2 > 820;
+}
+
 function Pieces({ shown, selected }: { shown: Spot[]; selected?: number | null }) {
   return <>
     {shown.map(([id,,x,y,flip])=><span key={id} data-piece={selected===undefined ? undefined : id}
@@ -83,9 +90,11 @@ export function Garden({ en, memberId, card, setCard, owned, layout, update, sav
       </button>
     </div>
     {card && <ProfilePreview memberId={memberId} dismiss={dismiss}>
-      <div className={css.lawn} data-zone={zone} role="img"
-        aria-label={[zones[zone], ...shown.map(p=>name(p[0]))].join(", ")}>
-        <Pieces shown={shown} />
+      <div className={css.lawn} data-zone={zone}>
+        <div className={css.coverScene} role="img" data-inset={shown.some(nearPortrait)}
+          aria-label={[zones[zone], ...shown.map(p=>name(p[0]))].join(", ")}>
+          <Pieces shown={shown} />
+        </div>
       </div>
     </ProfilePreview>}
     <div className={css.editArea}>

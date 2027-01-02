@@ -157,6 +157,11 @@ test("card preview mirrors just the current scene without editor state, private 
   }
   const preview = render({});
   const picture = preview(".profile-card [role=img]");
+  assert.equal(picture.parent().next().is("header"), true);
+  assert.equal(picture.attr("data-inset"), "false");
+  const corner = render({layout: [[0,0,150,935,false]]});
+  assert.equal(corner(".profile-card [role=img]").attr("data-inset"), "true");
+  assert.equal(corner(".profile-card [role=img] > span").attr("style"), corner("[data-piece='0']").attr("style"));
   assert.equal(picture.attr("aria-label"), "목자의 언덕, 다윗");
   assert.equal(picture.children().length, 1);
   assert.equal(picture.children().attr("style"), preview("[data-piece='5']").attr("style"));

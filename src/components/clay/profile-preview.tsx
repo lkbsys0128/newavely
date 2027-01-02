@@ -30,17 +30,16 @@ export function ProfilePreview({ memberId, dismiss, children }: {
     return () => modal.close();
   }, [sheet]);
 
-  const content = <MemberCardContent id={id} name={t("uiProfile")} failed={failed} dismiss={dismiss}
+  const content = <MemberCardContent id={id} name={t("uiProfile")} failed={failed} dismiss={dismiss} cover={children}
     subtitle={memberId ? (en ? "Only you can see this preview" : "나만 보는 미리보기") : (en ? "Sample profile" : "프로필 카드 예시")}
     profile={memberId ? profile : {
       name: en ? "Haneul Kim" : "김하늘", avatar: {kind: "preset", preset: "bible-david"},
       ministries: [en ? "Worship team" : "찬양팀"], group: en ? "Olive group" : "올리브순",
       message: en ? "I’m thankful for the friends who sang with me today." : "오늘도 함께 찬양할 수 있어서 감사해요.",
-    }}>
-    {children}
-  </MemberCardContent>;
+    }} />;
 
-  if (sheet) return <dialog ref={dialog} className="profile-card" aria-label={label} lang={locale}
+  const className = `profile-card ${css.coverCard}`;
+  if (sheet) return <dialog ref={dialog} className={className} aria-label={label} lang={locale}
     onCancel={e=>{e.preventDefault(); dismiss();}}
     onClick={e=>{
       if (e.target !== e.currentTarget) return;
@@ -51,6 +50,6 @@ export function ProfilePreview({ memberId, dismiss, children }: {
   </dialog>;
 
   return <aside className={css.preview} aria-label={label} onKeyDown={e=>{if(e.key==="Escape") dismiss();}}>
-    <div className="profile-card">{content}</div>
+    <div className={className}>{content}</div>
   </aside>;
 }

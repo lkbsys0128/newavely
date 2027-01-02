@@ -163,20 +163,20 @@ export function useMemberCard(memberId?: string, name?: string) {
   return { profile, failed };
 }
 
-export function MemberCardContent({ id, name, profile, failed, action, dismiss, subtitle, children }: {
+export function MemberCardContent({ id, name, profile, failed, action, dismiss, subtitle, cover }: {
   id: string; name: string; profile?: Profile | null; failed: boolean;
-  action?: HTMLElement | null; dismiss: () => void; subtitle?: string; children?: ReactNode;
+  action?: HTMLElement | null; dismiss: () => void; subtitle?: string; cover?: ReactNode;
 }) {
   const { t } = useLanguage();
   return (
     <>
+      {cover}
       <header>
         <MemberAvatar size="large" value={profile?.avatar} />
         <strong id={id}>{profile?.name ?? name}{subtitle && <small>{subtitle}</small>}</strong>
         <button type="button" onClick={dismiss} aria-label={t("close")}><X size={19} aria-hidden /></button>
       </header>
       <div className="profile-card-body">
-        {children}
         {profile ? <>
           <dl>
             <div><dt><HandHeart size={16} aria-hidden />{t("cardMinistry")}</dt>
