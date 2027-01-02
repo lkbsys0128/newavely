@@ -7,7 +7,7 @@ export const archiveOrigin = "https://xghrctxjtjnnhnpqvzav.supabase.co";
 export function productionArchive() {
   return process.env.VERCEL_ENV === "production" &&
     process.env.ROLE_LAB_ENABLED !== "true" &&
-    process.env.NEXT_PUBLIC_SUPABASE_URL === "https://pyunaujrwxyymjdqcjtx.supabase.co" &&
+    process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "") === "https://pyunaujrwxyymjdqcjtx.supabase.co" &&
     !!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
 }
 

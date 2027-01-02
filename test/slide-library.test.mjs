@@ -96,6 +96,15 @@ test("uploads are scoped, most recently used first; archives exclude private fol
   assert.equal((await a.pastProjects(day)).revision,5);
 });
 
+test("production accepts the configured root URL with or without its final slash only",async()=>{
+  const base = "https://pyunaujrwxyymjdqcjtx.supabase.co";
+  for (const suffix of ["", "/", "//", "/path", "?q=x", ".invalid", "/#x"]) {
+    const a = api({env:{NEXT_PUBLIC_SUPABASE_URL:base+suffix}});
+    const result = await a.personalProject(day,5,owner,"inspect");
+    assert.equal(result.status, suffix === "" || suffix === "/" ? "ok" : "unavailable");
+  }
+});
+
 test("unprivileged, role lab and nonproduction projects cannot touch production storage",async()=>{
   for (const config of [{allowed:false},{env:{ROLE_LAB_ENABLED:"true"}},{env:{VERCEL_ENV:"preview"}},
     {env:{NEXT_PUBLIC_SUPABASE_URL:"https://other.example"}}]){
