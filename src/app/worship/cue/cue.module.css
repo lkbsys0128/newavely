@@ -478,8 +478,8 @@
 .point svg { flex: none; }
 .point time { font-weight: var(--font-weight-ui); white-space: nowrap; }
 .pointTeams { color: var(--secondary-ink); text-align: end; }
-.point[data-related] { background: var(--surface); background: color-mix(in srgb, var(--point-ink) 7%, transparent); }
-.point[data-related] .pointAction { font-weight: var(--font-weight-ui); }
+.point[data-priority=direct] { background: var(--surface); background: color-mix(in srgb, var(--point-ink) 7%, transparent); }
+.point[data-priority=direct] .pointAction { font-weight: var(--font-weight-ui); }
 @container (max-width: 925px) {
   .row > .point { grid-column: 1/-1; grid-template-columns: auto minmax(0,1fr); gap: 4px 12px; }
   .pointAction { grid-column: 1/-1; grid-row: 2; }
@@ -494,4 +494,34 @@
     .pointTeams { text-align: start; }
   }
 }
-@media print { .legend label { display: none; } }
+/* Keep secondary cues readable without drawing attention away from assigned work. */
+.point[data-priority=other] { --point-ink: var(--secondary-ink); color:var(--secondary-ink); border-color:var(--line); }
+.point[data-priority=other] strong { font-weight:400; }
+.point[data-priority=other] svg { display:none; }
+.point[data-priority=prepare] .pointTeams b { font-weight:var(--font-weight-ui); color:var(--point-ink); }
+.modes { display:flex; gap:8px 16px; align-items:center; flex-wrap:wrap; margin:0 0 14px; }
+.modes > span { font-size:.8125rem; line-height:1.5; color:var(--secondary-ink); overflow-wrap:anywhere; }
+.modeButtons {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); padding:3px;
+  border-radius:var(--radius-control); background:var(--soft); gap:3px;
+}
+.modes .modeButtons button {
+  border:1px solid transparent; border-radius:var(--radius-control); color:var(--ink); background:transparent;
+  min-height:44px; padding:6px 14px; font-size:.875rem; line-height:1.45; word-break:keep-all; overflow-wrap:anywhere;
+  cursor:pointer;
+}
+.modeButtons button:disabled { color:var(--muted); cursor:default; }
+.modeButtons button:enabled:hover { background:var(--interaction-hover); }
+.modeButtons button[aria-pressed=true] {
+  color:var(--interaction-selected-ink); background:var(--interaction-selected);
+  border-color:var(--interaction-border); font-weight:var(--font-weight-ui);
+}
+.modeButtons button:focus-visible { outline:2px solid var(--interaction-border); outline-offset:1px; }
+@container (max-width: 40rem) {
+  .modeButtons { width:100%; }
+  .modes .modeButtons button { padding-inline:3px; }
+}
+@container (max-width: 18rem) {
+  .modeButtons { grid-template-columns:1fr; }
+}
+@media print { .legend label, .modes { display: none; } }

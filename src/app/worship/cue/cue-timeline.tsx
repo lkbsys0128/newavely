@@ -4,20 +4,22 @@ import { useLanguage } from "@/components/language-provider";
 import { PrayerPrepLink } from "@/components/prayer-prep-link";
 import { formatClockTime } from "@/lib/clock-time";
 import { announcementAudio } from "@/lib/announcement-audio";
-import { announcementCues, cueFocusKey, type CueEdits, type CueSources, type worshipCueFocus, type worshipCues } from "@/lib/worship-cue";
+import { announcementCues, cueFocusKey, type CueEdits, type CueSources, type worshipCues } from "@/lib/worship-cue";
 import type { WorshipPreviewParams } from "@/lib/worship-workspaces";
 import { cueRunPoints } from "@/lib/worship-cue-points";
+import type { DisplayFocus, PointMode } from "@/lib/worship-cue-personal";
 import css from "./cue.module.css";
 
-type Focus = ReturnType<typeof worshipCueFocus>;
+type Focus = DisplayFocus | null;
 
 export function CueGuidance({ focus, guides }: { focus: Focus; guides?: CueEdits["guides"] }) {
   const { t } = useLanguage();
   if (!focus?.guides.length && !focus?.guideText) return null;
   return <div className={css.focusGuide} aria-live="polite">
     <h2>{t("cueFocusGuide")}</h2>
-    {focus.guideText ? <p>{focus.guideText}</p> : focus.guides.length === 1 ? <p>{guides?.[focus.guides[0]] ?? t(focus.guides[0])}</p>
-      : <ul>{focus.guides.map(guide => <li key={guide}>{guides?.[guide] ?? t(guide)}</li>)}</ul>}
+    {focus.guideText && <p>{focus.guideText}</p>}
+    {(!focus.guideText || focus.value === "mine" && focus.pointRoles) && focus.guides.length > 0 && (focus.guides.length === 1 ? <p>{guides?.[focus.guides[0]] ?? t(focus.guides[0])}</p>
+      : <ul>{focus.guides.map(guide => <li key={guide}>{guides?.[guide] ?? t(guide)}</li>)}</ul>)}
   </div>;
 }
 
@@ -50,7 +52,7 @@ function NoticeList({ rows, other=false }: {rows: CueSources["ads"]; other?: boo
   </details>;
 }
 
-export function CueTimeline({ data, cues, focus, preview, canEditPrayer, draft, selectedCue, showPoints = true }: {
+export function CueTimeline({ data, cues, focus, preview, canEditPrayer, draft, selectedCue, showPoints = true, mode = focus ? "focus" : "all" }: {
   data: CueSources;
   cues: ReturnType<typeof worshipCues>;
   focus: Focus;
@@ -59,6 +61,7 @@ export function CueTimeline({ data, cues, focus, preview, canEditPrayer, draft, 
   draft?: boolean;
   selectedCue?: string;
   showPoints?: boolean;
+  mode?: PointMode;
 }) {
   const { day, current, team } = data;
   const { t, locale } = useLanguage();
@@ -97,12 +100,14 @@ export function CueTimeline({ data, cues, focus, preview, canEditPrayer, draft, 
             {cue.noteText ?? (cue.note && t(cue.note).replace("{timer}",clock(cue.lines?.[0])).replace("{stage}",clock(cue.lines?.[1])))}
           </p></details>}
           {points?.get(cue.id)?.map(point => {
+            if (mode === "only" && point.priority === "other") return null;
+            const priority = mode === "all" ? undefined : point.priority;
             const Icon = point.tone === "check" ? CircleAlert : point.tone === "standby" ? Clock3 : Play;
-            return <div className={css.point} key={point.label} data-point={point.tone} data-related={point.related || undefined}>
+            return <div className={css.point} key={point.label} data-point={point.tone} data-priority={priority}>
               <strong><Icon size={15} aria-hidden />{t(point.label)}</strong>
               <span className={css.pointAction}>{point.time && <time dateTime={point.time}>{clock(point.time)} </time>}
                 {t(point.text).replace("{mic}", () => point.mic ?? "")}</span>
-              <span className={css.pointTeams}>{t(point.teams)}</span>
+              <span className={css.pointTeams}>{priority === "prepare" && <b>{t("pointReady")} · </b>}{t(point.teams)}</span>
             </div>;
           })}
           <AudioCues items={cue.audio} />

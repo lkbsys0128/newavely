@@ -13,8 +13,10 @@ import { useLanguage } from "@/components/language-provider";
 import { startVisiblePolling } from "@/lib/visible-polling";
 import { isSunday, shiftWeek } from "@/lib/weekly-worship";
 import { cueHref, worshipHref, worshipTeams, type WorshipPreviewParams } from "@/lib/worship-workspaces";
-import { cueFocusKey, worshipCues, worshipCueFocus, worshipCueGaps, worshipCuePeople, type CueSources } from "@/lib/worship-cue";
+import { cueFocusKey, worshipCues, worshipCueGaps, worshipCuePeople, type CueSources } from "@/lib/worship-cue";
 import { cueShareText } from "@/lib/content-share-text";
+import { displayCueFocus, pointRoles, teamPositions, type CueRoster } from "@/lib/worship-cue-personal";
+import { usePointMode } from "./use-point-mode";
 import { CueGuidance, CueTimeline } from "./cue-timeline";
 import { readCue } from "./actions";
 import { CueAssigneeOptions } from "./cue-assignee-options";
@@ -24,7 +26,7 @@ import { CueEditor } from "./cue-editor";
 import board from "../worship.module.css";
 import css from "./cue.module.css";
 
-export function CueSheet({ initial, preview, canEditPrayer, myNames = [] }: {initial: CueSources; myNames?: string[]; canEditPrayer?: boolean; preview?: WorshipPreviewParams}) {
+export function CueSheet({ initial, preview, canEditPrayer, myNames = [], roster }: {initial: CueSources; roster?: CueRoster; myNames?: string[]; canEditPrayer?: boolean; preview?: WorshipPreviewParams}) {
   const { t, locale } = useLanguage();
   const [data,setData] = useState(initial);
   const [failed,setFailed] = useState(false);
@@ -65,12 +67,12 @@ export function CueSheet({ initial, preview, canEditPrayer, myNames = [] }: {ini
     requestAnimationFrame(()=>document.getElementById("worship-"+key)?.scrollIntoView({block:"center"}));
   }
   const clock = (value?: string) => formatClockTime(value, locale, "cue");
-  const view = (value: string) => worshipCueFocus(cues, value, myNames, cueSettings?.edits.views);
+  const view = (value: string) => displayCueFocus(cues, myNames, roster?.roles ?? [], cueSettings?.edits.views, value);
   const mine = view("mine");
-  // An explicit choice, including the empty "all" value, survives background refreshes.
-  const focus = focusValue === undefined || focusValue === "mine"
-    ? mine ?? view(team ? "role:" + team : "")
-    : view(focusValue);
+  const focus = focusValue === undefined || focusValue === "mine" ? mine : view(focusValue);
+  const { mode, choose } = usePointMode(roster?.preferenceKey, !!focus, !!roster?.lead && focus?.value === "mine");
+  const roleNames = {host:"wwMC",music:"wwBand",slides:"wwAdSlides",ads:"wwAds",sermonSlides:"wwSermonSlides"} as const;
+  const roleText = roster?.roles.map(role => t(roleNames[role])).join(" · ");
   const people = worshipCuePeople(cues);
   const assigned = focus ? cues.filter(cue => focus.primary.has(cueFocusKey(cue))) : [];
   const firstCue = assigned[0];
@@ -104,7 +106,7 @@ export function CueSheet({ initial, preview, canEditPrayer, myNames = [] }: {ini
         onClick={() => { setSaved(false); setEditing("order"); }}><Pencil size={16} aria-hidden />{t("cueEdit")}</button>}
     </div>
     {saved && <p role="status">{t("cueEditSaved")}</p>}
-    {editing && cueSettings ? <Editor source={data} myNames={myNames} initialFocus={focus?.value} settings={cueSettings} preview={!!preview}
+    {editing && cueSettings ? <Editor source={data} myNames={myNames} initialFocus={focus?.viewKey ? focus.value : undefined} settings={cueSettings} preview={!!preview}
       onDirty={() => setDirty(true)}
       onCancel={() => {
         if (dirty && !window.confirm(t("wwDiscard"))) return;
@@ -124,7 +126,11 @@ export function CueSheet({ initial, preview, canEditPrayer, myNames = [] }: {ini
           <span>{t("cueFocus")}</span>
           <select value={focus?.value ?? ""} onChange={event => setFocusValue(event.target.value)}>
             <option value="">{t("cueFocusAll")}</option>
+            {mine && !mine.viewKey && <option value="mine">{t("cueMine")} · {roleText}</option>}
             <CueAssigneeOptions people={people} myNames={myNames} />
+            <optgroup label={t("pointPositions")}>
+              {Object.entries(teamPositions).map(([key,label]) => <option key={key} value={"crew:"+key}>{t(label)}</option>)}
+            </optgroup>
           </select>
         </label>
         {cueSettings?.editable && <button type="button" className={css.previewButton}
@@ -158,7 +164,18 @@ export function CueSheet({ initial, preview, canEditPrayer, myNames = [] }: {ini
         {t("cueRunPoints")}
       </label>
     </div>
-    <CueTimeline showPoints={showPoints} data={data} cues={cues} focus={focus} preview={preview} canEditPrayer={canEditPrayer} selectedCue={selectedCue} />
+    {showPoints && <div className={css.modes}>
+      <div className={css.modeButtons} role="group" aria-label={t("pointView")}>
+        {([["all","pointAll"],["focus","pointFocus"],["only","pointOnly"]] as const).map(([value,label]) => <button key={value} type="button"
+          data-mode={value} aria-pressed={mode === value} disabled={!focus && value !== "all"} onClick={() => choose(value)}>
+          {t(label)}
+        </button>)}
+      </div>
+      <span role="status">{!focus ? t("pointSelect") : mode === "all" ? t("pointAllHint")
+        : !pointRoles(focus).length ? t("pointNoMatch")
+        : mode === "only" ? t("pointOnlyHint") : t("pointFocusHint")}</span>
+    </div>}
+    <CueTimeline mode={mode} showPoints={showPoints} data={data} cues={cues} focus={focus} preview={preview} canEditPrayer={canEditPrayer} selectedCue={selectedCue} />
     </>}
   </section>;
 }
