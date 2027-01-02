@@ -23,12 +23,11 @@ export function ScriptWriter({week,previous,preview,sample,busy,setBusy,stale,di
   dirty?:boolean; onOverwrite:(next:Week,issues:Fallback[])=>void;
   stale?:boolean; apply:(next:Week,value:string,host:Host)=>void;
 }) {
-  const {t,locale}=useLanguage();
+  const {t}=useLanguage();
   const [direct,setDirect]=useState(false);
   const confirmed=adsConfirmed(week);
   const overwrite=confirmed && direct && !!previous;
   const [message,setMessage]=useState<MessageKey>();
-  const [connectionIssue,setConnectionIssue]=useState<"offline" | "unknown">();
   const [styleWeeks,setStyleWeeks]=useState(0);
   const [proposal,setProposal]=useState<Proposal>();
   const modal=useRef<HTMLDialogElement>(null);
@@ -46,7 +45,6 @@ export function ScriptWriter({week,previous,preview,sample,busy,setBusy,stale,di
     const source=scriptSource(week);
     if (!source || (confirmed && !digest) || running.current || busy) return;
     setMessage(undefined);
-    setConnectionIssue(undefined);
     if (preview) {
       const host={...hostFields(week.day,week.sermonInfo),source,greeting:hasSermon(week.sermonInfo)?"우리의 작은 친절로 이웃을 비춰요!":""};
       const base=draftFromAnnouncements(preview,host,"all","",confirmed,!!week.materials?.managedAds);
@@ -60,7 +58,7 @@ export function ScriptWriter({week,previous,preview,sample,busy,setBusy,stale,di
       onOverwrite({...week,tasks:{...week.tasks,script},versions:[script,...history]},generated.issues);
       return;
     }
-    if (navigator.onLine === false) {setConnectionIssue("offline");return;}
+    if (navigator.onLine === false) {setMessage("mcWriteOffline");return;}
     running.current=true;
     setBusy(true);
     setMessage("mcWriting");
@@ -86,7 +84,10 @@ export function ScriptWriter({week,previous,preview,sample,busy,setBusy,stale,di
       setMessage(undefined);
       if (!confirmed || previous || generated.issues.length || generated.styleWeeks) setProposal({week:generated.week,text:generated.text,host:generated.host,issues:generated.issues,styleWeeks:generated.styleWeeks});
       else apply(generated.week,generated.text,generated.host);
-    } catch {setMessage("mcAiFailed");setConnectionIssue("unknown");}
+    } catch {
+      // An overwrite may have reached the server even if its response did not.
+      setMessage(overwrite ? "uiSaveUnconfirmed" : "mcWriteUnverified");
+    }
     finally {running.current=false;setBusy(false);}
   }
 
@@ -114,12 +115,8 @@ export function ScriptWriter({week,previous,preview,sample,busy,setBusy,stale,di
     </details>}
     {preview && <small>{t("mcRegeneratePreview")}</small>}
     <AiSkillGuide kind="host"/>
-    {message === "mcWriting" && <p role="status" className={css.feedback}>{t(message)}</p>}
-    {(connectionIssue || (message && message!=="mcWriting")) && <p role="alert" className={css.feedback}>
-      {message && t(message)}{connectionIssue && " "}{connectionIssue === "offline"
-        ? (locale === "ko" ? "연결이 끊겼습니다. 기존 대본은 유지됩니다. 연결 후 다시 시도해 주세요." : "You are offline. Your existing script stays here. Reconnect and try again.")
-        : connectionIssue === "unknown" ? (locale === "ko" ? "편집 내용은 유지됩니다. 결과가 불확실하면 저장된 대본을 먼저 확인해 주세요." : "Your edits stay here. Check the saved script if the result is uncertain.") : null}
-    </p>}
+    {message && <p role={message === "mcWriting" || message === "syncNoChanges" ? "status" : "alert"}
+      className={css.feedback}>{t(message)}</p>}
     {proposal && <dialog ref={modal} aria-label={t("mcNewScript")}
       className={css.rewriteDialog+" "+css.scriptProposalDialog}
       onClose={()=>setProposal(undefined)}>

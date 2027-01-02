@@ -1037,8 +1037,8 @@ async function checkRotation(page) {
           const group = content.locator('select[name="expectedGroup"]');
           await status.selectOption("contacted");
           const [picked] = await group.selectOption({ index: 1 });
-          const writes = [];
-          const track = request => { if (request.method() === "POST") writes.push(request.method()); };
+          let writes = 0;
+          const track = request => { if (request.method() === "POST") writes++; };
           page.on("request", track);
           try {
             await page.context().setOffline(true);
@@ -1048,7 +1048,7 @@ async function checkRotation(page) {
             await page.context().setOffline(false);
             page.off("request", track);
           }
-          assert.deepEqual(writes, [], "Offline saves must not send a request");
+          assert.equal(writes, 0, "Offline saves must not send a request");
           const prompts = [];
           page.once("dialog", prompt => { prompts.push(prompt.type()); return prompt.dismiss(); });
           await close.click();
@@ -1058,6 +1058,12 @@ async function checkRotation(page) {
           assert.equal(await status.inputValue(), "contacted");
           assert.equal(await group.inputValue(), picked);
           page.once("dialog", prompt => prompt.accept());
+          await close.click();
+          await content.waitFor({ state: "hidden" });
+          await page.locator(trigger).first().click();
+          await content.waitFor();
+          assert.notEqual(await field.inputValue(), "Rotation draft");
+          assert.equal(await content.getByRole("alert").count(), 0, "Discarded drafts must not leave stale errors");
         }
       }
       await close.click();

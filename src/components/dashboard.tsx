@@ -2322,6 +2322,9 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [], g
   function closeApplicant() {
     if (writing) return;
     if (editingDirty && !window.confirm(t("uiLeave"))) return;
+    update.clearFeedback();
+    convert.clearFeedback();
+    assign.clearFeedback();
     setSelectedApplicantId(null);
   }
 
@@ -2659,9 +2662,9 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [], g
             <button className="primary-button" type="submit" disabled={writing}>
               {isConverting ? t("uiSaving") : en ? "Register member" : "멤버로 등록"}
             </button>
-            <NewFamilyRecoveryMessage state={convert.state} subject={selectedApplicant.id} pending={isConverting} en={en}/>
           </form>
           )}
+          <NewFamilyRecoveryMessage state={convert.state} subject={selectedApplicant.id} pending={isConverting} en={en}/>
 
           {Object.entries(selectedApplicant.sourceData).filter(([, value]) => String(value ?? "").trim()).length > 0 ? (
             <details className="new-family-raw">

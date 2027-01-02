@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { appModuleLoader } from "./helpers/load-app-module.mjs";
 import { recoverFormAction } from "../src/lib/recover-form-action.ts";
 
 test("offline actions never send a write and can be submitted after reconnection", async () => {
@@ -47,4 +48,53 @@ test("retrying an unconfirmed basic script actually requests it without a second
   assert.match(planner, /navigator.onLine === false/);
   assert.match(planner, /inFlight.current \|\| \(live/);
   assert.match(planner, /role="alert"\>\{messages\[notice\]\}/);
+});
+
+test("double taps, dropped script responses and server denials have distinct outcomes", async () => {
+  for (const scenario of ["offline", "lost", "overwrite", "denied"]) {
+    const messages = [], busy = [], requests = [];
+    const load = appModuleLoader({
+      globals: { navigator: { onLine: scenario !== "offline" } },
+      mocks: {
+        react: {
+          // The overwrite checkbox is initially off. Simulate its checked state for one case.
+          useState: initial => [
+            initial === false ? scenario === "overwrite" : initial,
+            value => { if (typeof value === "string") messages.push(value); },
+          ],
+          useEffect: () => {}, useRef: current => ({ current }),
+        },
+        "@/components/language-provider": { useLanguage: () => ({ t: key => key }) },
+        "@/components/ai-skill-guide": {},
+        "@/lib/worship-materials": { adsConfirmed: () => true, canPrepareScript: () => true, scriptSource: () => "fixture" },
+        "@/lib/worship-mc": { hasSermon: () => true, hostFields: () => ({}) },
+        "@/lib/worship-script-ai": {},
+        "./actions": { hostDraft: async (...args) => {
+          requests.push(args.at(-1));
+          if (scenario === "denied") return { error: "wwForbidden" };
+          throw new Error("lost response");
+        } },
+        "./prepare-script": {}, "./script-reader": {}, "./script-review": {},
+      },
+    });
+    const { ScriptWriter } = load("src/app/worship/script-writer.tsx");
+    const tree = ScriptWriter({
+      week: { canImport: true, materials: { digest: "fixture" }, tasks: {} },
+      previous: "Original", busy: false, setBusy: value => busy.push(value),
+      apply: assert.fail, onOverwrite: assert.fail,
+    });
+    const generate = tree.props.children.find(child => child?.type === "button");
+    await Promise.all([generate.props.onClick(), generate.props.onClick()]);
+    if (scenario === "offline") {
+      assert.equal(requests.length, 0);
+      assert.deepEqual(busy, []);
+      assert.equal(messages.at(-1), "mcWriteOffline");
+    } else {
+      assert.equal(requests.length, 1);
+      assert.equal(requests[0].overwrite, scenario === "overwrite");
+      assert.deepEqual(busy, [true, false]);
+      const expected = { denied: "wwForbidden", overwrite: "uiSaveUnconfirmed", lost: "mcWriteUnverified" };
+      assert.deepEqual(messages, ["mcWriting", expected[scenario]]);
+    }
+  }
 });
