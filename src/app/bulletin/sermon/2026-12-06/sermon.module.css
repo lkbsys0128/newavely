@@ -15,7 +15,21 @@
 .preview svg { flex: none; }
 .header { padding: 20px 0 24px; border-bottom: 1px solid var(--line); }
 .header :global(.newave-logo) { height: 34px; margin-bottom: 16px; }
-.header h1 { font-size: var(--page-title-size); line-height: 1.25; font-weight: var(--font-weight-ui); margin: 12px 0 20px; }
+/* Chrome 91 cannot use the shared :has() heading layout. Keep the help
+   control on the first line even when the title wraps across the screen. */
+.header h1 {
+  display: flex;
+  column-gap: 8px;
+  overflow-wrap: anywhere;
+  font-size: var(--page-title-size);
+  line-height: 1.25;
+  font-weight: var(--font-weight-ui);
+  margin: 12px 0 20px;
+}
+.header h1 > button[aria-controls="page-help"] {
+  align-self: flex-start;
+  margin-block-start: max(0px, calc(var(--page-title-size) * .625 - 22px));
+}
 .header p { color: var(--muted); font-size: 14px; line-height: 1.6; margin: 4px 0; }
 .scripture { margin: 12px 0 0; font-size: .9375rem; }
 .scripture a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); text-underline-offset: 3px; }
@@ -29,6 +43,11 @@
 @media (max-width: 480px) {
   .page { padding-inline: 16px; }
   .body p { font-size: 16px; line-height: 1.8; }
+}
+@media screen and (orientation: landscape) and (max-height: 480px) {
+  .preview { padding-block: 4px; line-height: 1.25; }
+  .header { padding-block: 8px 12px; }
+  .header h1 { margin-block: 6px 12px; }
 }
 @media print {
   .back, .contents { display: none; }

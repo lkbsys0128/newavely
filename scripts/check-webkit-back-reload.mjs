@@ -1,3 +1,4 @@
+import { checkSermonHelp } from "./check-sermon-help.mjs";
 import assert from "node:assert/strict";
 import { webkit } from "playwright-core";
 import { base, withRoutingServer } from "./routing-server.mjs";
@@ -94,6 +95,7 @@ async function checkTemplateReturn(page, ready) {
 await withRoutingServer(async () => {
   const browser = await webkit.launch();
   try {
+    await checkSermonHelp(browser);
     const context = await browser.newContext({
       viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
       locale: "ko-KR", serviceWorkers: "block",
