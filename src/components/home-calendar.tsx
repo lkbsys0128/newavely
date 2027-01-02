@@ -17,20 +17,26 @@ function useSelectedDayOnRotation(selected: string) {
   useEffect(() => {
     const button = ref.current;
     if (!button) return;
-    // A tap can be followed by rotation before the observer's first delivery.
-    const rect = button.getBoundingClientRect();
-    const center = rect.top + rect.height / 2;
-    let visible = center > 0 && center < window.innerHeight;
+    const isVisible = () => {
+      const rect = button.getBoundingClientRect();
+      const center = rect.top + rect.height / 2;
+      return center > 0 && center < window.innerHeight;
+    };
+    let visible = isVisible();
     let width = window.innerWidth;
     let landscape = width > window.innerHeight;
     let frame = 0;
     let finalCheck = 0;
-    const observer = new IntersectionObserver(entries => {
+    const track = () => {
       // WebKit can report the new layout before it delivers the resize event.
       if (window.innerWidth !== width && (window.innerWidth > window.innerHeight) !== landscape) return;
-      visible = entries[entries.length - 1].intersectionRatio >= 0.5;
-    }, { threshold: 0.5 });
+      visible = isVisible();
+    };
+    // Scroll can precede the observer notification by several frames. Keep the
+    // observer for layout changes that do not involve scrolling.
+    const observer = new IntersectionObserver(track, { threshold: 0.5 });
     observer.observe(button);
+    window.addEventListener("scroll", track, { passive: true });
 
     const cancel = () => {
       cancelAnimationFrame(frame);
@@ -45,18 +51,27 @@ function useSelectedDayOnRotation(selected: string) {
       // Ignore intermediate frames, including a second turn before the next sample.
       cancel();
       observer.disconnect();
-      if (!visible || document.hidden || document.querySelector("dialog[open]")) {
+      // A jump to the top (e.g. via the status bar) may have no input event.
+      const interrupted = () => document.hidden || document.querySelector("dialog[open]") ||
+        (window.scrollY <= 0 && !isVisible());
+      if (!visible || interrupted()) {
         observer.observe(button);
         return;
       }
       frame = requestAnimationFrame(() => {
         frame = requestAnimationFrame(() => {
+          // The user can leave the calendar between resize and the next paint.
+          if (interrupted()) {
+            observer.observe(button);
+            return;
+          }
           const centerDay = () => button.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
           centerDay();
+          const centered = window.scrollY;
           observer.observe(button);
           // Browser scroll anchoring and the widgets above can settle after the rotation.
           finalCheck = window.setTimeout(() => {
-            if (document.hidden || document.querySelector("dialog[open]")) return;
+            if (interrupted() || (window.scrollY !== centered && !isVisible())) return;
             const bounds = button.getBoundingClientRect();
             const x = bounds.left + bounds.width / 2;
             if (![bounds.top + 2, bounds.bottom - 2].every(y => button.contains(document.elementFromPoint(x, y)))) {
@@ -78,6 +93,7 @@ function useSelectedDayOnRotation(selected: string) {
       cancel();
       for (const event of inputs) window.removeEventListener(event, stopCorrection);
       window.removeEventListener("resize", resize);
+      window.removeEventListener("scroll", track);
     };
   }, [selected]);
   return ref;
