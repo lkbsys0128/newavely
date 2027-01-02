@@ -128,7 +128,7 @@ export function WebBulletinEditor({ manager = true, publishable = manager, sync 
       <button type="button" aria-label={t("close")} title={t("close")} disabled={pending} onClick={() => { if (confirm(t("bulletinEditorCloseConfirm"))) onClose(); }}><X size={20} /></button></div></header>
     {!preview ? <p className={editorStyles.notice} lang={locale}>{t("bulletinEditorDraftNotice")}</p> : null}
     <EditorFeedback pending={savePending} message={actionNotice(message, t)} tone={saveError ? "error" : "info"} />
-    {preview ? <WebBulletinDocument title={title} date={date} content={content} links={links} linksError={linksError} /> : <fieldset className={`management-form web-bulletin-fields ${editorStyles.fields}`} disabled={pending}>
+    {preview ? <WebBulletinDocument sermonPreview title={title} date={date} content={content} links={links} linksError={linksError} /> : <fieldset className={`management-form web-bulletin-fields ${editorStyles.fields}`} disabled={pending}>
       <EditorSectionNav label={t("bulletinEditorSections")} value={String(activeSection)} onChange={value => setActiveSection(Number(value))} disabled={pending || generating}
         sections={sectionLabels.map((label, index) => ({ id: String(index - 1), label, count: index > 0 ? content.sections[index - 1].rows.length : undefined }))} />
       <TabTransition active={String(activeSection)} ids={sectionLabels.map((_, index) => String(index - 1))} onChange={value => setActiveSection(Number(value))} disabled={pending || generating} spaced>

@@ -1,6 +1,18 @@
 .page { padding-inline: 20px; }
 .article { scroll-margin-top: 84px; max-width: min(var(--reading-width), 68ch); margin: 0 auto; color: var(--ink); overflow-wrap: anywhere; }
 .back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--interaction-ink); }
+.preview {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  color: var(--interaction-ink);
+  font-size: .9375rem;
+  line-height: 1.5;
+  font-weight: var(--font-weight-ui);
+  border-bottom: 1px solid var(--line);
+}
+.preview svg { flex: none; }
 .header { padding: 20px 0 24px; border-bottom: 1px solid var(--line); }
 .header :global(.newave-logo) { height: 34px; margin-bottom: 16px; }
 .header h1 { font-size: var(--page-title-size); line-height: 1.25; font-weight: var(--font-weight-ui); margin: 12px 0 20px; }
