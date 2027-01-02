@@ -327,3 +327,5 @@
 .videoExport button { min-height: 48px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .videoProgress { min-width: 0; display: grid; gap: 6px; font-variant-numeric: tabular-nums; }
 .videoProgress progress { width: 100%; accent-color: var(--interaction-solid); }
+
+.handoff, .videoExport h3 { scroll-margin-block-start: 104px; }
