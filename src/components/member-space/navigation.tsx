@@ -8,6 +8,7 @@ import { ArrowUpRight, Bell, BookOpen, CalendarDays, ChevronDown, ChevronRight, 
 import { useEffect, useState, type ReactNode } from "react";
 import { confirmHomeInstall, watchInstallGuide } from "@/lib/pwa-install";
 import type { Actor, Sessions } from "@/lib/member-space";
+import { navMessageKeys } from "@/lib/navigation-labels";
 import { useLanguage } from "../language-provider";
 import { WaveLine } from "../wave-line";
 import { Login, usePrivate } from "./common";
@@ -18,13 +19,13 @@ export function BottomNav() {
   if (path === "/role-lab" || path === "/worship/preview") return null;
   return (
     <div className="mx-dock-space">
-      <nav lang={locale} className="mx-bottom" aria-label={t("mxCommunity")}>
+      <nav lang={locale} className="mx-bottom" aria-label={t("navBottom")}>
         {(
           [
-            ["/", "mxHome", House],
-            ["/bulletin", "mxBulletin", BookOpen],
-            ["/community", "mxCommunity", Users],
-            ["/space", "mxSpace", UserRound],
+            ["/", navMessageKeys["/"], House],
+            ["/bulletin", navMessageKeys["/bulletin"], BookOpen],
+            ["/community", navMessageKeys["/community"], Users],
+            ["/space", navMessageKeys["/space"], UserRound],
           ] as const
         ).map(([href, label, Icon]) => (
           <Link
@@ -64,10 +65,10 @@ export function OpenCheckIns({ actor }: { actor: Actor }) {
 }
 
 const guestShortcuts = [
-  ["/prayer", "mxPrayer", "mxPrayerTab", BookOpen],
+  ["/prayer", navMessageKeys["/prayer"], "mxPrayerTab", BookOpen],
   ["/bulletin#calendar", "mxCalendar", "bulletinCalendarTab", CalendarDays],
   ["/bulletin#news", "mxNews", "homeNewsShort", Bell],
-  ["/links", "mxLinks", "links", Link2],
+  ["/links", navMessageKeys["/links"], navMessageKeys["/links"], Link2],
 ] as const;
 
 export function HomeScreenInstallGuide() {

@@ -11,7 +11,7 @@ import {
 import { getActiveNavHref, getRoleNavGroups, groupNavItems, visibleWorshipTeams, type NavItem } from "@/lib/navigation";
 import { useLanguage } from "@/components/language-provider";
 import type { Role } from "@/lib/rbac";
-import { navMessageKeys } from "@/lib/i18n";
+import { navItemMessageKey, navMessageKeys, worshipTeamPrepLabel } from "@/lib/navigation-labels";
 import { labels } from "@/lib/weekly-worship";
 import { cueHref, ministryTeamHref, tasksForWorshipView, worshipTaskView, worshipHref, worshipTeamHomeHref, worshipTeamForPath, worshipTeams, type WorshipTeam } from "@/lib/worship-workspaces";
 
@@ -84,9 +84,12 @@ export function NavigationLocation({ items }: { items: readonly NavItem[] }) {
     (team && item.href === "/worship")));
   if (section?.id !== "operations" && section?.id !== "ministry") return null;
   const item = items.find(item => item.href === activeHref);
-  const key = item && (item.messageKey ?? navMessageKeys[item.href]);
-  const parent = team ? t(worshipTeams[team].title) : key ? t(key) : item?.label ?? "";
+  const key = item && navItemMessageKey(item);
   const task = params.get("task");
+  const parent = team
+    ? (pathname === ministryTeamHref(team) ? t(worshipTeams[team].title) : worshipTeamPrepLabel(t, worshipTeams[team].title))
+    : activeHref === "/worship" && (pathname !== "/worship" || task) ? t("wwWeeklyPrep")
+    : key ? t(key) : item?.label ?? "";
   const detail = pathname.startsWith("/members/") ? t("uiMemberDetail")
     : pathname === "/groups/years" ? t("navGroupYears")
     : pathname === "/worship/cue" ? t("cueTitle")
@@ -159,13 +162,13 @@ function NavigationList({ items, onNavigate, date, task, role }: NavProps & { da
 
   function renderTeamLink(team: WorshipTeam, destination: "prep" | "page") {
     const Icon = teamIcons[team];
-    const title = t(worshipTeams[team].title);
     const prep = destination === "prep";
+    const teamTitle = worshipTeams[team].title;
+    const title = prep ? worshipTeamPrepLabel(t, teamTitle) : t(teamTitle);
     const href = prep ? worshipTeamHomeHref(team, worshipDay) : ministryTeamHref(team, worshipDay);
     const current = prep ? activeTeam === team : !activeTeam && pathname === ministryTeamHref(team);
     return (
       <Link key={team} href={href} aria-current={current ? "page" : undefined}
-        aria-label={prep ? t("wwTeamPrepLink").replace("{team}", title) : undefined}
         prefetch={false} onNavigate={onNavigate}>
         <Icon className="nav-icon" size={18} strokeWidth={1.75} aria-hidden="true" />
         <span>{title}</span>
@@ -173,7 +176,9 @@ function NavigationList({ items, onNavigate, date, task, role }: NavProps & { da
     );
   }
 
-  function renderItem({ href, label, messageKey = navMessageKeys[href] }: NavItem) {
+  function renderItem(item: NavItem) {
+    const { href, label } = item;
+    const messageKey = navItemMessageKey(item);
     const Icon = navIcons[href] ?? Link2;
     return (
       <Link aria-current={activeHref === href ? "page" : undefined}
@@ -200,7 +205,7 @@ function NavigationList({ items, onNavigate, date, task, role }: NavProps & { da
                 <div className="nav-worship-team-links">
                   <Link className="nav-worship-overview"
                     href={worshipHref({}, overviewDay)} aria-current={activeHref === "/worship" && !activeTeam && !task && pathname === "/worship" ? "page" : undefined}
-                    prefetch={false} onNavigate={onNavigate}><span>{t("wwOverview")}</span></Link>
+                    prefetch={false} onNavigate={onNavigate}><span>{t(navMessageKeys["/worship"])}</span></Link>
                   {(weeklyTeams.length > 0 || sharedCueOnly) &&
                     <Link href={cueHref(sharedCueOnly ? undefined : worshipDay)} aria-current={pathname === "/worship/cue" ? "page" : undefined}
                       prefetch={false} onNavigate={onNavigate}><ClipboardList size={17} aria-hidden /><span>{t("cueTitle")}</span></Link>}

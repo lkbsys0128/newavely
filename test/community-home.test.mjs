@@ -171,7 +171,7 @@ test("the registered home uses a shared read-only view and moves role tools to o
   assert.doesNotMatch(operations, /OperationsBirthdays|get_dashboard_birthdays|DashboardBirthdays/);
   assert.match(operations, /data.status === "ready" \? await readWeeklyOverview/);
   const nav = read("../src/components/member-space/navigation.tsx");
-  assert.match(nav, /\["\/", "mxHome", House\]/);
+  assert.match(nav, /\["\/", navMessageKeys\["\/"\], House\]/);
   assert.match(nav, /s.eligible && s.state === "open" && !s.confirmed/);
 });
 
