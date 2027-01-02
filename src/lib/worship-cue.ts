@@ -51,7 +51,7 @@ export type CueSources = {
   day: string; current: string; early: boolean; team?: "music" | "service";
   shared?: boolean; hasClosing?: boolean;
   draft?: boolean; publishedOnly?: boolean; time?: string; order?: { title: string; body?: string; person?: string }[];
-  prayer?: string; host?: string; sermon?: { title: string; passage: string; preacher: string };
+  rosterPrayer?: string; prayer?: string; host?: string; sermon?: { title: string; passage: string; preacher: string };
   songs?: string[]; canAds: boolean; ads?: Array<Notice & Partial<Pick<AnnouncementRow, "url" | "piano" | "playback">>>; script?: boolean;
   pianoSlots?: { phase: Notice["phase"]; number: number }[];
   slides?: { sermonSlides: boolean; adSlides: boolean }; sheetFailed?: boolean; cueSettings?: CueSettings;
@@ -89,7 +89,8 @@ export function worshipCues(source: CueSources) {
   const [hour, minute] = time.split(":").map(Number);
   const serviceStart = hour * 3600 + minute * 60;
   const host = row(/^(환영및광고|예배시작광고|사회)$/)?.person || source.host;
-  const prayer = row(/^(대표)?기도$/)?.person || source.prayer;
+  // An empty active seat means unassigned, even if the bulletin still has a name.
+  const prayer = (source.rosterPrayer ?? (row(/^(대표)?기도$/)?.person || source.prayer)) || undefined;
   const scripture = row(/^성경봉독$/);
   const sermon = row(/^(설교|말씀)$/);
   const speaker = source.sermon?.preacher || sermon?.person;

@@ -13,13 +13,14 @@ type Props = {
   day: string;
   basis: string;
   initial: PrayerAssignment | null;
+  rosterPrayer?: string;
   publish: boolean;
   preview: boolean;
   onDirty: (dirty: boolean) => void;
   onSaved: (published: boolean) => void;
 };
 
-export function PrayerEditor({ day, basis, initial, publish, preview, onDirty, onSaved }: Props) {
+export function PrayerEditor({ day, basis, initial, rosterPrayer, publish, preview, onDirty, onSaved }: Props) {
   const { t } = useLanguage();
   const [current, setCurrent] = useState({ basis, assignment: initial });
   const [edit, setEdit] = useState<{ basis: string; name: string; publish: boolean }>();
@@ -34,10 +35,12 @@ export function PrayerEditor({ day, basis, initial, publish, preview, onDirty, o
   const assignment = current.assignment;
   const name = assignment?.name ?? "";
   const rotation = assignment?.rotation ?? "";
-  const shown = name || rotation;
+  const linked = rosterPrayer !== undefined;
+  const shown = rosterPrayer ?? (name || rotation);
+  const editableName = linked ? name : shown;
 
   const nextChanged = extra && extra.original !== extra.value.trim();
-  const dirty = !!edit && (edit.name !== shown || !!nextChanged || rotationDirty);
+  const dirty = !!edit && (edit.name !== editableName || !!nextChanged || rotationDirty);
   useEffect(() => { onDirty(dirty); }, [dirty, onDirty]);
 
   useEffect(() => {
@@ -68,7 +71,7 @@ export function PrayerEditor({ day, basis, initial, publish, preview, onDirty, o
 
   function open() {
     setNotice(undefined);
-    setEdit({ basis, name: shown, publish });
+    setEdit({ basis, name: editableName, publish });
     requestAnimationFrame(() => input.current?.select());
   }
 
@@ -102,12 +105,14 @@ export function PrayerEditor({ day, basis, initial, publish, preview, onDirty, o
   return <section id="prayer-leader" className={css.prayer} aria-label={t("cuePrayer")}>
     {!edit && <div className={css.line}>
       <HandHeart size={19} aria-hidden /><strong>{t("cuePrayer")}</strong>
-      {assignment ? <>
-        <span>{shown ? <MemberNames names={shown} /> : t("dutyEmpty")}{!name && rotation && <small> · {t("bulletinRosterTitle")}</small>}</span>
-        <button type="button" className={css.action} aria-label={t("prepPrayerName") + " · " + t(shown ? "edit" : "prepPrayerAssign")} disabled={changed} onClick={open} ref={trigger}>
-          <PencilLine size={16} aria-hidden />{t(shown ? "edit" : "prepPrayerAssign")}
-        </button>
-      </> : <button type="button" className={css.action} disabled={pending}
+      {(linked || assignment) && <span>{shown ? <MemberNames names={shown} /> : t("dutyEmpty")}
+        {linked ? <small> · {t("prepPrayerRoster")}</small> : !name && rotation && <small> · {t("bulletinRosterTitle")}</small>}
+      </span>}
+      {assignment ? <button type="button" className={css.action}
+        aria-label={linked ? t("prepPrayerBulletin") : t("prepPrayerName") + " · " + t(shown ? "edit" : "prepPrayerAssign")}
+        disabled={changed} onClick={open} ref={trigger}>
+        <PencilLine size={16} aria-hidden />{t(linked ? "prepPrayerBulletin" : shown ? "edit" : "prepPrayerAssign")}
+      </button> : <button type="button" className={css.action} disabled={pending}
         onClick={() => run(async () => {
           const value = await readPrepPrayer(day).catch(() => null);
           setCurrent({ basis, assignment: value });
@@ -128,21 +133,24 @@ export function PrayerEditor({ day, basis, initial, publish, preview, onDirty, o
           <Check size={16} aria-hidden />{t(pending ? "bulletinEditorSaving" : edit.publish ? "prepPrayerPublish" : "sermonSaveDraft")}
         </button>
       </div>
-      <small>{t(edit.publish ? "prepPrayerPublicHint" : "prepPrayerDraftHint")}</small>
-      {rotation && !edit.name.trim() && <small>{t("prepPrayerFallback")} {rotation}</small>}
+      {linked ? <small>{t("prepPrayerRosterHint")} <strong>{rosterPrayer || t("dutyEmpty")}</strong>
+        {rosterPrayer && rosterPrayer !== edit.name.trim() && <button type="button" className={css.action} disabled={pending}
+          onClick={() => setEdit({ ...edit, name: rosterPrayer })}>{t("prepPrayerUseRoster")}</button>}
+      </small> : <small>{t(edit.publish ? "prepPrayerPublicHint" : "prepPrayerDraftHint")}</small>}
+      {!linked && rotation && !edit.name.trim() && <small>{t("prepPrayerFallback")} {rotation}</small>}
       <details className={css.more} onToggle={e => { if (e.currentTarget.open) loadMore(); }}>
-        <summary>{t("prayerMore")}</summary>
+        <summary>{t(linked ? "prepPrayerNext" : "prayerMore")}</summary>
         {extra ? <>
           <label>{t("prepPrayerNext")}
             <input value={extra.value} disabled={pending} maxLength={120} autoComplete="off"
               onChange={event => setExtra({ ...extra, value: event.target.value })} />
           </label>
-          <PrayerRotation date={day} disabled={pending || changed} preview={preview} onDirty={setRotationDirty}
+          {!linked && <PrayerRotation date={day} disabled={pending || changed} preview={preview} onDirty={setRotationDirty}
             onSaved={rotation => setCurrent({ basis, assignment: { name, rotation } })}
             onApply={(person, next) => {
               if (person) setEdit({ ...edit, name: person });
               setExtra({ ...extra, value: next });
-            }} />
+            }} />}
         </> : !pending && <button type="button" className={css.action} onClick={loadMore}>{t("prepPrayerRetry")}</button>}
       </details>
       {rotationDirty && <small>{t("bulletinRosterDirty")}</small>}

@@ -249,6 +249,8 @@ PostgreSQL 17 이상에서 119 다음에 아래 순서로 테스트 DB 검증 �
 
 52. `db/171_sermon_originals.sql`은 170 이후 적용합니다. 설교 원본 전용 비공개 저장소를 추가합니다. 순팀은 순장 자료만, 예배운영팀은 원고만 내려받습니다. 저장소 파일은 DB 백업에 포함되지 않습니다. 운영 적용 전 번호와 이력을 다시 확인하고 별도 승인을 받습니다.
 
+53. `db/172_worship_prayer_rotation.sql`은 171 이후 적용합니다. 예배 준비와 큐시트는 이번 주와 준비가 열린 다음 주의 대표기도자만 로스터에서 읽습니다. 승인된 교환을 반영하며 유효한 담당자가 없으면 미배정으로 표시합니다. 로스터 시작 전과 지난 예배는 기존 주보·순번표를 사용합니다. 주보 내용과 게시 상태는 변경하지 않습니다.
+
 137번부터 새 변경 파일은 `node scripts/migration-guard.mjs NNN_name.sql`로 생성합니다. [중복 실행 방지 및 재확인 절차](docs/role-lab.md#migration-replay-prevention)를 따르세요. 운영 자동 적용은 하지 않습니다.
 
 신규 설치는 최신 `db/schema.sql`을 사용합니다. [Database drift](docs/role-lab.md#database-drift)는 기존 GitHub Secrets만 사용하며 앱 환경변수는 추가하지 않습니다.

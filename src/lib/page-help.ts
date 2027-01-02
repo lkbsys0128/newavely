@@ -227,8 +227,8 @@ function announcementGuide(mode?: string) {
   return guide("주간 광고", "Weekly announcements", ...tips);
 }
 
-const prayerTip: Tip = ["대표기도", "‘예배 준비’에서만 이름을 바꿀 수 있어요. 주보와 큐시트에서는 이름 옆 화살표로 이동하세요.",
-  "Prayer leader", "Edit the prayer leader in worship prep. Use the arrow by the name on the bulletin or cue sheet."];
+const prayerTip: Tip = ["대표기도", "예배 준비와 큐시트에는 대표기도 로스터의 순번과 승인된 교환이 반영돼요. 주보 이름은 예배 준비에서 따로 수정하세요.",
+  "Prayer leader", "Worship prep and the cue sheet follow the prayer roster and approved swaps. Edit the bulletin name separately in worship prep."];
 
 const statusTip: Tip = ["상태 변경", "업무를 펼쳐 진행 상태를 고르고 ‘상태 저장’을 누르세요. 담당자와 인계 메모도 남길 수 있어요.",
   "Change status", "Expand a task, choose a status and save. You can also add an assignee and handoff note."];
