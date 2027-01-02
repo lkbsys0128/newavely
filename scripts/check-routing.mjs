@@ -1,3 +1,4 @@
+import { checkHomeCalendarLayout } from "./check-home-calendar-layout.mjs";
 import { checkPageReturn } from "./check-page-return.mjs";
 import { checkRecordsReturn } from "./check-records-return.mjs";
 import { checkMobileHelp } from "./check-mobile-help.mjs";
@@ -1856,6 +1857,7 @@ await withRoutingServer(async () => {
     await checkMobilePngUpload(browser);
     await checkMobilePngProof(browser);
     await checkMobileHelp(browser);
+    await checkHomeCalendarLayout(browser);
     await checkRecordsReturn(browser);
     await checkPageReturn(browser);
     await checkCompactFilters(browser);

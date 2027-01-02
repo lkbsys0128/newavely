@@ -13,7 +13,7 @@
   align-items: center;
   gap: 6px;
 }
-.bar { justify-content: space-between; padding-block: 6px; border-bottom: 1px solid var(--widget-line); }
+.bar { flex-wrap: wrap; justify-content: space-between; padding-block: 6px; border-bottom: 1px solid var(--widget-line); }
 .card h2 { margin: 0; font-size: var(--widget-heading); font-weight: 650; }
 .card a { color: var(--accent); min-height: 44px; font-size: .875rem; text-decoration: none; }
 .card a:hover { text-decoration: underline; }
@@ -34,7 +34,7 @@
   cursor: pointer;
 }
 .controls button { min-width: 44px; }
-.controls .today { font-size: .875rem; color: var(--accent); padding-inline: 6px; }
+.controls .today { flex-shrink: 0; font-size: .875rem; color: var(--accent); padding-inline: 6px; }
 .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; }
 .days span { color: var(--muted); padding-block: 8px; font-size: .8rem; }
 .days button { position: relative; font-size: .9375rem; }
@@ -57,4 +57,12 @@
 @container (min-width: 610px) {
   .layout { grid-template-columns: 1.3fr 1fr; gap: 24px; }
   .detail { border-top: 0; border-inline-start: 1px solid var(--widget-line); padding-inline-start: 24px; }
+}
+
+/* Use the available space in text units, including enlarged English labels. */
+.bar a { margin-inline-start: auto; }
+@container (max-width: 13rem) {
+  .controls { display: grid; grid-template-columns: 44px 44px 1fr; }
+  .controls strong { grid-column: 1 / -1; grid-row: 1; }
+  .controls .today { justify-self: end; }
 }
