@@ -1,4 +1,5 @@
 import { checkMobileHelp } from "./check-mobile-help.mjs";
+import { mobileViewports } from "./mobile-viewports.mjs";
 import { checkColdPhoto, checkMediaLoading } from "./check-media-loading.mjs";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
@@ -1626,9 +1627,9 @@ await withRoutingServer(async () => {
     await checkP9MobileLayout(browser);
     await checkProfileNames(browser);
     await checkLegacyPwa(browser);
-    for (const [width, lang] of [[390, "ko"], [1280, "en"]]) {
-      const mobile = width === 390;
-      const context = await browser.newContext({ viewport: { width, height: 844 }, reducedMotion: "reduce", serviceWorkers: "block" });
+    for (const [viewport, lang] of [[mobileViewports.standard, "ko"], [{ width: 1280, height: 844 }, "en"]]) {
+      const mobile = viewport === mobileViewports.standard;
+      const context = await browser.newContext({ viewport, reducedMotion: "reduce", serviceWorkers: "block" });
       const page = await context.newPage();
       context.setDefaultTimeout(15000);
       context.setDefaultNavigationTimeout(45000);
@@ -1688,9 +1689,9 @@ await withRoutingServer(async () => {
         await checkCompactHome(page);
         if (mobile) await checkCompactEnglish(page);
         assert.deepEqual(errors, []);
-        console.log("Routing passed:", width, lang);
+        console.log("Routing passed:", viewport, lang);
       } catch (error) {
-        console.error("Routing failed:", width, lang, page.url(), errors);
+        console.error("Routing failed:", viewport, lang, page.url(), errors);
         throw error;
       } finally {
         await context.close();

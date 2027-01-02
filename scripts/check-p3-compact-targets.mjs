@@ -1,17 +1,19 @@
+import { mobileViewports } from "./mobile-viewports.mjs";
 import assert from "node:assert/strict";
 import { base } from "./routing-server.mjs";
 import { appModuleLoader } from "../test/helpers/load-app-module.mjs";
 const { themeKeys } = appModuleLoader()("src/lib/theme-preference.ts");
 
 export async function checkP3CompactTargets(browser) {
-  await compactTargets(browser, 320, "en", "large", "dark");
-  await compactTargets(browser, 390, "ko", "default", "light");
+  await compactTargets(browser, mobileViewports.compact, "en", "large", "dark");
+  await compactTargets(browser, mobileViewports.standard, "ko", "default", "light");
+  await compactTargets(browser, mobileViewports.wide, "en", "large", "light");
   console.log("P3 compact touch targets, calendar keyboard focus, song editing and note filtering passed");
 }
 
-async function compactTargets(browser, width, locale, textSize, theme) {
+async function compactTargets(browser, viewport, locale, textSize, theme) {
   const context = await browser.newContext({
-    viewport: { width, height: 720 }, reducedMotion: "reduce", serviceWorkers: "block",
+    viewport, reducedMotion: "reduce", serviceWorkers: "block",
   });
   try {
     await context.addCookies([
@@ -48,7 +50,7 @@ async function compactTargets(browser, width, locale, textSize, theme) {
     };
     const dates = '[class*="calendar-workspace"][class$="dates"] button';
     await open("view=calendar&state=member", dates);
-    await targets(dates, width + "px calendar dates");
+    await targets(dates, viewport.width + "px calendar dates");
     const selected = visible(dates + '[aria-pressed="true"]');
     const original = await selected.getAttribute("aria-label");
     await selected.press("ArrowRight");
@@ -67,7 +69,7 @@ async function compactTargets(browser, width, locale, textSize, theme) {
     const archive = visible(song + " > button").first();
     const inputBox = await input.boundingBox();
     const archiveBox = await archive.boundingBox();
-    if (width === 320) assert.ok(inputBox && archiveBox && inputBox.y + inputBox.height <= archiveBox.y, "Small-screen song actions below input");
+    if (viewport === mobileViewports.compact) assert.ok(inputBox && archiveBox && inputBox.y + inputBox.height <= archiveBox.y, "Small-screen song actions below input");
     await input.fill("A long descriptive song title for narrow screens");
     assert.equal(await input.inputValue(), "A long descriptive song title for narrow screens");
 
