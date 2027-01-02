@@ -86,6 +86,7 @@ test("the prayer editor writes through the versioned bulletin RPC and the cue re
     assert.equal(await readPrepNext(day,await basis()),"Next");
     assert.equal(await readPrepNext(day,input.basis),null);
     assert.ok(invalidated.includes("edition"));
+    assert.ok(invalidated.includes("/bulletin/public"));
     await login(ops);
     assert.equal(await cueName(),"이예시 집사");
     await login(admin);
