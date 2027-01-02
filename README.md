@@ -253,6 +253,8 @@ PostgreSQL 17 이상에서 119 다음에 아래 순서로 테스트 DB 검증 �
 
 54. `db/173_sermon_progress.sql`은 172 이후 적용합니다. 공용 예배 준비 현황은 해당 주일의 설교 원문이 제출되면 자동으로 완료를 표시합니다. 초안과 다른 주일은 영향을 받지 않으며 슬라이드 검토는 별도로 유지합니다.
 
+55. `db/175_mc_tips.sql`은 174 이후 적용합니다. 이번 주 사회자 대본에 공통 진행 팁을 표시합니다. owner/admin만 팁을 편집하고 요청을 처리하며 시애틀 기준 이번 주 대본에 배정된 계정만 수정 요청을 보냅니다. 요청은 관리자와 해당 주의 작성자만 읽을 수 있습니다. 대본 공개·복사·공유 내용에는 포함되지 않습니다.
+
 137번부터 새 변경 파일은 `node scripts/migration-guard.mjs NNN_name.sql`로 생성합니다. [중복 실행 방지 및 재확인 절차](docs/role-lab.md#migration-replay-prevention)를 따르세요. 운영 자동 적용은 하지 않습니다.
 
 신규 설치는 최신 `db/schema.sql`을 사용합니다. [Database drift](docs/role-lab.md#database-drift)는 기존 GitHub Secrets만 사용하며 앱 환경변수는 추가하지 않습니다.

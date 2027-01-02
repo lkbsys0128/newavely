@@ -1,0 +1,30 @@
+.guide { margin-block: 0 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; color: var(--ink); overflow-wrap: anywhere; text-align: start; }
+.guide button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 8px 12px; gap: 6px; color: var(--accent); font: inherit; font-size: .9375rem; font-weight: var(--font-weight-ui); border-radius: 8px; }
+.guide button:focus-visible, .guide :is(input, textarea, select):focus-visible { outline: 2px solid var(--interaction-border); outline-offset: 2px; }
+.guide button.toggle { width: 100%; min-height: 50px; font-size: 1rem; color: var(--ink); gap: 10px; padding-inline: 16px; text-align: start; }
+.toggle strong { margin-inline-end: auto; }
+.toggle span { color: var(--accent); font-size: .875rem; }
+.toggle svg:first-child { color: var(--gold); }
+.toggle[aria-expanded=true] svg:last-child { transform: rotate(180deg); }
+.body { padding: 0 16px 10px; }
+.list { margin: 0; padding: 0; list-style: none; counter-reset: tip; }
+.list li { counter-increment: tip; position: relative; padding: 12px 0 12px 32px; border-top: 1px solid var(--line); }
+.list li::before { content: counter(tip,decimal-leading-zero); position: absolute; inset-inline-start: 0; color: var(--accent); font-variant-numeric: tabular-nums; font-size: .875rem; line-height: 1.65; }
+.guide p { margin: 4px 0 0; font-size: .9375rem; line-height: 1.65; white-space: pre-wrap; }
+.guide small { display: block; font-size: .875rem; line-height: 1.6; }
+.guide [role=alert] { color: var(--danger); }
+.actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; border-top: 1px solid var(--line); gap: 4px; padding-top: 6px; }
+.guide button.primary { background: var(--interaction-solid); color: var(--interaction-solid-ink); }
+.inbox, .inbox article, .guide fieldset { margin: 12px 0 0; padding: 12px 0; border: 0; border-top: 1px solid var(--line); min-width: 0; }
+.inbox article, .guide label { display: grid; gap: 6px; min-width: 0; font-size: .9375rem; }
+.inbox button { justify-self: end; }
+.guide legend { font-weight: var(--font-weight-ui); padding-inline-end: 10px; }
+.guide label { margin-block: 10px; }
+.guide :is(input, textarea, select) { width: 100%; min-width: 0; min-height: 46px; font: inherit; font-size: 1rem; line-height: 1.5; padding: 10px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+.guide textarea { resize: vertical; }
+.row { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 0 6px; border-bottom: 1px solid var(--line); padding-block: 8px; }
+.row label:last-child { grid-column: 1/-1; }
+.row button { margin-bottom: 10px; }
+.guide fieldset .actions { margin-top: 12px; }
+@media (hover:hover) { .guide button:not(.primary):hover { background: var(--bg); } }
+@media (max-width: 480px) { .body { padding-inline: 12px; } .list li { padding-inline-start: 26px; } }
