@@ -46,7 +46,7 @@ async function checkEmptySearch(region) {
 }
 
 async function checkNestedKeyboard(page) {
-  const heading = page.locator("main h1");
+  const heading = page.locator("main").getByRole("heading", { level: 1 });
   await visit(page, "/guide", heading);
   // Wait for a real client interaction before adding the fixture. The first
   // server-rendered heading can be visible before React hydrates the page.
