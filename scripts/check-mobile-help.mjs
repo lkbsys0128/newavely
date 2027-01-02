@@ -20,6 +20,47 @@ async function checkButton(button, label) {
   return target;
 }
 
+async function checkEnglishDock(page) {
+  await page.goto(base + "/community");
+  await page.addStyleTag({ content: "nextjs-portal{display:none!important} html,.mx-bottom *{transition:none!important}" });
+  const dock = page.locator('.mx-bottom[lang="en"]');
+  await dock.locator('a[href="/community"][aria-current="page"]').waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [320, 360, 390, 412]) {
+    await page.setViewportSize({ width, height: 740 });
+    let defaultFont;
+    for (const size of ["small", "default", "large", "larger", "largest"]) {
+      const labels = await dock.evaluate((nav, size) => {
+        document.documentElement.dataset.textSize = size;
+        return [...nav.querySelectorAll("a")].map(link => {
+          const span = link.querySelector("span");
+          const range = document.createRange();
+          range.selectNodeContents(span);
+          const text = range.getBoundingClientRect();
+          const box = link.getBoundingClientRect();
+          return {
+            name: span.textContent,
+            font: parseFloat(getComputedStyle(span).fontSize),
+            lines: range.getClientRects().length,
+            fits: text.width > 0 && text.left >= box.left - 1 && text.right <= box.right + 1 &&
+              text.top >= box.top && text.bottom <= box.bottom && box.left >= 0 && box.right <= innerWidth + 1,
+            tappable: box.width >= 44 && box.height >= 44 &&
+              link.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)),
+          };
+        });
+      }, size);
+      assert.deepEqual(labels.map(label => label.name), ["Home", "Bulletin", "Community", "My Space"]);
+      const community = labels.find(label => label.name === "Community");
+      if (size === "default") defaultFont = community.font;
+      if (size === "largest") assert.ok(community.font > defaultFont, "Community should enlarge at " + width);
+      for (const label of labels) {
+        assert.ok(label.lines === 1 && label.fits && label.tappable,
+          "English dock " + JSON.stringify({ width, size, ...label }));
+      }
+    }
+  }
+}
+
 export async function checkMobileHelp(browser) {
   const chrome = browser.browserType().name() === "chromium";
   for (const [locale, legacy] of [["ko", false], ["en", chrome]]) {
@@ -67,6 +108,7 @@ export async function checkMobileHelp(browser) {
         if (legacy) await applyLegacyLayout(page);
         await checkRotation("sermon " + (draft ? "preview" : "notice"));
       }
+      if (locale === "en") await checkEnglishDock(page);
     } finally {
       await context.close();
     }

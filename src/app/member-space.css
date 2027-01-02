@@ -1109,6 +1109,14 @@ html:has(.mx-notes[open]) { overflow: hidden; }
     text-align: center;
     overflow-wrap: anywhere;
   }
+  /* Give longer English labels room before sharing the remaining width. */
+  .mx-bottom:lang(en) {
+    grid-template-columns: repeat(4, minmax(max-content, 1fr));
+  }
+  .mx-bottom:lang(en) a {
+    white-space: nowrap;
+    font-size: min(.6875rem, 4.6vw);
+  }
   .mx-bottom [aria-current] {
     color: var(--interaction-ink);
     font-weight: var(--font-weight-ui);
