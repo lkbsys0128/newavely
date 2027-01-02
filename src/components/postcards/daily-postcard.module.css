@@ -799,3 +799,16 @@
   .moment .seeds button { min-height: 64px; padding-block: 5px; }
   .moment .seeds > div { margin-block: 6px; }
 }
+
+.roomLink {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 12px;
+  background: var(--interaction-selected);
+  color: var(--interaction-ink);
+  border-radius: 12px;
+  font-weight: var(--font-weight-ui);
+}
+.roomLink:is(:hover, :active) { background: var(--interaction-hover); }

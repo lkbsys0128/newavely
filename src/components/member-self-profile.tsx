@@ -59,11 +59,12 @@ function ProfileFields({ children, save, summary }: {
   </>;
 }
 
-export function MemberSelfProfile({ member, loginEmail, canManageRecord, personalAttendanceEnabled, ministries, message, withdrawalPanel, additionalFields, children }: {
+export function MemberSelfProfile({ member, loginEmail, canManageRecord, personalAttendanceEnabled, roomEnabled, ministries, message, withdrawalPanel, additionalFields, children }: {
   member: Member;
   loginEmail: string;
   canManageRecord: boolean;
   personalAttendanceEnabled?: boolean;
+  roomEnabled?: boolean;
   ministries: string[];
   message: string;
   withdrawalPanel?: ReactNode;
@@ -106,6 +107,10 @@ export function MemberSelfProfile({ member, loginEmail, canManageRecord, persona
               <input name="id" type="hidden" value={member.id} />
               {additionalFields}
             </ProfileFields>}
+            {personalAttendanceEnabled && roomEnabled &&
+              <Link href="/profile?room=garden" prefetch={false} className="self-profile-attendance">
+                {locale === "ko" ? "마이룸 · 성경 선물" : "My room · Bible gifts"}<ChevronRight size={17} aria-hidden />
+              </Link>}
             {personalAttendanceEnabled && <Link href="/space/attendance" className="self-profile-attendance" prefetch={false}><CalendarCheck size={18} aria-hidden />{t("uiProfileAttendance")}<ChevronRight size={17} aria-hidden /></Link>}
           </section>
         </PageView>
