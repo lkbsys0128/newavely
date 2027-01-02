@@ -1,5 +1,8 @@
+import { checkPageReturn } from "./check-page-return.mjs";
+import { checkRecordsReturn } from "./check-records-return.mjs";
 import { checkMobileHelp } from "./check-mobile-help.mjs";
 import { checkMobilePngProof } from "./check-mobile-png-proof.mjs";
+import { checkMobilePngUpload } from "./check-mobile-png-upload.mjs";
 import { mobileViewports } from "./mobile-viewports.mjs";
 import { checkColdPhoto, checkMediaLoading } from "./check-media-loading.mjs";
 import assert from "node:assert/strict";
@@ -137,6 +140,18 @@ async function checkReader(page, mobile) {
   await visit(page, "/prayer#notes", dialog + " .mx-login");
   await page.locator(dialog + " header button").click();
   await at(page, "/prayer#prayer-program", ".mx-reflection-trigger[aria-expanded=false]");
+  // A direct link has no opener. Subsequent opens must return to the trigger.
+  const reflection = page.locator(".mx-reflection-trigger");
+  for (const action of ["Escape", "close", "back"]) {
+    await reflection.focus();
+    await page.keyboard.press("Enter");
+    await at(page, "/prayer#notes", dialog);
+    if (action === "back") await page.goBack();
+    else if (action === "close") await page.locator(dialog + " header button").click();
+    else await page.keyboard.press("Escape");
+    await at(page, "/prayer#prayer-program", ".mx-reflection-trigger[aria-expanded=false]");
+    await page.locator(".mx-reflection-trigger:focus").waitFor();
+  }
 }
 
 async function checkDock(page) {
@@ -469,6 +484,40 @@ async function checkCompactFilters(browser) {
     const archived = page.locator('[data-stage="archived"][aria-pressed="true"]');
     await archived.waitFor();
     assert.ok(await archived.evaluate(el => el.getBoundingClientRect().right <= el.parentElement.getBoundingClientRect().right + 1));
+
+    // P13: a course stage is not evidence that the member was actually registered.
+    await visit(page, "/design-preview?view=new-family&state=completed-unlinked", ".new-family-registration-note");
+    assert.equal(await page.locator(".new-family-registration-note").innerText(), "Member not linked");
+    await page.locator("button.new-family-open-applicant").click();
+    const unlinked = page.locator(".new-family-management-modal");
+    await unlinked.waitFor();
+    assert.ok(await unlinked.getByText("Completed · Member not linked", { exact: true }).isVisible());
+    assert.ok(await unlinked.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    await unlinked.locator(".editor-close-button").click();
+
+    await visit(page, "/design-preview?view=new-family&state=registered-assigned", ".new-family-registration-note");
+    assert.equal(await page.locator(".new-family-registration-note").innerText(), "Member linked");
+    await page.locator("button.new-family-open-applicant").click();
+    const linked = page.locator(".new-family-management-modal");
+    await linked.waitFor();
+    assert.ok(await linked.getByText(/^Assigned: /).isVisible());
+    assert.equal(await linked.getByRole("button", { name: "Register member" }).count(), 0);
+    await linked.locator(".editor-close-button").click();
+
+    await visit(page, "/design-preview?view=members&state=inactive-status", "#member-filters");
+    const memberFilters = page.locator("#member-filters");
+    await memberFilters.locator(".member-extra-filters summary").click();
+    const memberStatus = memberFilters.getByRole("combobox", { name: "Member status" });
+    const includeInactive = memberFilters.locator(".roster-inactive-filter input");
+    const inactiveRow = page.locator("#member-list tbody tr").filter({ hasText: "비활성 가상 멤버" });
+    assert.equal(await inactiveRow.count(), 0);
+    await memberStatus.selectOption("inactive");
+    assert.equal(await includeInactive.isChecked(), true);
+    await inactiveRow.waitFor();
+    await includeInactive.uncheck();
+    assert.equal(await memberStatus.inputValue(), "all");
+    await inactiveRow.waitFor({ state: "detached" });
+    assert.equal(await includeInactive.isChecked(), false);
 
     await visit(page, "/worship/preview/announcements?view=studio", "#approved-slides");
     const trigger = page.getByRole("button", { name: /^Select announcement/ });
@@ -1034,6 +1083,39 @@ async function checkRotation(page) {
           await reachable(save, size);
           assert.equal(await field.inputValue(), "Rotation draft");
         }
+        if (view === "new-family") {
+          const status = content.locator('select[name="status"]');
+          const group = content.locator('select[name="expectedGroup"]');
+          await status.selectOption("contacted");
+          const [picked] = await group.selectOption({ index: 1 });
+          let writes = 0;
+          const track = request => { if (request.method() === "POST") writes++; };
+          page.on("request", track);
+          try {
+            await page.context().setOffline(true);
+            await save.click();
+            await content.getByRole("alert").filter({ hasText: /연결이 끊겼습니다|offline/i }).waitFor();
+          } finally {
+            await page.context().setOffline(false);
+            page.off("request", track);
+          }
+          assert.equal(writes, 0, "Offline saves must not send a request");
+          const prompts = [];
+          page.once("dialog", prompt => { prompts.push(prompt.type()); return prompt.dismiss(); });
+          await close.click();
+          assert.deepEqual(prompts, ["confirm"]);
+          assert.ok(await content.isVisible());
+          assert.equal(await field.inputValue(), "Rotation draft");
+          assert.equal(await status.inputValue(), "contacted");
+          assert.equal(await group.inputValue(), picked);
+          page.once("dialog", prompt => prompt.accept());
+          await close.click();
+          await content.waitFor({ state: "hidden" });
+          await page.locator(trigger).first().click();
+          await content.waitFor();
+          assert.notEqual(await field.inputValue(), "Rotation draft");
+          assert.equal(await content.getByRole("alert").count(), 0, "Discarded drafts must not leave stale errors");
+        }
       }
       await close.click();
       await content.waitFor({ state: "hidden" });
@@ -1281,10 +1363,21 @@ async function checkMemberNotes(page, mobile) {
 async function checkAttendanceHomeWidget(page) {
   const path = "/design-preview?view=member-home";
   const card = page.locator('main nav:has(a[href="/attendance#attendance-stats"])');
+  const shortcuts = page.locator('main nav[aria-label="바로가기"], main nav[aria-label="Quick links"]');
+  const checkShortcuts = async expected => {
+    assert.deepEqual(await shortcuts.locator("a").evaluateAll(links => links.map(link => link.getAttribute("href"))), expected);
+    assert.equal(await shortcuts.count(), 1);
+    assert.ok(await shortcuts.locator("a").evaluateAll(links => links.every(link => {
+      const rect = link.getBoundingClientRect();
+      return rect.height >= 44 && rect.width >= 44 && link.scrollWidth <= link.clientWidth + 1;
+    })));
+    assert.ok(await shortcuts.evaluate(el => el.getBoundingClientRect().top < document.querySelector("#home-agenda-title").getBoundingClientRect().top));
+  };
   const edit = page.locator('button[aria-controls="home-options"]');
   const toggle = page.locator("#home-options button").filter({ hasText: /^(출석|Attendance)$/ });
   await visit(page, path + "&state=attendance", 'main nav a[href="/attendance#attendance-members"]');
   assert.equal(await card.locator("a").count(), 4);
+  await checkShortcuts(["/attendance#attendance-checklist", "/groups", "/members"]);
   assert.ok(await card.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
   await edit.click();
   assert.equal(await toggle.getAttribute("aria-pressed"), "true");
@@ -1306,6 +1399,7 @@ async function checkAttendanceHomeWidget(page) {
   await visit(page, path + "&state=attendance-welcome", 'main nav a[href="/attendance#attendance-stats"]');
   assert.equal(await card.locator('a[href="/attendance#attendance-members"]').count(), 0);
   assert.equal(await card.locator('a[href="/attendance?focus=extras"]').count(), 1);
+  await checkShortcuts(["/new-family", "/attendance?focus=extras", "/operations/overview"]);
   await visit(page, path, 'button[aria-controls="home-options"]');
   assert.equal(await card.count(), 0);
   await edit.click();
@@ -1418,7 +1512,13 @@ async function checkSeasonalBrand(page) {
   assert.ok(installed.some(value => value.endsWith("/pwa/newavely-v2-apple-180.png")));
   for (const [date, file] of [
     ["2027-12-25", "chapel.svg"], ["2027-12-31", "dawn.webp"],
-    ["2028-04-16", "garden.svg"], ["2028-04-23", null],
+    ["2028-01-31", "dawn.webp"], ["2028-02-01", "february.svg"],
+    ["2028-02-29", "february.svg"], ["2028-03-15", "march.svg"],
+    ["2028-04-16", "garden.svg"], ["2028-04-23", "april.svg"],
+    ["2028-05-15", "may.svg"], ["2028-06-15", "june.svg"],
+    ["2028-07-15", "july.svg"], ["2028-08-15", "august.svg"],
+    ["2028-09-15", "september.svg"], ["2028-10-15", "october.svg"],
+    ["2028-11-15", "november.svg"],
   ]) {
     // Simulate a suspended app returning after a boundary without a navigation.
     await page.clock.setFixedTime(new Date(date + "T12:00:00Z"));
@@ -1426,9 +1526,12 @@ async function checkSeasonalBrand(page) {
     await page.locator('header h1 time[datetime="' + date + '"]').waitFor();
     await checkBrandMark(page.locator(".brand-header .newave-logo:visible"));
     const banner = page.locator("main header [data-member] > div");
-    const art = await banner.evaluate(el => getComputedStyle(el).backgroundImage);
-    if (file) assert.ok(art.includes(file), art);
-    else assert.equal(art, "none");
+    const art = await banner.evaluate(el => {
+      const active = [...el.querySelectorAll("[data-month]")].find(child => child.getClientRects().length);
+      return active ? getComputedStyle(active, "::before").backgroundImage : getComputedStyle(el).backgroundImage;
+    });
+    assert.ok(art.includes(file), date + " " + art);
+    assert.equal(await banner.locator(":scope > div > span:visible").count(), 1, date);
     assert.deepEqual(await metadata(), installed);
   }
 }
@@ -1668,8 +1771,11 @@ async function checkGuestLandscapeHelp(page) {
 await withRoutingServer(async () => {
   const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE, args: ["--no-sandbox", "--disable-dev-shm-usage"] } : { channel: "chrome" });
   try {
+    await checkMobilePngUpload(browser);
     await checkMobilePngProof(browser);
     await checkMobileHelp(browser);
+    await checkRecordsReturn(browser);
+    await checkPageReturn(browser);
     await checkCompactFilters(browser);
     await checkP3CompactTargets(browser);
     await checkP9MobileLayout(browser);

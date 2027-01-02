@@ -32,7 +32,7 @@ function fixture({ enabled = true, visible = true } = {}) {
       },
     }) },
     "@/lib/community-home": { homeAnnouncements: () => [], homeUpcomingEvents: () => [] },
-    "@/lib/supabase/home-widgets": { getHomeWidgets: async () => ({ memberId: request.memberId, teams: [] }) },
+    "@/lib/supabase/home-widgets": { getHomeWidgets: async () => ({ memberId: request.memberId, teams: [], attendance: null, workShortcuts: { items: [], prioritized: false } }) },
     "@/lib/supabase/member-space": {
       spaceEnabled: enabled,
       spaceViewer: async () => {

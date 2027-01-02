@@ -23,6 +23,7 @@ import { buildBibleLink } from "@/lib/bible-links";
 import { PrayerMeetingPage } from "@/components/prayer-meeting-page";
 import { AttendanceManager, CalendarPageContent, DashboardOverview, GroupsPageContent, LinksPageContent, MembersManager, NewFamilyPageContent, PermissionAccounts } from "@/components/dashboard";
 import { CommunityHome } from "@/components/community-home";
+import { getHomeShortcuts, getVisibleNavItems } from "@/lib/navigation";
 import { MemberDetailPageContent } from "@/components/member-detail";
 import { sampleGroups, sampleMembers } from "@/lib/sample-data";
 import { WorshipTeamAssignmentForm } from "@/components/worship-team-assignment-form";
@@ -123,9 +124,15 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     const editionDate = date && validBulletinDate(date) ? date : undefined;
     if (viewer === "guest") return <main className="main-content"><GuestCover edition={<WeeklyEditionLink date={editionDate ?? "2026-12-13"} />} /></main>;
     if (viewer === "pending") return <OnboardingPanel user={{ id: "preview", name: "미리보기", email: "", role: "member" }} memberLinkRequests={[]} />;
+    const homeRole = state === "attendance" ? "staff" : state === "attendance-welcome" ? "welcome"
+      : state === "home-admin" ? "admin" : state === "home-assistant" ? "assistant" : "member";
+    const homeAttendance = state === "attendance" ? { canCheck: true, canManageExtraCounts: true }
+      : state === "attendance-welcome" ? { canCheck: false, canManageExtraCounts: true }
+      : state === "home-assistant" || state === "home-admin" ? { canCheck: true, canManageExtraCounts: homeRole === "admin" } : null;
+    const homeNavigation = getVisibleNavItems(homeRole, [], true, state === "teams" ? ["service", "welcome"] : []);
     return <CommunityHome challengeDemo
-      widgets={{ memberId: "demo-home", attendance: state === "attendance" ? { canCheck: true, canManageExtraCounts: true }
-        : state === "attendance-welcome" ? { canCheck: false, canManageExtraCounts: true } : null, teams: state === "teams" ? [
+      widgets={{ memberId: "demo-home", attendance: homeAttendance,
+        workShortcuts: getHomeShortcuts(homeRole, homeNavigation, homeAttendance), teams: state === "teams" ? [
         { team: "service", assigned: true, shortcuts: [] },
         { team: "welcome", assigned: true, shortcuts: ["/new-family", "/attendance"] },
         { team: "music", assigned: false, shortcuts: [] },
@@ -409,7 +416,10 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     <main className="main-content">
       <Preview
         user={{ id: "design-preview", name: view === "new-family" ? "Alex" : "미리보기", email: "preview@example.com", role: "admin" }}
-        members={state === "accounts" ? [
+        members={state === "inactive-status" ? [...sampleMembers, {
+          ...sampleMembers[0], id: "preview-inactive", name: "비활성 가상 멤버", displayName: "비활성 가상 멤버",
+          email: "inactive@example.test", role: "member", status: "inactive", groupId: null, groupName: "",
+        }] : state === "accounts" ? [
           { ...sampleMembers[0], name: "찬양팀", displayName: "찬양팀", email: "music@example.test", authUserId: "demo-music", role: "member", groupName: "", groupId: null, customFields: { ministry_account: true } },
           { ...sampleMembers[1], name: "역할 체험", displayName: "역할 체험", email: "demo@example.test", authUserId: "demo-test", groupName: "", groupId: null, customFields: { test_account: true } },
           ...sampleMembers.slice(2),
@@ -424,7 +434,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
         newFamilyApplicants={view === "new-family" ? [{
           id: "preview-applicant", sourceRowNumber: 2, submittedAt: "2026-12-06T00:00:00Z", name: "Jamie",
           email: "preview@example.test", phone: "", groupInterest: "청년부", expectedGroup: "", memo: "모바일 화면 검증용 가상 항목",
-          status: state === "registered-assignment" || state === "registered-assigned" ? "completed" : "new",
+          status: state === "registered-assignment" || state === "registered-assigned" || state === "completed-unlinked" ? "completed" : "new",
           sourceData: {},
           convertedMemberId: state === "registered-assignment" || state === "registered-assigned" ? "preview-registered-member" : null,
           convertedAt: state === "registered-assignment" || state === "registered-assigned" ? "2026-12-10T00:00:00Z" : null,

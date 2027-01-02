@@ -1,6 +1,7 @@
 import { mobileViewports } from "./mobile-viewports.mjs";
 import { chromium } from "playwright-core";
-import { checkP4Contrast } from "./check-p4-contrast.mjs";
+import { checkLargeText } from "./check-large-text.mjs";
+import { checkAnnouncementContrast, checkP4Contrast } from "./check-p4-contrast.mjs";
 import { checkP5Accessibility } from "./check-p5-accessibility.mjs";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
@@ -469,6 +470,7 @@ async function checkLargeTextLayout(browser) {
     await search.fill("");
     await page.locator("#member-list tbody tr").first().waitFor();
     await checkLabelSpacing(page);
+    await checkLargeText(page, base);
   } finally {
     await page.close();
   }
@@ -888,6 +890,9 @@ try {
       for (const [rule, count, selector, message] of result.issues) {
         errors += count;
         console.error(label, rule, count, selector, message.replace(/\s+/g, " "));
+      }
+      if (screens?.includes("home") && path === "/design-preview?view=member-home") {
+        await checkAnnouncementContrast(page, theme);
       }
     }
     await page.close();

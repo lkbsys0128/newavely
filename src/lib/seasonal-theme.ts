@@ -1,5 +1,5 @@
 export type SeasonalPreference = "auto" | "on" | "off";
-export type SeasonalThemeId = "christmas" | "easter";
+export type SeasonalThemeId = "christmas" | "easter" | "monthly";
 export const seasonalPersonalStorageKey = "newavely-seasonal-personal-v1";
 export function parsePersonalSeasonalPreference(value: unknown): "on" | "off" | null {
   return value === "on" || value === "off" ? value : null;
@@ -7,7 +7,7 @@ export function parsePersonalSeasonalPreference(value: unknown): "on" | "off" | 
 
 export const seasonalConfig = {
   timeZone: "America/Los_Angeles",
-  newYear: { start: "12-29", dawn: "01-01", lightReset: "2027-01-01" },
+  newYear: { start: "12-29", dawnMonth: "01", lightReset: "2027-01-01" },
 };
 
 export function isSeasonalThemeExcluded(pathname: string) {
@@ -33,8 +33,8 @@ function calendarScene(date: Date, preference: SeasonalPreference, config: typeo
   const part = (name: string) => parts.find(item => item.type === name)?.value;
   const seattleDate = `${part("year")}-${part("month")}-${part("day")}`;
   const monthDay = seattleDate.slice(5);
-  const { start, dawn, lightReset } = config.newYear;
-  const newYear = preview ?? (monthDay >= start ? "eve" : monthDay === dawn ? "dawn" : "none");
+  const { start, dawnMonth, lightReset } = config.newYear;
+  const newYear = preview ?? (monthDay >= start ? "eve" : part("month") === dawnMonth ? "dawn" : "none");
   // Repeat the art annually, but never repeat the one-time 2027 light-mode reset.
   const holidayScheme = preview === "eve" ? "dark" : preview === "dawn" || seattleDate === lightReset ? "light" : "none";
   if (!preview && preference === "off") return { season: "none", newYear: "none", holidayScheme, seattleDate } as const;
@@ -58,7 +58,7 @@ function calendarScene(date: Date, preference: SeasonalPreference, config: typeo
   // Both "on" and the site default follow the calendar. The two New Year
   // scenes retain the winter waterfront without its Christmas overlays.
   const season: SeasonalThemeId | "none" = newYear !== "none" || part("month") === "12" ? "christmas"
-    : easterWeek(Number(part("year")), Number(part("month")), Number(part("day"))) ? "easter" : "none";
+    : easterWeek(Number(part("year")), Number(part("month")), Number(part("day"))) ? "easter" : "monthly";
   return { season, newYear, holidayScheme, seattleDate } as const;
 }
 

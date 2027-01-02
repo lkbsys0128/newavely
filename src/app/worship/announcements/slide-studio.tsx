@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Check } from "lucide-react";
 import { EditorCloseButton } from "@/components/editor-close-button";
 import { QRCodeSVG } from "qrcode.react";
+import { useVideoSlides } from "./video-slides";
 import { CoverTools } from "./cover-tools";
 import { WeeklyBoard } from "./weekly-board";
 import type { Plan } from "./design-ideas";
@@ -165,6 +166,7 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
     setStatus("");
   }
   const locked = refreshing || busy || staging || revision !== edition.revision;
+  const video = useVideoSlides({ slides, sanctuary, codes }, day + "/" + revision, locked, () => setVideoStatus(""));
   const changed = (value: {slides:Slide[];large:boolean;revision:number}) =>
     value.slides !== slides || value.large !== sanctuary || value.revision !== revision;
   const localRequested = !!downloaded && !changed(downloaded);
@@ -394,7 +396,7 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
 
   async function downloadVideo() {
     if (demo || !confirmed || !approved || locked || exporting.current ||
-        !slides.length || slides.length > 60 || slides.some(slide => !slide.checked)) return;
+        !slides.length || !video.ready || slides.some(slide => !slide.checked)) return;
     exporting.current = true;
     setBusy(true);
     setVideoProgress(0);
@@ -412,9 +414,7 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
       // Dynamic import: no encoder/mux code on ordinary studio visits.
       const { makePreServiceVideo } = await import("./pre-service-video");
       const file = await makePreServiceVideo({
-        count: slides.length, signal: controller.signal, progress: setVideoProgress,
-        drawSlide: (canvas, i) => render(canvas, slides[i], sanctuary,
-          codes.current?.querySelector<SVGSVGElement>('[data-qr="' + i + '"] svg')),
+        ...video.options, signal: controller.signal, progress: setVideoProgress,
       });
       if (controller.signal.aborted || !mount?.isConnected) return;
       // A long local render cannot export a changed or revoked approval.
@@ -698,10 +698,11 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
         <h3 id="pre-service-video-heading">{t("preServiceTitle")}</h3>
         <p>{t("preServiceDetails")}</p>
         <p>{t("preServiceHint")}</p>
+        {video.editor}
         {!approved && <p>{t("preServiceReview")}</p>}
         {slides.length > 60 && <p role="alert">{t("preServiceLimit")}</p>}
         <div className={css.actions}>
-          <button type="button" className={ui.action} disabled={locked || !approved || checked !== slides.length || slides.length > 60}
+          <button type="button" className={ui.action} disabled={locked || !approved || checked !== slides.length || !video.ready}
             onClick={downloadVideo}>{t("preServiceGenerate")}</button>
           {videoProgress !== null && <button type="button" className={ui.compactAction}
             onClick={() => videoAbort.current?.abort()}>{t("preServiceCancel")}</button>}

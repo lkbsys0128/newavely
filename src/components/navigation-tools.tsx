@@ -14,6 +14,7 @@ import { NotificationCenter, type NotificationSettingsHandle } from "@/component
 import { createClient } from "@/lib/supabase/browser";
 import { watchAuthChanges } from "@/lib/auth-tab-sync";
 import type { NavItem } from "@/lib/navigation";
+import type { Role } from "@/lib/rbac";
 import { clearListReturn } from "@/lib/list-return";
 import { textSizeCookie, textSizeOptions, type TextSize } from "@/lib/text-size";
 
@@ -113,8 +114,9 @@ function NavigationBrand({ onNavigate }: { onNavigate: () => void }) {
   return <BrandLink onNavigate={onNavigate}><span className="newave-logo" aria-hidden="true" /></BrandLink>;
 }
 
-export function NavigationMenu({ items, signedIn, authEnabled, initialTextSize, canManageSeasonal, inboxMember }: {
+export function NavigationMenu({ items, signedIn, authEnabled, initialTextSize, canManageSeasonal, inboxMember, role }: {
   inboxMember?: string;
+  role?: Role | null;
   items: readonly NavItem[];
   signedIn: boolean;
   authEnabled: boolean;
@@ -264,7 +266,7 @@ export function NavigationMenu({ items, signedIn, authEnabled, initialTextSize, 
           {pinned ? <PanelLeftClose size={18} aria-hidden="true" /> : <PanelLeft size={18} aria-hidden="true" />}
           {t(pinned ? "navUnpinSidebar" : "navPinSidebar")}
         </button>}
-        <MobileAwareNav items={visibleItems} onNavigate={navigateFromMenu} />
+        <MobileAwareNav items={visibleItems} onNavigate={navigateFromMenu} role={accountSignedIn ? role : null} />
         <NavigationTools initialTextSize={initialTextSize}
           canManageSeasonal={canManageSeasonal && accountSignedIn}
           expanded={preferencesOpen} onToggle={() => setPreferencesOpen(value => !value)}

@@ -1,7 +1,8 @@
 "use client";
 
 import { ChevronDown, Download, FileArchive } from "lucide-react";
-import { useId, useState, useTransition } from "react";
+import { usePageControl } from "@/lib/page-return";
+import { useId, useRef, useState, useTransition } from "react";
 import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
 import { worshipLyricSections, worshipSongTextFile, type WorshipSongExport, type WorshipSongExportList } from "@/lib/worship-song-export";
@@ -31,11 +32,18 @@ function LyricOrder({ title, day, index, version, previewSongs }: {
   const [order, setOrder] = useState<string[]>();
   const [error, setError] = useState<MessageKey>();
 
+  const button = useRef<HTMLButtonElement>(null);
+  const requesting = useRef(false);
+  usePageControl(`lyrics-${day}-${version}-${index}`, expanded, open => {
+    if (open && !requesting.current && !button.current?.closest("details:not([open])")) toggle();
+  });
+
   function toggle() {
     if (expanded || order) {
       setExpanded(!expanded);
       return;
     }
+    requesting.current = true;
     setError(undefined);
     start(async () => {
       try {
@@ -50,12 +58,14 @@ function LyricOrder({ title, day, index, version, previewSongs }: {
         setExpanded(true);
       } catch {
         setError("worshipMusicOrderError");
+      } finally {
+        requesting.current = false;
       }
     });
   }
 
   return <>
-    <button type="button" className={css.toggle} onClick={toggle} disabled={pending} aria-busy={pending}
+    <button ref={button} type="button" className={css.toggle} onClick={toggle} disabled={pending} aria-busy={pending}
       aria-expanded={expanded} aria-controls={id}
       aria-label={title + " · " + t(pending ? "worshipMusicOrderLoading" : expanded ? "worshipMusicHideOrder" : "worshipMusicShowOrder")}>
       <TrackTitle title={title} index={index} />

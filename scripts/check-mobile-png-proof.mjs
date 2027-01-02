@@ -8,7 +8,7 @@ const mib = bytes => (bytes / 1048576).toFixed(1) + " MiB";
 // Real browser engines, mobile viewport and touch, fake data only. Chromium's
 // renderer RSS includes the browser's native image buffers and fixture creation;
 // it is not the peak memory of a physical handset or just the importer.
-async function rendererRss(session) {
+export async function rendererRss(session) {
   if (!session) return null;
   const { processInfo } = await session.send("SystemInfo.getProcessInfo");
   const samples = await Promise.all(processInfo.filter(p => p.type === "renderer").map(async p => {

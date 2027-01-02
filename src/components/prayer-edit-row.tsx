@@ -8,6 +8,7 @@ import { GripVertical, Trash2, Plus, ChevronDown } from "lucide-react";
 import { changePrayerItemType, prayerItemTypes, selectPrayerSource, toPrayerEditEntry, type PrayerEditEntry } from "@/lib/prayer-editor";
 import { PrayerLinkEditor } from "@/components/prayer-link-editor";
 import { parseBibleLink } from "@/lib/bible-links";
+import { usePageDisclosure } from "@/lib/page-return";
 import { useRef, useState } from "react";
 import { useLanguage } from "./language-provider";
 import { MemberAvatar } from "./member-avatar";
@@ -62,7 +63,7 @@ function PrayerDetail({ entry, index, pending, leaders, onChange }: Omit<Props, 
 
 export function PrayerEditRow({ entry, index, pending, onlyRow, onChange, onDelete, leaders }: Props) {
   const { t } = useLanguage();
-  const [expandedChoice,setExpanded] = useState(index === 0 || !entry.detail.trim());
+  const [expandedChoice, setExpanded] = usePageDisclosure("prayer-" + entry.key, index === 0 || !entry.detail.trim());
   const typeLabels: Record<string, string> = { "기도": t("prayerKind"), "찬양": t("prayerSong"), "묵상/나눔": t("prayerReflection") };
   const expanded = expandedChoice || (entry.kind === "custom" && !entry.title.trim());
   function setLinkMode(url: string, mode: "auto" | "image" | "external") {

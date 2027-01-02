@@ -25,22 +25,27 @@ export function timerText(seconds: number) {
   return String(Math.floor(seconds / 60)).padStart(2, "0") + ":" + String(seconds % 60).padStart(2, "0");
 }
 
-export function drawVideoFrame(ctx: CanvasRenderingContext2D, slide: CanvasImageSource, countdown: number | null) {
+export function drawVideoFrame(ctx: CanvasRenderingContext2D, slide: CanvasImageSource, countdown: number | null,
+  side: "left" | "right" = "right") {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = "#000000";
   ctx.fillRect(0, 0, VIDEO_WIDTH, VIDEO_HEIGHT);
-  if (countdown === null) {
-    ctx.drawImage(slide, 0, 0, VIDEO_WIDTH, VIDEO_HEIGHT);
-    return;
-  }
-  // A dedicated lower safe area keeps announcement text and QR codes visible.
-  const h = 950, w = h * VIDEO_WIDTH / VIDEO_HEIGHT;
-  ctx.drawImage(slide, (VIDEO_WIDTH - w) / 2, 0, w, h);
+  ctx.drawImage(slide, 0, 0, VIDEO_WIDTH, VIDEO_HEIGHT);
+  if (countdown === null) return;
+
+  // Keep the same framing at 07:00. Only the small clock has a backdrop.
+  const x = side === "left" ? 48 : VIDEO_WIDTH - 48 - 256;
+  const y = VIDEO_HEIGHT - 48 - 100;
+  ctx.fillStyle = "rgba(12, 19, 32, .76)";
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x, y, 256, 100, 22);
+  else ctx.rect(x, y, 256, 100);
+  ctx.fill();
   ctx.fillStyle = "#ffffff";
-  ctx.font = "700 82px monospace";
-  ctx.textAlign = "right";
+  ctx.font = "700 68px monospace";
+  ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(timerText(countdown), VIDEO_WIDTH - 64, 1015);
+  ctx.fillText(timerText(countdown), x + 128, y + 52);
 }
 
 function abortIfNeeded(signal: AbortSignal) {
@@ -64,9 +69,10 @@ async function config() {
 }
 
 export async function makePreServiceVideo({
-  count, drawSlide, signal, progress,
+  count, drawSlide, signal, progress, timerSide,
 }: {
   count: number;
+  timerSide?: (index: number) => "left" | "right";
   drawSlide: (canvas: HTMLCanvasElement, index: number) => Promise<boolean>;
   signal: AbortSignal;
   progress: (percent: number) => void;
@@ -143,7 +149,7 @@ export async function makePreServiceVideo({
       }
       if (changed) {
         if (!bitmap) throw Error("bitmap");
-        drawVideoFrame(ctx, bitmap, plan.countdown);
+        drawVideoFrame(ctx, bitmap, plan.countdown, timerSide?.(plan.slide));
         visual?.close();
         visual = new VideoFrame(output, { timestamp: 0 });
         last = plan;

@@ -139,9 +139,10 @@ test("one optional postcard beside the bulletin keeps the weekly link inside the
   } });
   const { translate } = read("src/lib/i18n.ts");
   const { CommunityHome } = read("src/components/community-home.tsx");
+  const { getHomeShortcuts, getVisibleNavItems } = read("src/lib/navigation.ts");
   const title = { ko: "예배", en: "Worship" };
   const render = props => load(renderToStaticMarkup(createElement(CommunityHome, {
-    widgets: { memberId: "fixture", teams: [] }, today: "2026-12-31", edition: { date: source.date, title },
+    widgets: { memberId: "fixture", teams: [], attendance: null, workShortcuts: getHomeShortcuts("member", getVisibleNavItems("member", [], props.showCommunity !== false)) }, today: "2026-12-31", edition: { date: source.date, title },
     recommendationSource: source, editionState: "ready", notes: [], events: [], birthdays: null,
     announcements: [{ id: "a", title, theme: "trip", status: "important" }], showCommunity: true, ...props,
   })));
