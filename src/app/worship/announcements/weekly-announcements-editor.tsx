@@ -36,7 +36,7 @@ type Panel = "approve" | "import" | "edit" | "remove" | "date" | "copy" | "order
 type Props = {
   slides?: boolean;
   openStudio?: boolean;
-  teamArchive?: boolean;
+  teamArchive?: string;
   initial: WeekAnnouncements; maxDay: string; currentDay: string;
   back?: { href: string; label: MessageKey };
   preview?: {

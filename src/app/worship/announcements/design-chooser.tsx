@@ -9,8 +9,8 @@ import { render } from "./studio-render";
 import type { Slide, Theme } from "./slide-design";
 import css from "./design-chooser.module.css";
 
-export function IdeaTile({slide,large=false,recommended,letter,onSelect,active=false}:{
-  slide:Slide; large?:boolean; recommended:boolean;letter:string;onSelect:()=>void;active?:boolean;
+export function IdeaTile({slide,large=false,recommended,letter,onSelect,active=false,caption}:{
+  slide:Slide; large?:boolean; recommended:boolean;letter:string;onSelect:()=>void;active?:boolean;caption?:string;
 }) {
   const ko=useLanguage().locale==="ko";
   const canvas=useRef<HTMLCanvasElement>(null);
@@ -35,7 +35,7 @@ export function IdeaTile({slide,large=false,recommended,letter,onSelect,active=f
     observer.observe(c);
     return ()=>{cancelled=true;observer.disconnect();};
   },[slide,large]);
-  const title=(ko ? ["사진 표지","그래픽","매거진"] : ["Photo","Graphic","Editorial"])["ABC".indexOf(letter)];
+  const title=caption ?? (ko ? ["사진 표지","그래픽","매거진"] : ["Photo","Graphic","Editorial"])["ABC".indexOf(letter)];
   return <div className={css.tile}>
     {slide.url && <div hidden ref={code}><QRCodeSVG value={slide.url} size={320} level="M" marginSize={4}/></div>}
     <button type="button" aria-pressed={active} disabled={status!=="ok"} onClick={onSelect}

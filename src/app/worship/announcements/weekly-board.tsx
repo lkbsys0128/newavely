@@ -24,6 +24,7 @@ export function WeeklyBoard({day,revision,confirmed,demo,locked,slides,original,
   const [busy,setBusy]=useState(false);
   const [checking,setChecking]=useState(false);
   const [batch,setBatch]=useState<Plan[]>();
+  const [offline,setOffline]=useState(false);
   const [error,setError]=useState("");
   const [warning,setWarning]=useState("");
   const [session,setSession]=useState<Session>();
@@ -38,7 +39,7 @@ export function WeeklyBoard({day,revision,confirmed,demo,locked,slides,original,
   async function open(local:boolean){
     if(running.current || locked)return;
     running.current=true;
-    setBusy(true);setError("");setWarning("");
+    setBusy(true);setOffline(false);setError("");setWarning("");
     try {
       let chosen=local ? undefined : batch??replay;
       if(!local && !demo && !chosen){
@@ -51,6 +52,7 @@ export function WeeklyBoard({day,revision,confirmed,demo,locked,slides,original,
             limit:ko?"AI 요청 한도에 도달했어요.":"AI request limit reached.",
             offline:ko?"AI에 연결할 수 없어요. 기본 시안으로 비교할 수 있어요.":"AI unavailable. Try studio suggestions."
           };
+          setOffline(response.error==="offline"||response.error==="limit");
           setError(messages[response.error]);return;
         }
         chosen=response.plans;
@@ -113,7 +115,7 @@ export function WeeklyBoard({day,revision,confirmed,demo,locked,slides,original,
       <small role="status">{error || (demo || batch ?
         (ko?"추가 AI 호출 없이 비교해요.":"Review without another AI call."):
         (ko?"원문과 이름은 보내지 않고 AI 요청 한 번으로 한 주를 추천해요.":"One AI request for all picks. No names or copy are sent."))}</small>
-      {!demo&&!batch&&<button type="button" disabled={busy||locked} onClick={()=>open(true)}>{ko?"기본 시안으로 보기":"Use studio suggestions"}</button>}
+      {offline&&!demo&&!batch&&<button type="button" disabled={busy||locked} onClick={()=>open(true)}>{ko?"AI 없이 시안 보기":"View without AI"}</button>}
       {undo&&<button type="button" disabled={busy||locked} onClick={undo}>{ko?"일괄 적용 취소":"Undo batch"}</button>}
     </div>
     <dialog className={css.board} ref={dialog} aria-label={title} onCancel={e=>{if(checking)e.preventDefault();}}
