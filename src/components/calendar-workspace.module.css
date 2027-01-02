@@ -232,6 +232,15 @@
   line-height: 1.3;
 }
 
+.dayAgenda h3:target {
+  scroll-margin-block-start: 80px;
+}
+
+.dayAgenda h3:focus-visible {
+  outline: 2px solid var(--interaction-border);
+  outline-offset: 2px;
+}
+
 .dayAgenda h3 time {
   display: flex;
   flex-wrap: wrap;
