@@ -97,7 +97,7 @@ function prepareEdition(rows: SlideProps["rows"], day: string, revision: number,
   return { original, drafts, orders, revision };
 }
 
-export default function SlideStudio({ demo, replay, idea, day, revision, rows, teamArchive, confirmed, refreshing }: SlideProps) {
+export default function SlideStudio({ demo, replay, idea, day, revision, rows, teamArchive, sampleArchive, confirmed, refreshing }: SlideProps) {
   const { t, locale } = useLanguage();
   const ko = locale === "ko";
   const [edition, setEdition] = useState(() => prepareEdition(rows, day, revision, demo, replay));
@@ -113,7 +113,7 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
   const [staging, setStaging] = useState(false);
   const checked = slides.filter(s => s.checked).length;
   const [sanctuary, setSanctuary] = useState(false);
-  const [tool,setTool] = useState<"copy"|"type"|"design"|"miri">(demo ? "design" : "copy");
+  const [tool,setTool] = useState<"copy"|"type"|"design"|"miri">(demo && !sampleArchive ? "design" : "copy");
   const [layer,choose] = useState<Layer>("title");
   const [plans,setPlans]=useState<Record<number,Plan>>({});
   const [batchUndo,setBatchUndo]=useState<{before:Slide[];after:Slide[]}>();
@@ -537,6 +537,7 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
         </div>
         <div className={css.archiveRow}>
           <SlideLibrary key={revision+"-"+position} day={day} revision={revision} owner={demo?undefined:teamArchive}
+            sample={demo ? sampleArchive : undefined}
             current={current} large={sanctuary} locked={locked} onApply={next=>{
               setUndo({index:position,slide:current});
               setSlides(slides.map((s,i)=>i===position?next:s));
@@ -581,7 +582,8 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
       <div className={css.wide + " " + css.switcher} role="group" aria-label={ko?"편집 도구":"Tools"}>
         {(["copy","type","design","miri"] as const).map((id,i)=><button type="button" key={id}
           disabled={!!current.finished && id!=="miri"} aria-pressed={panel===id} onClick={()=>setTool(id)}>
-          {(ko?["문구·AI","서체·배치","디자인","미리캔버스"]:["Copy · AI","Type","Design","MiriCanvas"])[i]}
+          {sampleArchive && id === "copy" ? (ko ? "문구" : "Copy")
+            : (ko?["문구·AI","서체·배치","디자인","미리캔버스"]:["Copy · AI","Type","Design","MiriCanvas"])[i]}
         </button>)}
       </div>
       {panel==="copy" && <div className={css.tool}>
@@ -597,8 +599,8 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
             onClick={() => edit({ title: draft.title, body: draft.body })}>
             {ko ? "최신 광고 문구 적용" : "Apply latest copy"}
           </button>}
-        <CopyAssist key={day+"-"+revision+"-"+position} day={day} revision={revision} position={position}
-          confirmed={confirmed} source={source} slide={current} edit={edit} large={sanctuary}/>
+        {!sampleArchive && <CopyAssist key={day+"-"+revision+"-"+position} day={day} revision={revision} position={position}
+          confirmed={confirmed} source={source} slide={current} edit={edit} large={sanctuary}/>}
       </div>}
       {panel==="type" && <TypeTools slide={current} edit={edit} large={sanctuary} layer={layer} choose={choose}/>}
       {panel==="design" && <div className={css.tool}>

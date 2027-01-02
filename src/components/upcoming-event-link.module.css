@@ -1,0 +1,40 @@
+li > a.row {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr) 16px;
+  gap: 12px;
+  align-items: center;
+  min-height: 44px;
+  padding: 16px 0;
+  color: var(--ink);
+  text-decoration: none;
+  border-radius: 0;
+  line-height: 1.45;
+  scroll-margin-block: 80px calc(88px + var(--landscape-height, 0px));
+}
+.row > svg { color: var(--tone, var(--muted)); }
+.row:is(:hover, :active) { background-color: var(--interaction-hover); }
+.row:is(:hover, :focus-visible) strong { text-decoration: underline; text-underline-offset: .2em; }
+.text {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+.text strong { font-weight: var(--font-weight-ui); }
+.row .text small { display: block; font-size: var(--ui-meta-size); color: var(--muted); }
+.destination { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* Use the actual column width, including side-by-side birthday and agenda widgets. */
+@container (max-width: 17rem) {
+  li > a.row { grid-template-columns: minmax(0, 1fr) 16px; gap: 4px 8px; }
+  .row > svg { grid-area: 1 / 2 / 3 / 3; }
+  .text { grid-area: 2 / 1; }
+}
+@supports not (container-type: inline-size) {
+  @media (max-width: 760px) {
+    li > a.row { grid-template-columns: minmax(0, 1fr) 16px; gap: 4px 8px; }
+    .row > svg { grid-area: 1 / 2 / 3 / 3; }
+    .text { grid-area: 2 / 1; }
+  }
+}

@@ -6,10 +6,12 @@ import Link from "next/link";
 import { CalendarCheck, CalendarDays, CalendarSync, CircleUserRound, HandHeart, Link2, NotebookTabs, UsersRound } from "lucide-react";
 import type { HomeEvent } from "@/lib/community-home";
 import { formatClockTime } from "@/lib/clock-time";
+import { UpcomingEventLink } from "../upcoming-event-link";
 import { CollectionHeading } from "../collection-heading";
 import { WaveLine } from "../wave-line";
 import { Gate, Heading } from "./common";
 import { GroupPrayerMoment } from "./group-prayer-moment";
+import { rememberRecords } from "./records-return";
 import { Archive } from "./notes";
 import { PrayerAttendance } from "./prayer-attendance";
 import { SharedPrayerPage } from "./prayer-history";
@@ -99,8 +101,7 @@ export function SpacePage({
               session={session} />
           ) : (
             <Archive actor={actor} recent>
-              <CollectionHeading title={t("mxRecords")} />
-              <nav className="mx-record-links" aria-label={t("mxRecords")}>
+              <nav className="mx-record-links" onClickCapture={rememberRecords} aria-label={t("mxRecords")}>
                 <Link className="mx-record-lead" href={noteArchivePath()} prefetch={false}>
                   <NotebookTabs size={24} aria-hidden />
                   <strong>{t("mxAllNotes")}</strong>
@@ -140,13 +141,12 @@ function CommunityHub({ actor, initialWorshipOpen, overview }: { actor: Actor; i
       <section className="mx-agenda" aria-labelledby="community-agenda">
         <h2 id="community-agenda" className="mx-recent-title">{t("communityHomeUpcoming")}</h2>
         {events?.length ? <ul role="list">{events.slice(0, 3).map(event => {
-          const [Icon, tone] = /기도회|prayer/i.test(event.title.ko) ? [HandHeart, "rose"]
-            : /순모임|small group/i.test(event.title.ko) ? [UsersRound, "blue"] : [CalendarDays, "mint"];
-          const detail = [event.allDay ? t("sermonAllDay") : formatClockTime(event.time, locale), event.location?.[locale]].filter(Boolean).join(" · ");
+          const tone = /기도회|prayer/i.test(event.title.ko) ? "rose"
+            : /순모임|small group/i.test(event.title.ko) ? "blue" : "mint";
           return <li key={event.id} data-tone={tone}>
-            <time dateTime={event.date}>{event.date.slice(5).replace("-", ".")} <span>{weekday.format(new Date(event.date + "T12:00:00Z"))}</span></time>
-            <div><strong>{event.title[locale]}</strong>{detail && <small>{detail}</small>}</div>
-            <Icon size={18} aria-hidden />
+            <UpcomingEventLink event={event} locale={locale}>
+              <time dateTime={event.date}>{event.date.slice(5).replace("-", ".")} <span>{weekday.format(new Date(event.date + "T12:00:00Z"))}</span></time>
+            </UpcomingEventLink>
           </li>;
         })}</ul> : <p>{t(events ? "communityHomeNoEvents" : "communityHomeUnavailable")}</p>}
       </section>

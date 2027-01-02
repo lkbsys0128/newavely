@@ -66,7 +66,7 @@ export function AttendanceFollowup({ members, events, groups, today, onOpenMembe
   }
   return <section className={css.followup} aria-label={t("atFollowup")} lang={locale}>
     <div className={css.sectionHeading}>
-      <div><h2>{t("atFollowup")}</h2><p className={css.muted}>{start} – {end} · {t("atThroughYesterday")}</p></div>
+      <div><h2>{t("atFollowup")}</h2><p className={css.muted}><time dateTime={start}>{start}</time> – <time dateTime={end}>{end}</time> · {t("atThroughYesterday")}</p></div>
       <span>{visible.length} {t("atMemberCount")}</span>
     </div>
     <div className={css.followupShortcuts} role="group" aria-label={t("atFilter")}>

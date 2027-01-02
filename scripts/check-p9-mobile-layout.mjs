@@ -1,3 +1,4 @@
+import { mobileViewports } from "./mobile-viewports.mjs";
 import assert from "node:assert/strict";
 import { base } from "./routing-server.mjs";
 
@@ -125,11 +126,12 @@ async function checkNestedKeyboard(page) {
 }
 
 export async function checkP9MobileLayout(browser) {
-  for (const [width, height, lang, size, colorScheme] of [
-    [320, 568, "en", "largest", "dark"],
-    [430, 932, "ko", "large", "light"],
+  for (const [viewport, lang, size, colorScheme] of [
+    [mobileViewports.compact, "en", "largest", "dark"],
+    [mobileViewports.standard, "ko", "default", "light"],
+    [mobileViewports.wide, "ko", "large", "light"],
   ]) {
-    const context = await browser.newContext({ viewport: { width, height }, colorScheme, reducedMotion: "reduce", serviceWorkers: "block" });
+    const context = await browser.newContext({ viewport, colorScheme, reducedMotion: "reduce", serviceWorkers: "block" });
     const page = await context.newPage();
     await context.addCookies([
       { url: base, name: "newavely-locale", value: lang },
@@ -151,7 +153,7 @@ export async function checkP9MobileLayout(browser) {
       await panel.getByRole("button", { name: /변경 취소$|^Discard changes$/ }).click();
       await panel.and(page.locator("[data-pwa-blocked=false]")).waitFor();
 
-      if (width === 320) {
+      if (viewport === mobileViewports.compact) {
         const roster = page.getByRole("region", { name: "By member" });
         await visit(page, "/design-preview?view=attendance&eventId=worship-0#attendance-members", roster.getByRole("searchbox"));
         await checkEmptySearch(roster);
@@ -166,10 +168,10 @@ export async function checkP9MobileLayout(browser) {
         await select.selectOption("group-2");
         const link = page.locator('a[href^="/members/"][href*="from=groups"]:visible').first();
         await reachable(link);
-      } else {
+      } else if (viewport === mobileViewports.wide) {
         await checkNestedKeyboard(page);
       }
-      console.log("P9 mobile layout passed:", width, lang, size, colorScheme);
+      console.log("P9 mobile layout passed:", viewport, lang, size, colorScheme);
     } finally {
       await context.close();
     }

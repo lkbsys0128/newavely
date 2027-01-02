@@ -241,6 +241,24 @@ test("member home puts linked news directly below the bulletin and before events
   assert.equal(short("#home-events small").text(), "오후 2시");
   assert.equal(short('#home-agenda-title button, #dashboard-recent-notes button:not([data-profile-name][aria-haspopup=dialog]), button[aria-controls="home-events"]').length, 0);
   assert.equal(short('a[href="/calendar"]').length, 1);
+  const dayLink = short("#home-events li > a");
+  assert.equal(dayLink.attr("href"), "/calendar?date=2026-12-27#calendar-selected-date");
+  assert.equal(dayLink.find("time").attr("datetime"), event.date);
+  assert.match(dayLink.text(), /캘린더에서 이 날짜의 일정 보기/);
+  assert.equal(dayLink.find("small").text(), "오후 2시");
+  assert.equal(dayLink.find("a,button").length, 0);
+  const room = { ko: "소그룹실", en: "Small group room" };
+  const nextYear = { ...event, id: "private-id", date: "2027-01-03", location: room };
+  const agenda = render({ events: [nextYear, { ...nextYear, id: "other", time: "", allDay: true }] });
+  assert.deepEqual(agenda("#home-events a").map((_, el) => agenda(el).attr("href")).get(),
+    Array(2).fill("/calendar?date=2027-01-03#calendar-selected-date"));
+  assert.deepEqual(agenda("#home-events small").map((_, el) => agenda(el).text()).get(), ["오후 2시 · 소그룹실", "종일 · 소그룹실"]);
+  for (const events of [[], null]) {
+    const blank = render({ events });
+    assert.equal(blank("#home-events a").length, 0);
+    assert.equal(blank('a[href="/calendar"]').length, 1);
+    assert.match(blank("main").text(), events ? /다가오는 일정이 없습니다/ : /잠시 후 다시 확인/);
+  }
   assert.equal(short('time[aria-current="date"]').length, 0);
   const current = render({
     today: event.date, events: [event, { ...event, id: "tomorrow", date: "2026-12-28" }],
@@ -276,6 +294,9 @@ test("member home puts linked news directly below the bulletin and before events
   assert.equal(render({ notes })("#dashboard-recent-notes-title").text(), "Community notes");
   const en = render({ announcements: [{ id: "a", title, theme:"trip", status: "today", deadline: "2026-12-25" }] });
   assert.equal(render({ events: [event] })("#home-events small").text(), "2 PM");
+  const venue = render({ events: [{ ...nextYear, time: "" }] });
+  assert.equal(venue("#home-events small").text(), "Small group room");
+  assert.match(venue("#home-events a").text(), /View this day in the calendar/);
   const nextMonth = render({ today: "2027-01-27", events: [event],
     birthdays: { month: 12, members: [{ name: "Fixture", day: 27 }] } });
   assert.equal(nextMonth('time[aria-current="date"]').length, 0);
@@ -547,6 +568,8 @@ test("community check-in is separate from the disclosure and has no action once 
     ["/community?kind=group", "/community?kind=prayer", "/calendar", "/links"]);
   assert.match(open(".mx-agenda").text(), /기도회.*오후 7시 30분.*본당/);
   assert.equal(open(".mx-agenda li").length, 3);
+  assert.deepEqual(open(".mx-agenda li > a").map((_, el) => open(el).attr("href")).get(),
+    ["2026-12-30", "2027-01-01", "2027-01-02"].map(date => "/calendar?date=" + date + "#calendar-selected-date"));
   assert.equal(open(".mx-agenda").next(".p2-community-resources").length, 1);
   state = "confirmed";
   locale = "en";

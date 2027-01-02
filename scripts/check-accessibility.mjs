@@ -1,4 +1,6 @@
+import { mobileViewports } from "./mobile-viewports.mjs";
 import { chromium } from "playwright-core";
+import { checkLargeText } from "./check-large-text.mjs";
 import { checkP4Contrast } from "./check-p4-contrast.mjs";
 import { checkP5Accessibility } from "./check-p5-accessibility.mjs";
 import { spawn } from "node:child_process";
@@ -468,6 +470,7 @@ async function checkLargeTextLayout(browser) {
     await search.fill("");
     await page.locator("#member-list tbody tr").first().waitFor();
     await checkLabelSpacing(page);
+    await checkLargeText(page, base);
   } finally {
     await page.close();
   }
@@ -533,13 +536,13 @@ async function checkFieldAndSave(field) {
   });
 }
 
-// Read geometry after Chrome has applied the viewport and compact dialog styles.
-async function settleDialog(page) {
+// Read geometry after Chrome has applied the viewport and responsive styles.
+async function settleLayout(page) {
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 }
 
 async function checkOrderRotation(page, client) {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize(mobileViewports.standard);
   await page.locator('[aria-labelledby="ads-phase-start"] button[aria-haspopup="dialog"]').tap();
   const dialog = page.locator("dialog[open][data-ordering]");
   const rows = dialog.locator("li");
@@ -554,7 +557,7 @@ async function checkOrderRotation(page, client) {
   ]) {
     await page.setViewportSize({ width, height });
     await client.send("Emulation.setSafeAreaInsetsOverride", { insets: { top, bottom, left: side, right: side } });
-    await settleDialog(page);
+    await settleLayout(page);
     await rows.last().evaluate(el => el.scrollIntoView({ block: "nearest", behavior: "instant" }));
     const fits = await dialog.evaluate((el, edges) => {
       const bounds = el.getBoundingClientRect();
@@ -633,23 +636,25 @@ async function checkMobileActions(browser) {
     return help;
   }
   try {
-    for (const [width, height, view, inset = 0] of [
-      [320, 568, "bulletin-december&edit=1"],
-      [320, 568, "prayer-reader&edit=1&state=admin"],
-      [360, 740, "attendance&eventId=worship-0"],
-      [390, 819, "group-years&state=leaders"],
-      [390, 819, "group-years&state=board"],
-      [430, 904, "member-home"],
-      [320, 568, "member-home"],
-      [667, 375, "public-links", 44],
-      [844, 390, "public-links", 47],
-      [844, 390, "member-home", 47],
-      [844, 390, "audit", 47],
-      [932, 430, "calendar", 59],
-      [932, 430, "audit", 59],
-      [844, 390, "prayer-reader&edit=1&state=admin"],
+    const { compact, standard, wide } = mobileViewports;
+    const sideways = ({ width, height }) => ({ width: height, height: width });
+    for (const [viewport, view, inset = 0] of [
+      [compact, "bulletin-december&edit=1"],
+      [compact, "prayer-reader&edit=1&state=admin"],
+      [compact, "attendance&eventId=worship-0"],
+      [standard, "group-years&state=leaders"],
+      [standard, "group-years&state=board"],
+      [wide, "member-home"],
+      [compact, "member-home"],
+      [sideways(compact), "public-links", 44],
+      [sideways(standard), "public-links", 47],
+      [sideways(standard), "member-home", 47],
+      [sideways(standard), "audit", 47],
+      [sideways(wide), "calendar", 59],
+      [sideways(wide), "audit", 59],
+      [sideways(standard), "prayer-reader&edit=1&state=admin"],
     ]) {
-      await page.setViewportSize({ width, height });
+      await page.setViewportSize(viewport);
       await client.send("Emulation.setSafeAreaInsetsOverride", { insets: { left: inset, right: inset } });
       const url = base + "/design-preview?view=" + view;
       // Reload at the narrower width so the heading and dialog hydrate again.
@@ -663,9 +668,11 @@ async function checkMobileActions(browser) {
       });
       const close = page.locator("#page-help header button");
       await checkTarget(close, view + " close", inset);
-      if (width > height) await close.tap();
+      if (viewport.width > viewport.height) await close.tap();
       else await page.keyboard.press("Escape");
       await page.locator("#page-help").waitFor({ state: "hidden" });
+      // Closing help restores the bottom navigation and its reserved space.
+      await settleLayout(page);
       if (view === "public-links") {
         const trigger = page.locator(".resource-copy").nth(1);
         await checkTarget(trigger, "share link", inset);
@@ -710,14 +717,15 @@ async function checkMobileActions(browser) {
     await page.locator("#ads-phase-end:visible").waitFor();
     await page.evaluate(() => document.fonts.ready);
     await checkOrderRotation(page, client);
-    for (const [width, height] of [[320, 568], [375, 667], [568, 320]]) {
-      await page.setViewportSize({ width, height });
+    for (const viewport of [...Object.values(mobileViewports), { width: 568, height: 320 }]) {
+      const { width } = viewport;
+      await page.setViewportSize(viewport);
       for (const trigger of ["#ads-list-title + button", 'section[aria-labelledby="ads-phase-end"] li > button']) {
         await page.locator(trigger + ":visible").tap();
         const dialog = page.locator('dialog[open][aria-labelledby="ads-dialog-title"]');
         const phase = dialog.locator("fieldset select");
         await phase.waitFor();
-        await settleDialog(page);
+        await settleLayout(page);
         // The footer must stay reachable without covering the scrolling fields.
         const save = dialog.locator('button[type="submit"][form]');
         const top = await save.evaluate(el => el.getBoundingClientRect().top);
@@ -783,13 +791,13 @@ let manual = 0;
 try {
   await waitForServer();
   browser = await chromium.launch({ channel: "chrome" });
-  for (const [width, lang] of [[390, "ko"], [1440, "en"]]) {
-    const page = await browser.newPage({ viewport: { width, height: 900 }, colorScheme: theme, reducedMotion: "reduce" });
+  for (const [viewport, lang] of [[mobileViewports.standard, "ko"], [{ width: 1440, height: 900 }, "en"]]) {
+    const page = await browser.newPage({ viewport, colorScheme: theme, reducedMotion: "reduce" });
     await page.context().addCookies([{ url: base, name: "newavely-locale", value: lang }]);
     await setAuditTheme(page);
     await page.route("**/*", localOnly);
     for (const path of routes) {
-      const label = width + " " + lang + " " + path;
+      const label = viewport.width + "×" + viewport.height + " " + lang + " " + path;
       const response = await page.goto(base + path, { waitUntil: "domcontentloaded", timeout: 60000 });
       if (!response?.ok() || page.url() !== base + path) throw new Error("Fixture not available: " + label);
       await page.locator('html[data-theme="' + theme + '"] main').first().waitFor({ state: "visible" });
@@ -864,6 +872,17 @@ try {
       await checkNamedContent(page, path, result.issues);
       if (result.faded) result.issues.push(["placeholder", result.faded, "::placeholder", "Use opaque muted text"]);
       if (result.overflow) result.issues.push(["horizontal-overflow", 1, "html", "Content wider than viewport"]);
+      // Reuse the loaded screen for both edges of the mobile range.
+      if (viewport === mobileViewports.standard) {
+        for (const size of [mobileViewports.compact, mobileViewports.wide]) {
+          await page.setViewportSize(size);
+          await settleLayout(page);
+          if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) {
+            result.issues.push(["horizontal-overflow", 1, "html", "Content wider than " + size.width + "×" + size.height]);
+          }
+        }
+        await page.setViewportSize(viewport);
+      }
       for (const [rule, targets] of result.manual) {
         manual += targets.length;
         console.log("Review:", label, rule, targets.join(", "));

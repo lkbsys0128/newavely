@@ -104,7 +104,7 @@
   }
 }
 
-@container (max-width: 925px) {
+@container (max-width: max(925px, 58rem)) {
   .columns { display:none; }
   .row { grid-template-columns:var(--cue-clock) minmax(0, 1fr); gap:5px 12px; padding-block:16px; }
   .row > :not(.time) { grid-column:2; }
@@ -361,10 +361,10 @@
 @media (max-width:760px) {
   .mineNav { top:calc(var(--mobile-app-bar-height) + env(safe-area-inset-top, 0px)); }
 }
-@container (max-width: 330px) {
+@container (max-width: max(330px, 20.625rem)) {
   .mineNav button:not(.mineCurrent) span { display:none; }
 }
-@container (max-width: 440px) {
+@container (max-width: max(440px, 27.5rem)) {
   .mineNav:lang(en) button:not(.mineCurrent) span { display:none; }
 }
 
@@ -381,7 +381,7 @@
 .audio > div > :first-child { color: var(--secondary-ink); font-variant-numeric: tabular-nums; }
 .audio strong { display: flex; gap: 8px; color: var(--accent); font-weight: var(--font-weight-ui); }
 .audio svg { flex: none; margin-top: .17em; }
-@container (max-width: 925px) {
+@container (max-width: max(925px, 58rem)) {
   .row > .audio { grid-column: 1/-1; }
   .audio > div { grid-template-columns: var(--cue-clock) minmax(0, 1fr); column-gap: 12px; }
   .audio > div > :not(:first-child) { grid-column: 2; }
@@ -390,7 +390,11 @@
   .audio > div { column-gap: 8px; }
 }
 @container (max-width: 20rem) {
-  .row > .gear { grid-column: 1/-1; }
+  .row { grid-template-columns: minmax(0, 1fr); }
+  .row > :not(.time) { grid-column: 1; min-width: 0; }
+  .time { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; grid-row: auto; }
+  .notices[open] summary { padding-inline-start: 0; }
+  .gear span:not(.screen) { min-width: 0; overflow-wrap: anywhere; }
   .audio > div { grid-template-columns: minmax(0, 1fr); }
   .audio > div > :not(:first-child) { grid-column: 1; }
 }
@@ -480,7 +484,7 @@
 .pointTeams { color: var(--secondary-ink); text-align: end; }
 .point[data-priority=direct] { background: var(--surface); background: color-mix(in srgb, var(--point-ink) 7%, transparent); }
 .point[data-priority=direct] .pointAction { font-weight: var(--font-weight-ui); }
-@container (max-width: 925px) or (max-width: 54rem) {
+@container (max-width: max(925px, 58rem)) {
   .row > .point { grid-column: 1/-1; grid-template-columns: auto minmax(0,1fr); gap: 4px 12px; }
   .pointAction { grid-column: 1/-1; grid-row: 2; }
 }

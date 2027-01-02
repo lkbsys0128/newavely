@@ -2712,7 +2712,7 @@ tbody tr:hover {
 .new-family-insights {
   display: grid;
   gap: 12px;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
   margin-top: 14px;
 }
 
@@ -2724,6 +2724,14 @@ tbody tr:hover {
   padding: 16px;
 }
 
+.new-family-breakdown-card .mini-roster-heading,
+.new-family-breakdown-card .new-family-breakdown-label { flex-wrap: wrap; }
+.new-family-breakdown-card .mini-roster-heading span,
+.new-family-breakdown-card .new-family-breakdown-label span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
 .new-family-breakdown-list {
   display: grid;
   gap: 9px;
@@ -2766,7 +2774,7 @@ tbody tr:hover {
 
 .new-family-breakdown-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 42px;
+  grid-template-columns: minmax(0, 1fr) minmax(42px, max-content);
   align-items: center;
   gap: 7px 10px;
   min-width: 0;
@@ -2797,6 +2805,7 @@ tbody tr:hover {
 }
 
 .new-family-breakdown-bar {
+  grid-area: 2 / 1 / 3 / -1;
   overflow: hidden;
   height: 7px;
   border-radius: 999px;
@@ -7699,7 +7708,7 @@ button.prayer-source-link::after { display: none; }
 .web-bulletin-title p { margin: 0; font-size: .8125rem; color: var(--muted); }
 .web-bulletin-title .web-bulletin-date { display: flex; flex-wrap: wrap; gap: 8px 16px; color: var(--ink); font-size: .875rem; font-variant-numeric: tabular-nums; }
 .web-bulletin-date span { color: var(--muted); }
-.web-bulletin-worship-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 20px; }
+.web-bulletin-worship-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.75rem), 1fr)); gap: 8px; margin-bottom: 20px; }
 .web-bulletin-worship-links > :only-child { grid-column: 1 / -1; }
 .web-bulletin-quick-link {
   display: flex; align-items: center; gap: 10px; min-width: 0; padding: 14px 12px;
