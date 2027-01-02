@@ -74,6 +74,26 @@ async function checkBulletinImagePreview(page, lang) {
   }
 }
 
+async function checkBulletinCalendarKeyboard(page) {
+  await visit(page, "/design-preview?view=bulletin-calendar#calendar", 'button[data-date][aria-pressed="true"]');
+  const selected = page.locator('button[data-date][aria-pressed="true"]');
+  const grid = selected.locator("..");
+  const first = grid.locator('button[data-date$="-01"][data-outside="false"]');
+  await first.click();
+  const start = await selected.getAttribute("data-date");
+  const prior = new Date(new Date(start + "T00:00:00Z").getTime() - 86400000).toISOString().slice(0, 10);
+  const address = page.url();
+  await selected.press("ArrowLeft");
+  await grid.locator(`button[data-date="${prior}"][aria-pressed="true"]:focus`).waitFor();
+  assert.equal(await grid.locator('button[data-date][tabindex="0"]').count(), 1);
+  await selected.press("ArrowRight");
+  await grid.locator(`button[data-date="${start}"][aria-pressed="true"]:focus`).waitFor();
+  await page.keyboard.press("Tab");
+  assert.equal(await grid.locator("button[data-date]:focus").count(), 0);
+  assert.equal(page.url(), address);
+  console.log("Public bulletin calendar keyboard focus and month boundaries passed");
+}
+
 async function checkReader(page, mobile) {
   await visit(page, "/", guest);
   // Streamed markup may include a hidden copy. Still require exactly one visible shortcut.
@@ -1847,6 +1867,7 @@ await withRoutingServer(async () => {
         if (mobile) await checkDestinations(page);
         await checkBulletinImagePreview(page, lang);
         await checkReader(page, mobile);
+        await checkBulletinCalendarKeyboard(page);
         await checkMediaLoading(page, mobile);
         if (mobile) {
           await checkDock(page);
