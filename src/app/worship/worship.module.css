@@ -335,6 +335,12 @@ dialog.reader {
   border-radius: var(--radius-control);
   background: var(--surface);
 }
+time.date {
+  padding: 5px var(--compact-label-inset);
+  justify-content: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 .date time { padding-inline: 4px; font-size: .875rem; font-weight: var(--font-weight-ui); text-align: center; }
 .date .icon { min-height: 44px; color: var(--muted); border-radius: var(--radius-control); }
 .date a:hover { background: var(--interaction-hover); color: var(--ink); }
