@@ -62,9 +62,8 @@ follow the new sermon, not be forced to three.
 
 ## Announcements, Calendar, and Guidance
 
-- Read all sections of spreadsheet
-  `1jxrv_b2DzmjZaXuXz5Lif8f9b226pwplnYpvhZLJgr8`, tab gid 0, through existing sync.
-- Combine pre/post-service announcements into one concise reader list. Preserve
+- Use the approved Newavely announcements for the selected Sunday.
+- Combine pre/post-service announcements into one detailed reader list. Preserve
   existing explicit priority/deadline settings unless reviewed changes are needed.
 - Calendar dates come from confirmed announcements plus manual events; deduplicate
   the same occurrence without losing distinct sessions. Show selected-date details.

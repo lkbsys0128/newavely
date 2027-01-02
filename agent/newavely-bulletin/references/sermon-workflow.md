@@ -56,8 +56,8 @@ optional next week's prayer. A prior next-week prayer can be offered as a candid
 for the matching Sunday, not silently committed. Do not require next week's name
 to publish this week's bulletin; omit an unknown optional entry.
 
-Fetch a fresh announcement-sheet snapshot and let the editor review differences.
-Generate the full English sermon, compact bilingual sharing content, and compact
+Load the approved Newavely notices for this Sunday and let the editor review differences.
+Generate the full English sermon, compact bilingual sharing content, and detailed
 bilingual announcements. Keep completed sections on partial failure and let the
 editor retry only affected sections. Protect manually edited fields from regeneration.
 Store generated output separately from the source manuscript and source notes.
@@ -86,14 +86,14 @@ edition as corroboration, not authority to reverse a newer decision.
   names, order, translations and current link destinations. Keep weekly prayer
   assignments separate. Never infer staff from membership records.
 - Compare manual dates and previously announced occurrences against the new
-  sheet and sync diff. Keep verified events on the service date or later;
+  approved notices and proposed changes. Keep verified events on the service date or later;
   newer corrections and cancellations win. Check title, full Seattle date,
   time and location; row numbers and source IDs may change between weeks.
   Resolve ambiguous matches with the editor. Do not reattach old source IDs
   or registration links to a different week's ads.
 - Regression example: if a class has ended but the service is this Sunday,
   retain only the service. If January's retreat reappears on a different
-  December sheet row, show it once on its January date. Check both languages
+  December announcement, show it once on its January date. Check both languages
   by selecting each actual day, not just the initial calendar selection.
 
 Proposed structured occurrences: source announcement ID, title, event date,
@@ -106,7 +106,7 @@ Default reader selection/month to actual Seattle today, not the bulletin date.
 Within a day, put all-day entries in a labelled group, timed entries in ascending
 local time, and unknown-time entries last. Use stable tie-breaking. Treat a
 multi-session event as separate occurrences and a deadline as deadline metadata.
-Preserve manual calendar events and deduplicate overlapping sheet-derived entries.
+Preserve manual calendar events and deduplicate overlapping announcement dates.
 
 Structured date/time rows now override legacy text parsing. Recurrence expansion
 is a reviewed, bounded generation result rather than an unbounded recurring engine.

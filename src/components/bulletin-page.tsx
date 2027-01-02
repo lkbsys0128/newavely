@@ -53,6 +53,7 @@ export function BulletinPage({ viewer, bulletin, imageUrl, canEdit: manager, acc
   const router = useRouter();
   const { t, locale } = useLanguage();
   const [editing, setEditing] = useState(false);
+  const [showNotices, setShowNotices] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [webEdit, setWebEdit] = useState<"new" | "edit" | "copy" | null>(null);
   const [replacing, setReplacing] = useState(false);
@@ -104,8 +105,9 @@ export function BulletinPage({ viewer, bulletin, imageUrl, canEdit: manager, acc
           </Link></li>)}</ul>
         </details>}
         {showWorshipSync && <BulletinWorshipSyncPanel key={prepDay} date={prepDay} />}
-        {sync && !canEdit && <details className="bulletin-history"><summary>{t("pcSheets")}</summary>
-          <BulletinAnnouncementSync ai={false} date={today} disabled={false} onBusy={() => {}} />
+        {sync && !canEdit && <details className="bulletin-history" open={showNotices} onToggle={event => setShowNotices(event.currentTarget.open)}>
+          <summary>{t("adsApproved")}</summary>
+          <BulletinAnnouncementSync active={showNotices} ai={false} date={sunday} disabled={false} onBusy={() => {}} />
         </details>}
       </div>
     </details>

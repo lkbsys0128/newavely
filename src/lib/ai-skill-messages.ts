@@ -25,7 +25,7 @@ export const aiSkillKo = {
   aiSkillSharingProcess: "도입과 항목별 해설을 한영으로 요약합니다. 한국어 묵상 문장·빈칸 정답·적용 질문은 원문 그대로 두고 순서에 맞춰 영어로 번역합니다.",
   aiSkillSharingReview: "빈칸 정답·해설·번역이 원문과 맞는지 확인한 뒤 적용하세요. 적용하면 현재 나눔 내용이 교체됩니다. 직접 수정할 수 있으며 주보를 별도로 저장·게시해야 합니다.",
   aiSkillAnnouncementsTitle: "주보 광고 작성·번역",
-  aiSkillAnnouncementsInput: "먼저 연결된 구글 시트에서 광고를 불러오세요. 시트 불러오기 자체는 AI 기능이 아닙니다.",
+  aiSkillAnnouncementsInput: "주보 날짜에 맞춰 뉴웨이블리에서 확정한 광고를 자동으로 불러옵니다. 불러오기는 AI 기능이 아닙니다. 작성 버튼을 눌러야 AI가 실행됩니다.",
   aiSkillAnnouncementsProcess: "진행 멘트는 덜어내고 주보에 실을 광고를 한글과 영어로 작성합니다. 원문에 있는 일시, 상세 주소, 참가비, 신청 방법과 마감을 담고 실제 행사 일정을 제안합니다.",
   aiSkillAnnouncementsReview: "원본과 비교해 빠진 광고·제외 항목·링크·행사 날짜와 시간을 확인하세요. 문구를 만들지 못한 항목은 원본을 유지합니다. 결과를 적용한 뒤 수정할 수 있으며, 저장·게시는 별도입니다.",
 } as const;
@@ -57,7 +57,7 @@ export const aiSkillEn: Record<keyof typeof aiSkillKo, string> = {
   aiSkillSharingProcess: "Summarizes the introduction and each explanation in Korean and English. Preserves the original Korean reflections, answers and application questions and translates them in order.",
   aiSkillSharingReview: "Check answers, explanations and translations against the source before applying. Applying replaces the current discussion notes. You can edit them; saving and publishing the bulletin are separate steps.",
   aiSkillAnnouncementsTitle: "Bulletin writing and translation",
-  aiSkillAnnouncementsInput: "First load announcements from the connected Google Sheet. Loading the sheet itself does not use AI.",
+  aiSkillAnnouncementsInput: "Approved Newavely announcements for this Sunday load automatically. AI runs only when you choose to draft the notices.",
   aiSkillAnnouncementsProcess: "Writes Korean and English bulletin notices without stage directions. Preserves dates, full addresses, fees, registration steps and deadlines from the source. Suggests calendar entries for actual events.",
   aiSkillAnnouncementsReview: "Compare with the source for missing or excluded notices, links, event dates and times. If a notice is missing, its original text is kept. Review and edit after applying; saving and publishing are separate steps.",
 };
