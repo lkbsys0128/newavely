@@ -12,22 +12,17 @@ type View = {
   details: Map<string, boolean[]>;
 };
 let sequence = 0;
-let returning: string | undefined;
 const views = new Map<string, View>();
-const panels = new Map<string, boolean>();
+const panels = new Map<string, { open: boolean; restore: (open: boolean) => void }>();
 
 function currentView() {
   return views.get(history.state?.newavelyView);
 }
 
 export function usePageDisclosure(key: string, initial: boolean) {
-  const [open, setOpen] = useState(() => {
-    // During a fresh push React can render the destination before the URL changes.
-    if (!returning || returning !== history.state?.newavelyView) return initial;
-    return currentView()?.panels.get(key) ?? initial;
-  });
+  const [open, setOpen] = useState(initial);
   useLayoutEffect(() => {
-    panels.set(key, open);
+    panels.set(key, { open, restore: setOpen });
     return () => { panels.delete(key); };
   }, [key, open]);
   return [open, setOpen] as const;
@@ -51,11 +46,12 @@ function disclosures() {
 }
 
 export function rememberPage() {
-  returning = undefined;
   const key = performance.timeOrigin + "-" + ++sequence;
   const details = new Map<string, boolean[]>();
   for (const [name, items] of disclosures()) details.set(name, items.map(item => item.open));
-  views.set(key, { y: window.scrollY, width: window.innerWidth, range: range(), panels: new Map(panels), details });
+  const expanded = new Map<string, boolean>();
+  for (const [name, panel] of panels) expanded.set(name, panel.open);
+  views.set(key, { y: window.scrollY, width: window.innerWidth, range: range(), panels: expanded, details });
   if (views.size > 50) views.delete(views.keys().next().value!);
   try {
     history.replaceState({ ...history.state, newavelyView: key }, "");
@@ -79,9 +75,17 @@ function restorePage() {
   // The recent notes list has its own anchor-based restoration.
   if (!view || history.state?.recordsReturn) return;
   let manual = false;
+  const pending = new Map(view.panels);
   const applied = new WeakSet<HTMLDetailsElement>();
   const restore = () => {
     if (currentView() !== view) return;
+    // Restore only after the destination has committed its own controls.
+    if (!manual) for (const [name, open] of pending) {
+      const panel = panels.get(name);
+      if (!panel) continue;
+      pending.delete(name);
+      if (panel.open !== open) panel.restore(open);
+    }
     if (view.details.size) {
       for (const [name, items] of disclosures()) {
         const saved = view.details.get(name);
@@ -129,7 +133,6 @@ export function usePageReturn(path: string, search: string) {
     // A page tab may use only a fragment, without remounting the route.
     const href = location.pathname + location.search;
     function onPop() {
-      returning = history.state?.newavelyView;
       if (href === location.pathname + location.search) {
         stop?.();
         stop = restorePage();

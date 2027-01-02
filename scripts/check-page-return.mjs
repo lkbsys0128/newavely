@@ -74,7 +74,10 @@ export async function checkPageReturn(browser) {
       }
       await section.waitFor();
       if (path === group) await page.locator(".mx-group-prayers[open]").first().waitFor({ timeout: 10000 });
-      if (path === "/community") assert.equal(await section.getAttribute("aria-expanded"), "true");
+      if (path === "/community") {
+        await page.locator(".mx-worship-panel [role=status]").waitFor({ timeout: 5000 });
+        assert.equal(await section.getAttribute("aria-expanded"), "true");
+      }
       await paint();
       const after = await measure();
       const expected = mode === "rotate" ? before.y / before.max * after.max : mode === "manual" ? 0 : before.y;
