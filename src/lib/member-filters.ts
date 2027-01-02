@@ -34,6 +34,26 @@ export const defaultMemberFilters: MemberFilters = {
   participation: "all",
 };
 
+export type MemberRosterFilterState = { filters: MemberFilters; showInactive: boolean };
+
+export function updateMemberRosterFilterState(
+  current: MemberRosterFilterState,
+  change: { filters: Partial<MemberFilters> } | { showInactive: boolean } | { reset: true },
+): MemberRosterFilterState {
+  if ("reset" in change) return { filters: defaultMemberFilters, showInactive: false };
+  if ("showInactive" in change) {
+    return {
+      showInactive: change.showInactive,
+      filters: !change.showInactive && current.filters.status === "inactive"
+        ? { ...current.filters, status: "all" }
+        : current.filters,
+    };
+  }
+  const filters = { ...current.filters, ...change.filters };
+  // Choosing an inactive status must include inactive members, including restored filters.
+  return { filters, showInactive: current.showInactive || filters.status === "inactive" };
+}
+
 export function isMergedPlaceholderMember(member: Pick<Member, "email">) {
   return member.email.trim().toLowerCase().endsWith("@merged.local");
 }

@@ -359,7 +359,7 @@ export function MemberDetailPageContent({
               {!canManageRoles ? <input name="role" type="hidden" value={member.role} /> : null}
             </label>
             <label>
-              {t("uiStatus")}
+              {t("memberRosterStatus")}
               <select name="status" defaultValue={member.status} disabled={!canManageMembers}>
                 <option value="active">{t("uiActive")}</option>
                 <option value="new">{t("uiNewcomer")}</option>
