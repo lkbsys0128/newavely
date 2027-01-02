@@ -256,9 +256,17 @@ export function CalendarMonthAgenda({ events, renderActions }: {
 
   useLayoutEffect(() => {
     const date = history.state?.calendarListDate;
-    if (date && events.has(date)) {
-      document.getElementById("calendar-agenda-" + date)?.querySelector("a")?.focus({ preventScroll: true });
-    }
+    if (!date || !events.has(date)) return;
+    const link = document.getElementById("calendar-agenda-" + date)?.querySelector("a");
+    if (!link) return;
+    // A directly loaded #calendar-list can reset focus after popstate while the
+    // browser restores its fragment. Let it finish without stealing a user's next focus.
+    const frame = requestAnimationFrame(() => {
+      if (document.activeElement === document.body && link.isConnected && location.hash === "#calendar-list") {
+        link.focus({ preventScroll: true });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
   }, [events]);
 
   return <div>
