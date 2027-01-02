@@ -136,7 +136,8 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
       events={state === "empty" ? [] : [
         { id: "worship", date: "2026-12-27", title: { ko: "뉴웨이브 주일예배", en: "Newave Sunday Worship" }, time: "14:00", allDay: false },
         { id: "prayer", date: "2026-12-30", title: { ko: "수요 기도회", en: "Wednesday Prayer" }, time: "19:30", allDay: false },
-        { id: "groups", date: "2027-01-03", title: { ko: "새해 첫 순모임", en: "First Small Group of the Year" }, time: "15:30", allDay: false },
+        { id: "groups", date: "2027-01-03", title: { ko: "새해 첫 순모임", en: "First Small Group of the Year" }, time: "15:30", allDay: false,
+          location: { ko: "소그룹실", en: "Small group room" } },
       ]}
       announcements={state === "empty" ? [] : [
         { id: "retreat", theme: "trip", title: { ko: "겨울 수련회 참가 신청", en: "Winter Retreat Registration" }, status: "deadline", deadline: "2027-01-03" },
@@ -370,6 +371,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     {...makeGroupFixture(state === "staff")} /></main>;
   if (view === "calendar") return <main className="main-content"><CalendarPageContent
     user={{ id: "design-preview", name: "미리보기", email: "preview@example.test", role: state === "member" ? "member" : "admin" }}
+    selectedDate={date && validBulletinDate(date) ? date : undefined}
     today="2026-12-20" members={sampleMembers} groups={sampleGroups}
     calendarEvents={[
       { id: "preview-calendar", eventDate: "2026-12-20", title: "성탄 예배 준비 모임", eventType: "meeting",

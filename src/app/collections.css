@@ -97,16 +97,10 @@
 .mx-service :focus-visible { outline: 2px solid var(--highlight-ink); outline-offset: -3px; }
 .mx-worship-panel:not([hidden]) { margin-top: 8px; }
 .mx-agenda ul { margin: 0; padding: 0; list-style: none; }
-.mx-agenda li {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) 22px; align-items: center;
-  gap: 12px; min-height: 67px; padding-block: 10px; font-size: .9375rem;
-}
+.mx-agenda li { container-type: inline-size; font-size: .9375rem; }
 .mx-agenda li + li { border-top: 1px solid var(--line); }
-.mx-agenda time { min-width: 4.5rem; font-variant-numeric: tabular-nums; }
-.mx-agenda time, .mx-agenda strong { font-weight: var(--font-weight-ui); }
+.mx-agenda time { min-width: 0; font-variant-numeric: tabular-nums; font-weight: var(--font-weight-ui); }
 .mx-agenda time span { margin-inline-start: 3px; font-size: .75rem; font-weight: 400; color: var(--secondary-ink); }
-.mx-agenda small { font-size: .8125rem; margin-top: 3px; }
-.mx-agenda svg { color: var(--tone); }
 
 .mx .mx-note-history-search { width: 100%; margin: 0 0 12px; }
 .mx-note-history-filters { display: flex; flex-wrap: wrap; column-gap: 22px; border-bottom: 1px solid var(--line); }
@@ -171,7 +165,6 @@
   .mx .mx-worship-toggle { padding-inline: 12px 4px; }
   .mx-worship-toggle strong { font-size: 1.0625rem; }
   .mx .mx-service-lead .mx-primary, .mx-worship-check { margin-inline-end: 10px; font-size: .8125rem; }
-  .mx-agenda li { gap: 8px; }
   .mx .mx-record-links a { padding-inline: 12px; }
   .mx-record-links strong { font-size: .875rem; }
   .mx-note-history-filters { column-gap: 15px; }

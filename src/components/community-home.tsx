@@ -4,7 +4,7 @@ import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { SeasonalGreeting } from "@/components/seasonal-greeting";
 import { YearEndBanner } from "@/components/year-end-banner";
-import { formatClockTime } from "@/lib/clock-time";
+import { UpcomingEventLink } from "./upcoming-event-link";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { useHomeDayRefresh } from "@/components/use-home-day-refresh";
 import { ArrowUpRight, BookOpen, CalendarDays, ChevronDown, ChevronRight, HandHeart, Link2, UsersRound } from "lucide-react";
@@ -137,14 +137,12 @@ export function CommunityHome({
               {(allEvents ? events : events.slice(0, 1)).map(event => {
                 const date = new Date(`${event.date}T12:00:00Z`);
                 return <li key={event.id}>
-                  <time className={styles.eventDate} dateTime={event.date} aria-current={event.date === today ? "date" : undefined}>
-                    <strong>{dateFormat.format(date)}</strong>
-                    <span>{event.date === today ? t("bulletinCalendarToday") : weekdayFormat.format(date)}</span>
-                  </time>
-                  <div className={styles.eventText}>
-                    <strong>{event.title[locale]}</strong>
-                    {event.time || event.allDay ? <small>{event.allDay ? t("sermonAllDay") : formatClockTime(event.time, locale)}</small> : null}
-                  </div>
+                  <UpcomingEventLink event={event} locale={locale}>
+                    <time className={styles.eventDate} dateTime={event.date} aria-current={event.date === today ? "date" : undefined}>
+                      <strong>{dateFormat.format(date)}</strong>
+                      <span>{event.date === today ? t("bulletinCalendarToday") : weekdayFormat.format(date)}</span>
+                    </time>
+                  </UpcomingEventLink>
                 </li>;
               })}
             </ul> : <p className={styles.empty}>{t(events ? "communityHomeNoEvents" : "communityHomeUnavailable")}</p>}
