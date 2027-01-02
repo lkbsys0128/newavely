@@ -151,7 +151,8 @@ test("home is first and ministry links and weekly disclosure follow current acce
   assert.equal(admin(".nav-ministry-disclosure[open]").length, 0);
   for (const team of weeklyTeams) {
     const link = admin(`.nav-worship-teams a[href="/worship/teams/${team}"]`);
-    assert.equal(link.attr("aria-label"), `${link.text()} 준비`);
+    assert.equal(link.text(), team === "music" ? "찬양팀 준비" : "예배운영팀 준비");
+    assert.equal(link.attr("aria-label"), undefined);
     assert.equal(link.find('svg.nav-icon[aria-hidden="true"]').length, 1);
   }
   assert.equal(admin('.nav-ministry-pages a[href="/ministry/music"]').text(), "찬양팀");
@@ -366,10 +367,15 @@ test("current location uses the same authorized destinations as the navigation",
   pathname = "/members/fixture";
   assert.equal(markup("admin")('[aria-current="page"]').text(), "멤버 상세");
   assert.equal(markup(null)(".nav-current-location").length, 0);
+  pathname = "/worship/teams/music";
+  assert.equal(markup("member", ["music"])('[aria-current="page"]').text(), "찬양팀 준비");
+  pathname = "/ministry/music";
+  assert.equal(markup("member", ["music"])('[aria-current="page"]').text(), "찬양팀");
   pathname = "/ministry/welcome";
   assert.ok(markup("member", ["welcome"])('[aria-current="page"]').text().length);
   assert.equal(markup("member", ["music"])(".nav-current-location").length, 0);
   pathname = "/worship";
+  assert.equal(markup("admin")('[aria-current="page"]').text(), "예배 준비 대시보드");
   query = "task=script";
   assert.equal(markup("admin")('[aria-current="page"]').text(), "사회자 대본");
 });

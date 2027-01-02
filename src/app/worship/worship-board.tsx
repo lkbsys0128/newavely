@@ -419,7 +419,7 @@ export function WorshipBoard({ initial, current, tips, roster, prayer, team, tas
       {availableTeams.map(id => <option key={id} value={id}>{t(worshipTeams[id].title)}</option>)}
     </select>
   </label>;
-  const heading = team ? worshipTeams[team].title : task ? (task === "script" ? "wwScriptText" : labels[task][0]) : "wwProgressTitle";
+  const heading = team ? worshipTeams[team].title : task ? (task === "script" ? "wwScriptText" : labels[task][0]) : "wwOverview";
   const localEdit = hostPage ? scriptEditor && isCurrent : team ? shownTasks.some(assigned) : task ? assigned(task) : !!week.editableSteps?.length;
   const helpEditable = team === "music" ? canEditSetlist : localEdit || (editor && (!hostPage || isCurrent));
   return <div className={`${css.board} ${dashboard ? css.dashboard : ""}`} lang={locale}

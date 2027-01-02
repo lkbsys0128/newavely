@@ -2,6 +2,7 @@ import { teamPdfKinds } from "./sermon-originals";
 import type { Duty } from "./worship-duties";
 import type { IndividualKey } from "./permission-center";
 import type { MessageKey } from "./i18n";
+import { navItemMessageKey, navMessageKeys } from "./navigation-labels";
 import { worshipTeamIds, type WorshipTeam } from "./worship-workspaces";
 import { hasPermission, type Permission, type Role } from "./rbac";
 
@@ -35,7 +36,7 @@ const registry: NavItem[] = [
   { href: "/bulletin", label: "주보", section: "quick", public: true },
   { href: "/prayer", label: "오늘의 기도회", section: "quick", public: true },
   { href: "/calendar", label: "캘린더", section: "quick" },
-  { href: "/worship", label: "이번 주 예배 준비", section: "ministry", requiredPermission: "roles:manage" },
+  { href: "/worship", label: "예배 준비 대시보드", section: "ministry", requiredPermission: "roles:manage" },
   { href: "/sermons", label: "설교 자료", section: "ministry", requiredPermission: "roles:manage" },
   { href: "/pastoral", label: "목회실", section: "ministry", explicitGrant: "pastoral" },
   { href: "/operations/overview", label: "공동체 현황", section: "operations", hiddenForRoles: ["member"] },
@@ -48,7 +49,7 @@ const registry: NavItem[] = [
   { href: "/audit", label: "감사 로그", section: "operations", requiredPermission: "roles:manage" },
   { href: "/prayer-request", label: "중보기도 요청", section: "resources", public: true },
   { href: "/guide", label: "처음 이용 안내", section: "resources", public: true },
-  { href: "/links", label: "중요 링크", section: "resources", requiredPermission: "links:read", public: true },
+  { href: "/links", label: "공동체 링크", section: "resources", requiredPermission: "links:read", public: true },
   { href: "/feedback", label: "피드백 보내기", section: "resources" },
   { href: "/community", label: "공동체", section: "community", public: true, feature: "memberExperience" },
   { href: "/space", label: "나의 공간", section: "personal", public: true, feature: "memberExperience" },
@@ -106,21 +107,8 @@ export function getActiveNavHref(pathname: string, items: readonly NavItem[]) {
 
 /** Rank only destinations that the existing permission-filtered navigation exposes.
  * Work priorities are role defaults, never permission grants or tracking of visits. */
-const workflowMessages = {
-  "/worship": "wwWeeklyPrep",
-  "/operations/overview": "operationsOverview",
-  "/attendance": "attendance",
-  "/groups": "navGroupsManage",
-  "/members": "members",
-  "/new-family": "newcomers",
-  "/pastoral": "pastoralTitle",
-  "/sermons": "sermons",
-  "/prayer": "prayer",
-  "/calendar": "calendar",
-  "/community": "mxCommunity",
-  "/links": "mxLinks",
-} as const satisfies Record<string, MessageKey>;
-type WorkflowPath = keyof typeof workflowMessages;
+type WorkflowPath = "/worship" | "/operations/overview" | "/attendance" | "/groups" | "/members" | "/new-family" |
+  "/pastoral" | "/sermons" | "/prayer" | "/calendar" | "/community" | "/links";
 const workPriorities = {
   owner: ["/worship", "/operations/overview", "/members", "/attendance", "/groups", "/new-family", "/pastoral", "/sermons"],
   admin: ["/worship", "/operations/overview", "/members", "/attendance", "/groups", "/new-family", "/sermons", "/pastoral"],
@@ -138,7 +126,7 @@ export function getHomeShortcuts(role: Role | null, items: readonly NavItem[],
   attendance: { canCheck: boolean; canManageExtraCounts: boolean } | null = null,
 ): { items: HomeShortcut[]; prioritized: boolean } {
   if (!role) return { items: [], prioritized: false };
-  const visible = new Set(items.map(item => item.href));
+  const visible = new Map(items.map(item => [item.href, item]));
   const work = workPriorities[role].filter(path => visible.has(path));
   // Preserve the community reading shortcuts for members without an operational role/grant.
   const paths = [...new Set<WorkflowPath>([...work, ...commonShortcuts])].filter(path => visible.has(path)).slice(0, 3);
@@ -149,7 +137,8 @@ export function getHomeShortcuts(role: Role | null, items: readonly NavItem[],
         return { destination, href: "/attendance#attendance-checklist", messageKey: "viewAttendance" };
       if (destination === "/attendance" && attendance?.canManageExtraCounts)
         return { destination, href: "/attendance?focus=extras", messageKey: "atExtra" };
-      return { destination, href: destination, messageKey: workflowMessages[destination] };
+      const item = visible.get(destination);
+      return { destination, href: destination, messageKey: (item && navItemMessageKey(item)) ?? navMessageKeys[destination] };
     }),
   };
 }

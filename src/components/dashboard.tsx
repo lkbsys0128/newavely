@@ -1810,7 +1810,7 @@ export function GroupsPageContent({ user, members, groups, globalStats, attendan
       <header className="topbar group-roster-header" lang={locale}>
         <h1>{t("groupSectionTitle")}<TitleHelp /></h1>
         {(canManageGroups || user.role === "staff") && <Link href="/groups/years" prefetch={false} className="group-years-link">
-          {locale === "ko" ? "연도별 편성" : "Plan groups"}
+          {t("navGroupYears")}
         </Link>}
         {canManageGroups && (
           <IconAction label={t("groupSectionAdd")} aria-haspopup="dialog" onClick={() => setGroupDialog("create")}>
@@ -1983,7 +1983,7 @@ export function LinksPageContent({ user, importantLinks = [], delegated = false 
 
   return (
     <section className="resource-page" lang={locale}>
-      <CollectionHeading links title={t("homeLinks")}>
+      <CollectionHeading links title={t("navImportantLinks")}>
         {canCreateLinks ? (
           <button aria-haspopup="dialog" className="secondary-button action-icon" onClick={() => setShowCreateLink(true)} type="button" aria-label={t("linksAdd")} title={t("linksAdd")}>
             <Plus size={20} aria-hidden="true" />
@@ -1991,7 +1991,7 @@ export function LinksPageContent({ user, importantLinks = [], delegated = false 
         ) : null}
       </CollectionHeading>
 
-      <section className="resource-list" id="link-list" aria-label={t("homeLinks")}>
+      <section className="resource-list" id="link-list" aria-label={t("navImportantLinks")}>
         {importantLinks.map((link) => {
           const Icon = linkIcons[link.iconKey] || Link2;
           return <article className="resource-row" key={link.id}>

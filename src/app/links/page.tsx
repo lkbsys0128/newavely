@@ -31,7 +31,7 @@ export default async function LinksPage() {
     failed = true;
   }
   return <main className="main-content">
-    {failed ? <section className="panel"><h1><LocalizedText id="uiLinks" /><TitleHelp /></h1><p role="alert" className="error-message"><LocalizedText id="noticeLinksUnavailable" /></p></section>
+    {failed ? <section className="panel"><h1><LocalizedText id="navImportantLinks" /><TitleHelp /></h1><p role="alert" className="error-message"><LocalizedText id="noticeLinksUnavailable" /></p></section>
       : <LinksPageContent delegated={Boolean(user && (await renderAccess()).includes("linkManage"))} user={user} importantLinks={importantLinks} />}
   </main>;
 }
