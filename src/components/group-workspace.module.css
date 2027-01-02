@@ -120,3 +120,17 @@
   .rates { gap: 5%; }
   .legend { column-gap: 7px; }
 }
+
+/* Preserve the three-column history, but let names and headings wrap. */
+.columns > span, .personName > span, .totals > * { min-width: 0; overflow-wrap: anywhere; }
+.name { flex-wrap: wrap; }
+.name small { flex-shrink: 1; }
+.period select { max-width: 100%; }
+.history { min-width: 0; flex-wrap: wrap; }
+@media (max-width: 760px) {
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .period select { width: 100%; }
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .rates { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .columns,
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .person { grid-template-columns: minmax(0, 1fr) repeat(2, minmax(0, 25%)); }
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .personName { flex-wrap: wrap; }
+}

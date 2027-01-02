@@ -5,6 +5,7 @@ import { existsSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { checkLegacyPwa } from "./check-legacy-pwa.mjs";
 import { checkP3CompactTargets } from "./check-p3-compact-targets.mjs";
+import { checkP9MobileLayout } from "./check-p9-mobile-layout.mjs";
 import { checkProfileNames } from "./check-profile-names.mjs";
 import { base, withRoutingServer } from "./routing-server.mjs";
 import { publicPages, spacePages, gatedPages, redirects, notFoundPages } from "./routing-cases.mjs";
@@ -1602,6 +1603,7 @@ await withRoutingServer(async () => {
     await checkSermonHelp(browser);
     await checkCompactFilters(browser);
     await checkP3CompactTargets(browser);
+    await checkP9MobileLayout(browser);
     await checkProfileNames(browser);
     await checkLegacyPwa(browser);
     for (const [width, lang] of [[390, "ko"], [1280, "en"]]) {
