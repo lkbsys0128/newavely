@@ -1510,7 +1510,13 @@ async function checkSeasonalBrand(page) {
   assert.ok(installed.some(value => value.endsWith("/pwa/newavely-v2-apple-180.png")));
   for (const [date, file] of [
     ["2027-12-25", "chapel.svg"], ["2027-12-31", "dawn.webp"],
-    ["2028-04-16", "garden.svg"], ["2028-04-23", null],
+    ["2028-01-31", "dawn.webp"], ["2028-02-01", "february.svg"],
+    ["2028-02-29", "february.svg"], ["2028-03-15", "march.svg"],
+    ["2028-04-16", "garden.svg"], ["2028-04-23", "april.svg"],
+    ["2028-05-15", "may.svg"], ["2028-06-15", "june.svg"],
+    ["2028-07-15", "july.svg"], ["2028-08-15", "august.svg"],
+    ["2028-09-15", "september.svg"], ["2028-10-15", "october.svg"],
+    ["2028-11-15", "november.svg"],
   ]) {
     // Simulate a suspended app returning after a boundary without a navigation.
     await page.clock.setFixedTime(new Date(date + "T12:00:00Z"));
@@ -1518,9 +1524,12 @@ async function checkSeasonalBrand(page) {
     await page.locator('header h1 time[datetime="' + date + '"]').waitFor();
     await checkBrandMark(page.locator(".brand-header .newave-logo:visible"));
     const banner = page.locator("main header [data-member] > div");
-    const art = await banner.evaluate(el => getComputedStyle(el).backgroundImage);
-    if (file) assert.ok(art.includes(file), art);
-    else assert.equal(art, "none");
+    const art = await banner.evaluate(el => {
+      const active = [...el.querySelectorAll("[data-month]")].find(child => child.getClientRects().length);
+      return active ? getComputedStyle(active, "::before").backgroundImage : getComputedStyle(el).backgroundImage;
+    });
+    assert.ok(art.includes(file), date + " " + art);
+    assert.equal(await banner.locator(":scope > div > span:visible").count(), 1, date);
     assert.deepEqual(await metadata(), installed);
   }
 }

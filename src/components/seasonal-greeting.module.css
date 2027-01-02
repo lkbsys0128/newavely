@@ -69,8 +69,8 @@
 }
 
 @media screen {
-  :global(html:is([data-season="christmas"], [data-season="easter"])) .banner { display: block; }
-  :global(html:is([data-season="christmas"], [data-season="easter"])) .landscape {
+  :global(html:is([data-season="christmas"], [data-season="easter"], [data-season="monthly"])) .banner { display: block; }
+  :global(html:is([data-season="christmas"], [data-season="easter"], [data-season="monthly"])) .landscape {
     display: grid;
     color: var(--greeting-ink);
   }
@@ -211,6 +211,57 @@
     .banner:not([data-member]) .landscape {
       min-height: min(40cqw, 48svh);
       padding-block-end: 12px;
+    }
+  }
+}
+
+/* The Seattle date is set before paint and refreshed on PWA resume. Only the
+   visible month's pseudo-element paints a scene. Keep it below the date. */
+.monthly { display: none; }
+@media screen {
+  :global(html[data-season="monthly"][data-seattle-date*="-02-"]) .monthly[data-month="02"],
+  :global(html[data-season="monthly"][data-seattle-date*="-03-"]) .monthly[data-month="03"],
+  :global(html[data-season="monthly"][data-seattle-date*="-04-"]) .monthly[data-month="04"],
+  :global(html[data-season="monthly"][data-seattle-date*="-05-"]) .monthly[data-month="05"],
+  :global(html[data-season="monthly"][data-seattle-date*="-06-"]) .monthly[data-month="06"],
+  :global(html[data-season="monthly"][data-seattle-date*="-07-"]) .monthly[data-month="07"],
+  :global(html[data-season="monthly"][data-seattle-date*="-08-"]) .monthly[data-month="08"],
+  :global(html[data-season="monthly"][data-seattle-date*="-09-"]) .monthly[data-month="09"],
+  :global(html[data-season="monthly"][data-seattle-date*="-10-"]) .monthly[data-month="10"],
+  :global(html[data-season="monthly"][data-seattle-date*="-11-"]) .monthly[data-month="11"] { display: block; }
+
+  :global(html[data-season="monthly"][data-seattle-date]) .banner .landscape {
+    position: relative;
+    isolation: isolate;
+    background: none;
+    color: #182e45;
+    --verse: #30465c;
+    min-height: 0;
+    padding: 18px 6% 31%;
+  }
+  :global(html[data-season="monthly"][data-theme="dark"]) .banner .landscape {
+    color: #fffaf0;
+    --verse: #ffe0a9;
+  }
+  .monthly::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: -1;
+    background: var(--book-image) center bottom / 100% auto no-repeat,
+      linear-gradient(var(--sky-top), var(--sky-base) 68%);
+  }
+  @container (min-width: 490px) {
+    :global(html[data-season="monthly"][data-seattle-date]) .banner .landscape {
+      padding: 24px 42% 24px 6%;
+      min-height: clamp(206px, 32cqw, 280px);
+      align-content: center;
+    }
+    .monthly::before {
+      background: linear-gradient(to right, var(--sky-top) 32%, transparent 58%),
+        var(--book-image) right bottom / 73% auto no-repeat,
+        linear-gradient(var(--sky-top), var(--sky-base) calc(100% - 21.9cqw));
     }
   }
 }

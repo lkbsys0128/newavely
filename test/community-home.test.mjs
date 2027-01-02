@@ -222,7 +222,8 @@ test("member home puts linked news directly below the bulletin and before events
   assert.equal(january('a[href="/bulletin"]').attr("data-month"), "01");
   assert.equal(newYear("header time").length, 1);
   assert.deepEqual(dateParts(newYear), ["01.01", "1월 1일", "금요일"]);
-  assert.deepEqual(newYear("h1").nextAll().find("span").map((_, el) => newYear(el).text()).get(),
+  assert.equal(newYear("h1").nextAll("[data-month]").find("span").length, 10);
+  assert.deepEqual(newYear("h1").nextAll(":not([data-month])").find("span").map((_, el) => newYear(el).text()).get(),
     ["누가복음 2장 11절", "마태복음 28장 6절", "사무엘상 7장 12절", "이사야 43장 19절"]);
   assert.equal(newYear("h1 time").attr("datetime"), "2027-01-01");
   assert.equal(home('a[href="/bulletin"] time').attr("datetime"), "2026-12-27");
