@@ -52,7 +52,8 @@ async function github(path, method = "GET", data) {
 async function waitForDeployment(sha, api, sleep) {
   for (let attempt = 0; attempt < 36; attempt++) {
     const statuses = await api(`commits/${sha}/statuses`);
-    const status = statuses.find(s => s.context === "Vercel" && s.creator?.login === "vercel[bot]"
+    const status = statuses.find(s => (s.context === "Vercel" || s.context === "Vercel \u2013 newavehub")
+      && s.creator?.login === "vercel[bot]"
       && s.target_url?.startsWith("https://vercel.com/newave-hub/newavehub/"));
     if (status?.state === "success") return;
     if (status && status.state !== "pending") throw new Error(`Vercel failed for ${sha}`);
