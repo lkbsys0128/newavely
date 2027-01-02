@@ -68,7 +68,7 @@ const guestShortcuts = [
   ["/prayer", navMessageKeys["/prayer"], "mxPrayerTab", BookOpen],
   ["/bulletin#calendar", "mxCalendar", "bulletinCalendarTab", CalendarDays],
   ["/bulletin#news", "mxNews", "homeNewsShort", Bell],
-  ["/links", navMessageKeys["/links"], "links", Link2],
+  ["/links", navMessageKeys["/links"], navMessageKeys["/links"], Link2],
 ] as const;
 
 export function HomeScreenInstallGuide() {

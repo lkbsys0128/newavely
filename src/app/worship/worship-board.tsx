@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check, Undo2, FolderOpen, ChevronDown, ChevronLeft, ChevronRight, Clock3, Music2, Megaphone, Presentation, GalleryHorizontalEnd, Newspaper, ListMusic, RefreshCw, ExternalLink, CloudDownload, ScanSearch } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
+import { worshipTeamPrepLabel } from "@/lib/navigation-labels";
 import { isSunday, labels, recentSteps, shiftWeek, stateLabels, steps,
   type Step, type Task, type Update, type Week } from "@/lib/weekly-worship";
 import { adsConfirmed, materialLabel, needsReview, sheetErrorLabel, type Notice } from "@/lib/worship-materials";
@@ -421,7 +422,7 @@ export function WorshipBoard({ initial, current, tips, roster, teamRoster, praye
       {availableTeams.map(id => <option key={id} value={id}>{t(worshipTeams[id].title)}</option>)}
     </select>
   </label>;
-  const heading = team ? worshipTeams[team].title : task ? (task === "script" ? "wwScriptText" : labels[task][0]) : "wwOverview";
+  const heading = team ? worshipTeamPrepLabel(t, worshipTeams[team].title) : t(task ? (task === "script" ? "wwScriptText" : labels[task][0]) : "wwOverview");
   const localEdit = hostPage ? scriptEditor && isCurrent : team ? shownTasks.some(assigned) : task ? assigned(task) : !!week.editableSteps?.length;
   const teamNames = team && !task && teamRoster !== undefined && <MinistryTeamRoster names={teamRoster} />;
   const helpEditable = team === "music" ? canEditSetlist : localEdit || (editor && (!hostPage || isCurrent));
@@ -438,7 +439,7 @@ export function WorshipBoard({ initial, current, tips, roster, teamRoster, praye
       </nav>}
       <div data-help-row className={css.workspaceHeader}>
         <div className={teamMasthead ? css.teamTitle : dashboard ? css.overviewTitle : undefined}>
-          <h1>{t(heading)}<TitleHelp /></h1>
+          <h1>{heading}<TitleHelp /></h1>
           {dashboard && <WorshipProgressShare day={day} />}
           {team && !teamMasthead && <p>{t(worshipTeams[team].description)}</p>}
         </div>

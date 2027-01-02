@@ -97,6 +97,8 @@ async function checkBulletinCalendarKeyboard(page) {
 
 async function checkReader(page, mobile) {
   await visit(page, "/", guest);
+  const links = page.locator('.mx-guest-shortcuts a[href="/links"]:visible');
+  assert.equal((await links.innerText()).trim(), mobile ? "공동체 링크" : "Community links");
   // Streamed markup may include a hidden copy. Still require exactly one visible shortcut.
   await page.locator('.mx-guest-shortcuts a[href="/bulletin#news"]:visible').click();
   await atBulletin(page, "#news", tabs + ':nth-child(2)[aria-pressed=true]');
@@ -1770,6 +1772,7 @@ async function checkCompactEnglish(page) {
   // Restore the seasonal fixture for setlist controls above the waterfront.
   await page.clock.setFixedTime(new Date("2026-12-31T12:00:00Z"));
   await visit(page, "/worship/preview?team=music&view=team", "#worship-music-heading");
+  await page.getByRole("heading", { name: "Worship team prep", exact: true }).waitFor();
   await page.getByRole("button", { name: /Edit confirmed setlist/ }).click();
   await page.locator(".christmas-foreground").waitFor();
   await checkLabel(page.getByRole("combobox", { name: "Song of Response", exact: true }));
@@ -1820,6 +1823,7 @@ async function checkCompactHome(page) {
 async function checkWorshipMaterialDownloads(page, mobile) {
   const response = await page.goto(base + "/worship/preview?ready=1&team=service&first=1");
   assert.equal(response.status(), 200);
+  await page.getByRole("heading", { name: mobile ? "예배운영팀 준비" : "Service team prep", exact: true }).waitFor();
   const hub = page.locator("#worship-material-files");
   await hub.waitFor();
   const headings = await hub.locator("h3").allTextContents();

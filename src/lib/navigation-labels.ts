@@ -21,3 +21,7 @@ export const navMessageKeys: Record<string, MessageKey> = {
 export function navItemMessageKey(item: { href: string; messageKey?: MessageKey }): MessageKey | undefined {
   return item.messageKey ?? navMessageKeys[item.href];
 }
+
+export function worshipTeamPrepLabel(t: (key: MessageKey) => string, teamTitle: MessageKey) {
+  return t("wwTeamPrepLink").replace("{team}", t(teamTitle));
+}

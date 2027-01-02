@@ -11,7 +11,7 @@ import {
 import { getActiveNavHref, getRoleNavGroups, groupNavItems, visibleWorshipTeams, type NavItem } from "@/lib/navigation";
 import { useLanguage } from "@/components/language-provider";
 import type { Role } from "@/lib/rbac";
-import { navItemMessageKey, navMessageKeys } from "@/lib/navigation-labels";
+import { navItemMessageKey, navMessageKeys, worshipTeamPrepLabel } from "@/lib/navigation-labels";
 import { labels } from "@/lib/weekly-worship";
 import { cueHref, ministryTeamHref, tasksForWorshipView, worshipTaskView, worshipHref, worshipTeamHomeHref, worshipTeamForPath, worshipTeams, type WorshipTeam } from "@/lib/worship-workspaces";
 
@@ -87,7 +87,7 @@ export function NavigationLocation({ items }: { items: readonly NavItem[] }) {
   const key = item && navItemMessageKey(item);
   const task = params.get("task");
   const parent = team
-    ? (pathname === ministryTeamHref(team) ? t(worshipTeams[team].title) : t("wwTeamPrepLink").replace("{team}", t(worshipTeams[team].title)))
+    ? (pathname === ministryTeamHref(team) ? t(worshipTeams[team].title) : worshipTeamPrepLabel(t, worshipTeams[team].title))
     : activeHref === "/worship" && (pathname !== "/worship" || task) ? t("wwWeeklyPrep")
     : key ? t(key) : item?.label ?? "";
   const detail = pathname.startsWith("/members/") ? t("uiMemberDetail")
@@ -163,8 +163,8 @@ function NavigationList({ items, onNavigate, date, task, role }: NavProps & { da
   function renderTeamLink(team: WorshipTeam, destination: "prep" | "page") {
     const Icon = teamIcons[team];
     const prep = destination === "prep";
-    const teamTitle = t(worshipTeams[team].title);
-    const title = prep ? t("wwTeamPrepLink").replace("{team}", teamTitle) : teamTitle;
+    const teamTitle = worshipTeams[team].title;
+    const title = prep ? worshipTeamPrepLabel(t, teamTitle) : t(teamTitle);
     const href = prep ? worshipTeamHomeHref(team, worshipDay) : ministryTeamHref(team, worshipDay);
     const current = prep ? activeTeam === team : !activeTeam && pathname === ministryTeamHref(team);
     return (
