@@ -68,10 +68,13 @@ test("retries accept only identical bytes at immutable revision paths", async ()
       assert.equal(name, "sermon-originals"); return storage;
     } } }) },
   } })("src/lib/sermon-originals.ts");
-  await archiveOriginals(files[0], { manuscript: file, group: file });
+  const stored = [];
+  await archiveOriginals(files[0], { manuscript: file, group: file }, kind => stored.push(kind));
+  assert.deepEqual(stored, ["manuscript", "group"]);
   assert.deepEqual(paths, ["test/1/manuscript.pdf", "test/1/group.pdf"]);
   existing = new File(["%PDF-xxxx"], "sample.pdf");
-  await assert.rejects(archiveOriginals(files[1], { group: file }), /duplicate/);
+  await assert.rejects(archiveOriginals(files[1], { group: file }, kind => stored.push(kind)), /duplicate/);
+  assert.equal(stored.length, 2);
 });
 
 test("later attachments require the saved source content, role and date", () => {
@@ -85,4 +88,47 @@ test("later attachments require the saved source content, role and date", () => 
   assert.equal(matchesSermonOriginal(data,"20270110.pdf",guide,"group"),false);
   assert.equal(matchesSermonOriginal(data,"20270103.pdf",guide.replace("해설","다른 내용"),"group"),false);
   assert.equal(matchesSermonOriginal(data,"20270103.pdf",manuscript + "변경","manuscript"),false);
+});
+
+test("editor library reads only ready PDF availability once and matches each current version", async () => {
+  const sermons = [
+    { id: "test", version: 1, state: "ready" },
+    { id: "old", version: 2, state: "ready" },
+    { id: "draft", version: 1, state: "draft" },
+  ];
+  let requests = 0, failed = false;
+  const page = appModuleLoader({ mocks: {
+    "@/lib/supabase/request-auth": { getRequestAuth: () => ({ user: { id: "writer" }, supabase: {
+      rpc(name) {
+        assert.equal(name, "list_sermon_pdfs"); requests++;
+        return { select(fields) {
+          assert.equal(fields, "id,version,kind");
+          return { in(field, ids) {
+            assert.equal(field, "id");
+            assert.deepEqual(ids, ["test", "old"]);
+            return failed ? { error: { message: "offline" } } :
+              { data: [...files, { ...files[0], id: "old" }, { ...files[0], id: "draft" }] };
+          } };
+        } };
+      },
+    } }) },
+    "@/lib/supabase/current-member-row": { getRenderMemberRow: () => ({ data: { role: "member", status: "active" } }) },
+    "@/lib/supabase/individual-access": { renderAccess: () => ["sermons"] },
+    "@/components/sermon-manager": { SermonManager: "editor" },
+    "@/components/sermon-downloads": {},
+    "./actions": { listSermons: async () => ({ sermons, error: false }) },
+  } })("src/app/sermons/page.tsx").default;
+  const render = async () => (await page({ searchParams: Promise.resolve({}) })).props.children.props;
+  const view = await render();
+  assert.equal(requests, 1);
+  assert.deepEqual(view.initial[0].originals, ["manuscript", "group"]);
+  assert.deepEqual(view.initial[1].originals, []);
+  assert.equal(view.initial[2].originals, undefined);
+  failed = true;
+  const error = await render();
+  assert.equal(error.pdfLoadError, true);
+  assert.equal(error.initial[0].originals, undefined);
+  sermons.splice(0, 2);
+  await render();
+  assert.equal(requests, 2);
 });

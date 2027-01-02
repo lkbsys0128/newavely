@@ -34,18 +34,20 @@ export async function downloadOriginal(sermon: Revision, kind: PdfMode, date: st
 
 // Upload directly to the private bucket. Files can exceed the server action body limit.
 // Never overwrite an original. A retry after a partial upload must match byte-for-byte.
-export async function archiveOriginals(sermon: Revision, files: OriginalFiles) {
+export async function archiveOriginals(sermon: Revision, files: OriginalFiles, onStored?: (kind: PdfMode) => void) {
   for (const kind of ["manuscript", "group"] as const) {
     const file = files[kind];
     if (!file) continue;
     const storage = await bucket();
     const path = originalPath(sermon, kind);
     const { error } = await storage.upload(path, file, { contentType: "application/pdf", cacheControl: "0", upsert: false });
-    if (!error) continue;
-    const { data } = await storage.download(path);
-    if (!data || file.size !== data.size) throw error;
-    const existing = new Uint8Array(await data.arrayBuffer());
-    if (!new Uint8Array(await file.arrayBuffer()).every((byte, i) => byte === existing[i])) throw error;
+    if (error) {
+      const { data } = await storage.download(path);
+      if (!data || file.size !== data.size) throw error;
+      const existing = new Uint8Array(await data.arrayBuffer());
+      if (!new Uint8Array(await file.arrayBuffer()).every((byte, i) => byte === existing[i])) throw error;
+    }
+    onStored?.(kind);
   }
 }
 
