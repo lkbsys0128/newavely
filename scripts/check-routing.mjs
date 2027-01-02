@@ -1472,6 +1472,39 @@ async function checkHomeLists(page) {
   assert.equal(await expand.getAttribute("aria-expanded"), "false");
 }
 
+async function checkCalendarWidget(page, lang) {
+  const calendar = page.locator('section[aria-labelledby="home-calendar-title"]');
+  const option = page.locator("#home-options button").filter({ hasText: /^(캘린더|Calendar)$/ });
+  const toggle = async () => {
+    await page.locator('button[aria-controls="home-options"]').click();
+    await option.click();
+    await page.locator("#home-options button").filter({ hasText: /^(완료|Done)$/ }).click();
+  };
+  assert.equal(await calendar.count(), 0);
+  await toggle();
+  await calendar.waitFor();
+  await page.reload();
+  await calendar.waitFor();
+  const next = calendar.getByRole("button", { name: /^(다음 달|Next month)$/ });
+  if (lang === "ko") await next.click();
+  const day = calendar.locator("button[data-event]").filter({ hasText: /^3$/ });
+  await day.click();
+  await calendar.locator('time[datetime="2027-01-03"]').waitFor();
+  assert.match(await calendar.innerText(), /소그룹실|Small group room/);
+  assert.equal(await calendar.getByText(/뉴웨이브 주일 예배|Newave Sunday Worship/).count(), 1);
+  assert.equal(await calendar.locator("a").first().getAttribute("href"), "/calendar?date=2027-01-03#calendar-selected-date");
+  assert.ok(await day.evaluate(el => {
+    const dot = getComputedStyle(el, "::before");
+    return dot.content !== "none" && dot.opacity === "1" && parseFloat(dot.width) > 0;
+  }));
+  await next.click();
+  await calendar.locator('a[href="/calendar?date=2027-02-01#calendar-selected-date"]').first().waitFor();
+  await calendar.getByRole("button", { name: /^(오늘|Today)$/ }).click();
+  await calendar.locator('button[aria-current="date"][aria-pressed="true"]').waitFor();
+  await toggle();
+  await calendar.waitFor({ state: "detached" });
+}
+
 async function checkUpcomingDay(page, lang) {
   const path = "/design-preview?view=member-home";
   const href = "/calendar?date=2027-01-03#calendar-selected-date";
@@ -1908,6 +1941,7 @@ await withRoutingServer(async () => {
         }
         await checkHomeGreeting(page, mobile);
         await checkHomeLists(page);
+        await checkCalendarWidget(page, lang);
         await checkUpcomingDay(page, lang);
         await checkAttendanceHomeWidget(page);
         await checkGuestLandscapeHelp(page);

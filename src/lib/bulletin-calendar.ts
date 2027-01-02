@@ -1,5 +1,6 @@
 import type { BulletinContent, BulletinRow } from "./bulletin-content";
 
+export const sundayWorshipTime = "14:00";
 const dayMs = 86400000;
 const weekdays = "일월화수목금토";
 export function calendarDate(year: number, month: number, day: number) {

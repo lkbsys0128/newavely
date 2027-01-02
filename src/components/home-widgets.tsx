@@ -17,6 +17,7 @@ import styles from "./community-home.module.css";
 const optional = {
   recommendation: "homeRecommendation",
   attendance: "attendance",
+  calendar: "calendar",
   agenda: "communityHomeUpcoming",
   birthdays: "dashboardBirthdaysTitle",
   shortcuts: "navQuickLinks",
@@ -27,7 +28,7 @@ type Preferences = Partial<Record<WidgetId, boolean>>;
 const widgetIcons = {
   recommendation: Compass,
   prayerRotation: HandHeart, qtRotation: BookOpen,
-  attendance: ClipboardCheck, agenda: CalendarDays, birthdays: CakeSlice, shortcuts: LayoutGrid, notes: MessageCircle,
+  attendance: ClipboardCheck, calendar: CalendarDays, agenda: CalendarDays, birthdays: CakeSlice, shortcuts: LayoutGrid, notes: MessageCircle,
   music: Music2, service: Presentation, welcome: HandHeart, groups: UsersRound, admin: ClipboardList,
 };
 
@@ -111,7 +112,7 @@ export function WidgetSettings({ open, setOpen, rotations, visible, teams, atten
       </div>
       <p><LockKeyhole size={14} aria-hidden />{t("homePinned")}: {t("editionLatest")} · {t("communityHomeAnnouncements")}</p>
       <div className={styles.options}>
-        {Object.entries(optional).filter(([id]) => id !== "attendance" || attendance).map(([id, label]) => option(id as keyof typeof optional, t(label)))}
+        {Object.entries(optional).filter(([id]) => id !== "attendance" || attendance).map(([id, label]) => option(id as keyof typeof optional, t(label), id !== "calendar"))}
       </div>
       {rotations && rotations.lists.length > 0 && <>
         <h3>{t("mxRotations")}</h3>

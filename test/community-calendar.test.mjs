@@ -25,7 +25,8 @@ test("a published announcement edit refreshes a single linked event in the calen
  const linked = { ...row("linked", "MT", ""), body: "1월 8-9일 MT가 진행됩니다.", person: "빌딩 2",
    schedule: { date: "2027-01-08", time: "", allDay: true, sourceId: "notice" } };
  const value = { ...snapshot([linked]), event_date: "2026-12-27" };
- const { schedule: _schedule, ...notice } = row("notice", title);
+ const notice = row("notice", title);
+ delete notice.schedule;
  value.content.sections[1].rows = [{ ...notice, body, en: { title: { source: title, value: "Newave retreat" } } }];
  const unchanged = JSON.stringify(value);
  const source = publicBulletinCalendarSource(value);
@@ -100,7 +101,12 @@ test("agenda links use their own date, with no private fields in links or extra 
       const link = links.eq(index);
       assert.equal(link.attr("href"), `/calendar?date=${date}#calendar-selected-date`);
       assert.equal(link.find("time").attr("datetime"), date);
-      assert.ok(link.attr("aria-label").includes(translate(locale, "communityHomeOpenDate")));
+      const fullDate = new Date(date).toLocaleDateString(locale, { dateStyle: "full", timeZone: "UTC" });
+      assert.equal(link.closest("[aria-labelledby]").length, 0);
+      assert.equal(link.attr("aria-label"), undefined);
+      assert.equal(link.find("time .visually-hidden").text(), fullDate);
+      assert.equal(link.find('time > [aria-hidden="true"]').length, 2);
+      assert.equal($(`[id="${link.attr("aria-describedby")}"]`).text(), translate(locale, "communityHomeOpenDate"));
     });
     assert.deepEqual(shares.map(s => s.link), [
       "https://example.org/calendar?date=2027-01-03#calendar-selected-date", "https://example.org/bulletin",
