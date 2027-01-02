@@ -172,6 +172,20 @@ async function openPrayerPostcard(page) {
 
 async function checkNamedContent(page, path, issues) {
   const view = new URL(path, base).searchParams.get("view");
+  if (view === "member-home" || view === "sermons") {
+    const home = view === "member-home";
+    const selector = home ? "main h1 time" : "main li time";
+    const dates = page.locator(selector);
+    await dates.first().waitFor();
+    for (const date of await dates.all()) {
+      const expected = await date.evaluate((el, dateStyle) => new Date(el.dateTime).toLocaleDateString(
+        document.documentElement.lang, { dateStyle, timeZone: "UTC" }), home ? "full" : "long");
+      if (await date.getAttribute("aria-label") !== null || await date.ariaSnapshot() !== "- time: " + expected) {
+        issues.push(["date-text", 1, selector, "Expose one localized date without an extra label"]);
+      }
+    }
+    return;
+  }
   const links = view === "public-links";
   if (!links && !["bulletin-december", "bulletin-calendar", "member-bulletin"].includes(view)) return;
   const selector = links ? "#link-list" : ".web-bulletin-standing";
@@ -623,7 +637,7 @@ async function checkMobileActions(browser) {
     const help = page.locator('button[aria-controls="page-help"]:visible:enabled');
     await checkTarget(help, view + " help", inset);
     const aligned = await help.evaluate(button => {
-      const heading = button.closest("main h1");
+      const heading = button.matches("main h1 + button") ? button.previousElementSibling : button.closest("main h1");
       if (!heading || button.textContent.trim() || !button.getAttribute("aria-label")) return false;
       const row = heading.closest("[data-help-row], .collection-heading, .topbar, .reader-title-bar, .prayer-heading")
         ?? heading.closest("header") ?? heading;
@@ -802,7 +816,7 @@ try {
       if (!response?.ok() || page.url() !== base + path) throw new Error("Fixture not available: " + label);
       await page.locator('html[data-theme="' + theme + '"] main').first().waitFor({ state: "visible" });
       // The server-rendered title is visible before its client controls are ready.
-      const titleHelp = page.locator('main h1 button[aria-controls="page-help"]');
+      const titleHelp = page.locator('main :is(h1 button, h1 + button)[aria-controls="page-help"]');
       if (await titleHelp.count()) await titleHelp.and(page.locator(":enabled")).first().waitFor({ state: "attached" });
       if (path.startsWith("/design-preview?view=new-family&state=registered-")) {
         await page.locator(".new-family-open-applicant").first().click();

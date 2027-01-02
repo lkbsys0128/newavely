@@ -72,6 +72,45 @@ test("unsafe links invalidate the public projection and missing sources preserve
  assert.equal(mergeCommunityCalendarEvents([manual("공동체 모임")],null,"2026-12-01").length,1);
 });
 
+test("agenda links use their own date, with no private fields in links or extra sharing actions", () => {
+  let locale = "ko";
+  const shares = [];
+  const app = appModuleLoader({ mocks: {
+    "./language-provider": { useLanguage: () => ({ locale, t: key => translate(locale, key) }) },
+    "@/components/prayer-share": { PageShare: props => {
+      shares.push({ link: props.buildLink("https://example.org"), description: props.description, text: props.text });
+      return null;
+    } },
+  } });
+  const { translate } = app("src/lib/i18n.ts");
+  const { CalendarMonthAgenda } = app("src/components/calendar-workspace.tsx");
+  const entry = { id: "internal", dateKey: "2027-01-03", type: "custom", title: "Meeting", time: "14:00",
+    meta: "", description: "Private details", href: "/attendance?eventId=private" };
+  const events = new Map([
+    [entry.dateKey, [entry, { ...entry, id: "birthday", type: "birthday", title: "Private name" }]],
+    ["2027-01-10", [{ ...entry, dateKey: "2027-01-10", id: "public", bulletin: true },
+      { ...entry, dateKey: "2027-01-10", id: "planned", type: "worship", isPlanned: true }]],
+  ]);
+  for (locale of ["ko", "en"]) {
+    shares.length = 0;
+    const $ = load(renderToStaticMarkup(createElement(CalendarMonthAgenda, { events, renderActions: () => null })));
+    const links = $("h3 a");
+    assert.equal(links.length, 2);
+    [...events.keys()].forEach((date, index) => {
+      const link = links.eq(index);
+      assert.equal(link.attr("href"), `/calendar?date=${date}#calendar-selected-date`);
+      assert.equal(link.find("time").attr("datetime"), date);
+      assert.ok(link.attr("aria-label").includes(translate(locale, "communityHomeOpenDate")));
+    });
+    assert.deepEqual(shares.map(s => s.link), [
+      "https://example.org/calendar?date=2027-01-03#calendar-selected-date", "https://example.org/bulletin",
+    ]);
+    assert.ok(shares[0].description.includes(translate(locale, "shareInternalLink")));
+    assert.equal(shares[0].text, "Meeting\n2027-01-03\n14:00");
+    assert.doesNotMatch(JSON.stringify(shares), /private|eventId|attendance/i);
+  }
+});
+
 test("every Sunday in the day and month agendas uses Newave's Seattle time without duplicate services", () => {
   let locale = "ko";
   const language = { useLanguage: () => ({ locale, t: key => translate(locale, key) }) };

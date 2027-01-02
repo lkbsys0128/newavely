@@ -41,7 +41,7 @@ function subscribeToSeattleDate(onChange: () => void) {
 }
 
 export function CommunityHome({
-  today: initialDate, edition, editionState, recommendationSource, events, announcements, notes, birthdays, showCommunity, widgets, prayerReader, challengeActor, challengeProgress, challengeDemo, bulletinHref = "/bulletin", previewContext, yearEndPhotoEnabled = false,
+  today: initialDate, edition, editionState, recommendationSource, events, announcements, notes, birthdays, showCommunity, roomEnabled, widgets, prayerReader, challengeActor, challengeProgress, challengeDemo, bulletinHref = "/bulletin", previewContext, yearEndPhotoEnabled = false,
 }: {
   widgets: HomeWidgets;
   previewContext?: ReactNode;
@@ -60,6 +60,7 @@ export function CommunityHome({
   notes: MemberStatusMessage[] | null;
   birthdays: DashboardBirthdayList | null;
   showCommunity: boolean;
+  roomEnabled?: boolean;
 }) {
   const { t, locale } = useLanguage();
   const [allEvents, setAllEvents] = usePageDisclosure("events", true);
@@ -103,14 +104,17 @@ export function CommunityHome({
       {previewContext}
       <header className={styles.heading}>
         <SeasonalGreeting>
-          <h1>
-            <time dateTime={today} aria-label={todayLabel}>
-              <span className={styles.numeric}>{today.slice(5).replace("-", ".")}</span>
-              <span className={styles.localized}>{shortDate(today)}</span>
-              <span className={styles.weekday}>{todayWeekday}</span>
-            </time>
+          <div className={styles.dateRow}>
+            <h1>
+              <time dateTime={today}>
+                <span className="visually-hidden">{todayLabel}</span>
+                <span aria-hidden="true" className={styles.numeric}>{today.slice(5).replace("-", ".")}</span>
+                <span aria-hidden="true" className={styles.localized}>{shortDate(today)}</span>
+                <span aria-hidden="true" className={styles.weekday}>{todayWeekday}</span>
+              </time>
+            </h1>
             <TitleHelp />
-          </h1>
+          </div>
         </SeasonalGreeting>
         <WidgetSettings {...settings} />
       </header>
@@ -130,7 +134,7 @@ export function CommunityHome({
               <small>{t(edition ? "communityHomeContents" : "communityHomeReadBulletin")}</small>
             </Link>
           </div>
-          {showPostcard && <DailyPostcard today={today} actor={challengeActor} challengeDemo={challengeDemo}
+          {showPostcard && <DailyPostcard today={today} actor={challengeActor} challengeDemo={challengeDemo} roomEnabled={roomEnabled}
             initialProgress={challengeActor && today === initialDate ? challengeProgress : undefined}
             prayerReader={showCommunity && today === initialDate ? prayerReader : undefined}>
             {recommendation && <HomeRecommendation item={recommendation} />}

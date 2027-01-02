@@ -9,6 +9,10 @@ export default async function WeekPreviewPage({ searchParams }: {
 }) {
   if (process.env.NODE_ENV !== "development" && process.env.VERCEL_ENV !== "preview") notFound();
   const { day, view } = await searchParams;
+  if ((view === "room" || view === "room-scale" || view === "room-card") && process.env.ROLE_LAB_ENABLED !== "true") {
+    const { SampleRoom } = await import("@/components/clay/collection");
+    return <SampleRoom compare={view !== "room"} previewCard={view === "room-card"} />;
+  }
   const index = typeof day === "string" ? ["sun", "mon", "tue", "wed", "thu", "fri", "sat"].indexOf(day) : -1;
   return <WeekPreview initialDay={index < 0 ? 4 : index} prayerDemo={view === "prayer"} treeDemo={view === "tree"} giftDemo={view === "gifts"} />;
 }

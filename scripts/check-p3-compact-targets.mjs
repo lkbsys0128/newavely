@@ -62,6 +62,14 @@ async function compactTargets(browser, viewport, locale, textSize, theme) {
     assert.notEqual(await selected.getAttribute("aria-label"), lastDay, "Calendar keyboard can cross a month");
     assert.ok(await selected.evaluate(el => document.activeElement === el), "Month change keeps calendar keyboard focus");
 
+    await visible(".page-view-tabs button").last().click();
+    const dayLinks = '#calendar-list h3 a[href^="/calendar?date="]';
+    await targets(dayLinks, viewport.width + "px calendar agenda links");
+    const dayLink = visible(dayLinks).first();
+    const expectedDay = await dayLink.locator("time").getAttribute("datetime");
+    await dayLink.click();
+    await page.locator(`#calendar-selected-date:focus time[datetime="${expectedDay}"]`).waitFor();
+
     const song = ".prayer-generation-song-row";
     await open("view=prayer-generation", song);
     await targets(song + " > button", "Song archive and removal");
