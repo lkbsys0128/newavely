@@ -15,7 +15,7 @@ import { WorshipMusicEditor } from "./worship-music-editor";
 import css from "./worship.module.css";
 import styles from "./duties.module.css";
 
-export function DutyReader({ initial: entry, preview }: { initial: DutyView; preview?: boolean }) {
+export function DutyReader({ initial: entry, preview, tips }: { initial: DutyView; tips?: React.ReactNode; preview?: boolean }) {
   const { locale,t } = useLanguage();
   const { task, day } = entry;
   const router = useRouter();
@@ -39,6 +39,7 @@ export function DutyReader({ initial: entry, preview }: { initial: DutyView; pre
       </details>}
     </header>
     {entry.task==="script" ? <section className={css.hostPage}>
+      {tips}
       {entry.published ? <div className={css.finalReader}>
         <div className={css.hostToolbar}><span>{t("mcLive")}</span>
           {preview ? <CopyScript text={entry.published}/> : <PageShare title={t("wwScriptText")} description={t("shareInternal")} text={entry.published} buildLink={origin=>new URL(href(day),origin).href} />}<ScriptReader text={entry.published}/></div>

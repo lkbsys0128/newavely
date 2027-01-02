@@ -161,6 +161,7 @@ const guides = {
     ["담당 주일", "선택한 주일의 진행 상태와 인계 메모를 확인하세요.", "Assigned Sunday", "Check the status and handoff note for your task."],
     ["열람 기간", "배정된 주간에만 업무가 열려요. 변경이 필요하면 관리자에게 문의하세요.", "Access period", "For changes or access outside the assigned weeks, ask an administrator."]),
   script: guide("사회자 대본", "Host script",
+    ["사회자 진행 팁", "이번 주 사회자는 안내 항목을 골라 관리자에게 수정을 요청할 수 있어요.", "Host tips", "This week’s host can select a tip and suggest a change to the admins."],
     ["예배 전", "해당 주일의 공개본을 열고 호명할 이름과 시간, 장소를 확인하세요.", "Before worship", "Open the published script for your Sunday and check names, times and locations."],
     ["전체 화면", "‘전체 화면’을 누르면 본문만 보여요. 본문을 한 번 누르면 닫기 버튼이 나타나요.", "Full screen", "Select Full screen to read just the text. Tap the text to show the close button."]),
   sermon: guide("설교 원문", "Sermon source",

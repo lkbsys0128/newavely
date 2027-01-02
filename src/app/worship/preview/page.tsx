@@ -11,6 +11,7 @@ import { notFound } from "next/navigation";
 import { isSunday, shiftWeek, steps, type Progress, type Step, type Task, type Week } from "@/lib/weekly-worship";
 import { parseWorshipTask, parseWorshipTeam, worshipHref, type WorshipPreviewParams } from "@/lib/worship-workspaces";
 import type { Notice } from "@/lib/worship-materials";
+import { McTips } from "../mc-tips";
 import { DutyReader } from "../duty-reader";
 import { WorshipBoard } from "../worship-board";
 import { SharedWorshipDashboard } from "../shared-worship-dashboard";
@@ -210,9 +211,21 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
       slides:scoped==="music" ? undefined : {sermonSlides:ready,adSlides:ready},script:!scoped && ready,
     }} /></main>;
   }
+  const manager = !params.view || params.view === "admin";
+  const tips = task === "script" && day === current ? <McTips day={day} preview initial={{
+    manager, host:params.view==="host", revision:1, items:[
+  {"title": "예배 전 · 19번 마이크", "body": "별도 안내가 없으면 19번을 써 주세요. 미리 마이크 하단 스위치를 켜고 배터리가 절반 이하면 교체한 뒤 음향 테스트를 마쳐 주세요. 교체가 어려우면 찬양팀이나 예배운영팀에 물어보세요."},
+  {"title": "시작 1분 전 · 무대에 오르기", "body": "타이머가 1분 남으면 찬양팀과 함께 무대에 올라 대기해 주세요. 오프닝 영상이 끝나고 조명이 켜지면 마이크를 켜고 바로 인사를 시작하세요."},
+  {"title": "첫인사 · 성도들과 눈 맞추기", "body": "첫인사는 가급적 성도들과 눈을 맞추며 건네 주세요. 광고를 읽을 때도 틈틈이 고개를 들어 성도들을 바라봐 주세요."},
+  {"title": "말하는 속도 · 천천히 또렷하게", "body": "발음이 뭉개지지 않도록 평소보다 조금 천천히 말해 주세요. 예배 전에 대본을 소리 내어 읽으며 연습해 보세요."},
+  {"title": "광고 사이 · 3~5초 쉬기", "body": "성도들이 내용을 충분히 이해할 수 있도록 광고 하나를 마칠 때마다 3~5초 쉬어 주세요."}
+],
+    requests: manager ? [{ id:"sample", sunday:day, topic:"예배 전 · 19번 마이크", author:"김예시",
+      message:"여분의 배터리를 어디에서 받는지도 알려주세요.", resolved:false }] : [],
+  }} /> : null;
   if (params.view==="host" && task==="script") {
     const {text}=draftFromAnnouncements(notices,{...hostFields(day,week.sermonInfo),source:"sample"},"all","",true);
-    return <main className="main-content"><PreviewContext worship /><DutyReader preview initial={{task, day, assigned:[current],
+    return <main className="main-content"><PreviewContext worship /><DutyReader tips={tips} preview initial={{task, day, assigned:[current],
       history:[shiftWeek(current,-1),shiftWeek(current,-2)], published:params.pending==="1"?null:text}} /></main>;
   }
   // Exercise the same validation and fallback paths with fictitious data only.
@@ -251,7 +264,7 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
     })),
   } : undefined;
   return <main className="main-content"><PreviewContext worship />
-    <WorshipBoard key={`${day}:${team ?? ""}:${task ?? ""}`} initial={week} current={current}
+    <WorshipBoard key={`${day}:${team ?? ""}:${task ?? ""}`} initial={week} current={current} tips={tips}
       team={team} task={task} musicPlan={musicPlan} songExports={songExports} previewSongs={songExports ? exampleSongs : undefined}
       prayer={week.canBulletin ? { initial: { name: params.draft === "1" ? "" : rosterPrayer ? "김예시" : "이하람", rotation: "" }, canPublish: !!week.canManageOpening } : undefined}
       preview={notices} previewParams={previewParams} scriptSample={scriptSample ?? undefined}
