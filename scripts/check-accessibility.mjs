@@ -250,6 +250,38 @@ async function openPostcardStarter(page, theme) {
   })) throw new Error("The starter focus ring must use the readable ink on the postcard");
 }
 
+async function checkLabelSpacing(page) {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.context().addCookies([
+    { url: base, name: "newavely-locale", value: "ko" },
+    { url: base, name: "newavely-text-size", value: "largest" },
+  ]);
+  for (const [path, selector, inset] of [
+    ["/design-preview?view=prayer-reader", ".prayer-worship-list .web-bulletin-sequence", 0],
+    ["/week-preview?view=gifts", "button[data-gift] > span", 9],
+    ["/worship/preview?view=shared&first=1", "main time[datetime]", 9],
+  ]) {
+    await page.goto(base + path);
+    const labels = page.locator(selector);
+    await labels.first().waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    const clipped = await labels.evaluateAll((nodes, padding) => nodes.filter(node => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const text = range.getBoundingClientRect();
+      const box = (node.closest("button") ?? node).getBoundingClientRect();
+      return text.height > parseFloat(getComputedStyle(node).lineHeight) + 1 ||
+        text.left < box.left + padding - 0.5 || text.right > box.right - padding + 0.5 ||
+        box.left < 0 || box.right > document.documentElement.clientWidth;
+    }).map(node => node.textContent), inset);
+    if (clipped.length) throw new Error(path + " wrapped or crowded labels: " + clipped.join(", "));
+  }
+  await page.goto(base + "/design-preview?view=prayer-generation");
+  const gap = await page.locator("#prayer-generation-title").evaluate(title =>
+    title.getBoundingClientRect().top - title.closest("section").getBoundingClientRect().top);
+  if (gap < 12) throw new Error("Prayer song heading too close to the divider");
+}
+
 async function checkLargeTextLayout(browser) {
   const page = await browser.newPage({ colorScheme: theme, reducedMotion: "reduce" });
   await setAuditTheme(page);
@@ -435,6 +467,7 @@ async function checkLargeTextLayout(browser) {
     if (!fits) throw new Error("Empty search must fit above the mobile landscape and navigation without scrolling");
     await search.fill("");
     await page.locator("#member-list tbody tr").first().waitFor();
+    await checkLabelSpacing(page);
   } finally {
     await page.close();
   }
