@@ -1489,6 +1489,41 @@ async function checkCompactHome(page) {
   await page.keyboard.press("Escape");
 }
 
+async function checkWorshipMaterialDownloads(page, mobile) {
+  const response = await page.goto(base + "/worship/preview?ready=1&team=service&first=1");
+  assert.equal(response.status(), 200);
+  const hub = page.locator("#worship-material-files");
+  await hub.waitFor();
+  const headings = await hub.locator("h3").allTextContents();
+  assert.deepEqual(headings, mobile
+    ? ["설교 자료", "찬양 텍스트", "광고 슬라이드", "광고 영상"]
+    : ["Sermon materials", "Worship lyrics", "Announcement slides", "Announcement video"]);
+  const details = hub.locator("#worship-song-files details");
+  const summary = details.locator("summary");
+  const zip = hub.locator("#worship-song-files header button");
+  assert.ok(await zip.isVisible());
+  assert.equal(await details.getAttribute("open"), null);
+  await page.evaluate(() => document.fonts.ready);
+  const layout = await hub.evaluate(el => {
+    const prep = [...el.parentElement.children].find(child => child !== el &&
+      child.tagName === "SECTION" && child.querySelector("h2"));
+    const a = el.getBoundingClientRect();
+    const b = prep.getBoundingClientRect();
+    return { widthFits: document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1,
+      target: el.querySelector("summary").getBoundingClientRect().height,
+      above: a.bottom <= b.top + 1, alongside: a.left > b.right };
+  });
+  assert.ok(layout.widthFits, "Material hub must fit viewport");
+  assert.ok(layout.target >= 44, "Disclosure must have a 44px touch target");
+  assert.ok(mobile ? layout.above : layout.alongside, "Material hub must precede tasks on mobile and sit alongside on desktop");
+  await summary.click();
+  assert.notEqual(await details.getAttribute("open"), null);
+  assert.equal(await details.locator("ol li").count(), 5);
+  await summary.click();
+  assert.equal(await details.getAttribute("open"), null);
+  console.log("Service material downloads passed:", page.viewportSize().width, mobile ? "ko" : "en");
+}
+
 async function checkGuestLandscapeHelp(page) {
   await page.clock.setFixedTime(new Date("2027-12-31T12:00:00Z"));
   const help = page.locator('.mx-guest-title button[aria-controls="page-help"]:enabled');
@@ -1551,6 +1586,7 @@ await withRoutingServer(async () => {
         await checkWorkspaceTabs(page);
         await checkGraduationDraft(page);
         await checkSharedWorshipPreview(page, mobile);
+        await checkWorshipMaterialDownloads(page, mobile);
         await checkMyCues(page);
         await checkCueDraftPreview(page, mobile);
         await checkSavedRosterProposal(page, mobile);

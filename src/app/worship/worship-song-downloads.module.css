@@ -72,3 +72,16 @@
 @media (max-width: 880px) {
   .section[data-embedded] button.download { margin-inline-end: 0; }
 }
+
+/* Keep all four material categories in view while preserving individual TXT. */
+.songDetails { margin-top: 8px; }
+.songDetails summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-height: 44px; padding: 8px 12px; font-size: .875rem; font-weight: var(--font-weight-ui);
+  color: var(--ink); border-radius: var(--radius-control); cursor: pointer; list-style: none;
+}
+.songDetails summary::-webkit-details-marker { display: none; }
+.songDetails summary svg { flex: none; color: var(--muted); }
+.songDetails[open] summary svg { transform: rotate(180deg); }
+.songDetails summary:hover { background: var(--interaction-hover); }
+.songDetails summary:focus-visible { outline: 2px solid var(--interaction-border); outline-offset: 2px; }

@@ -30,3 +30,10 @@ test("video is a gated export action, not an invented downloadable file", () => 
   assert.match(studio, /id="pre-service-video-heading"/);
   assert.match(studio, /locked \|\| !approved \|\| checked !== slides.length/);
 });
+
+test("embedded song list is a separate disclosure, with ZIP accessible outside it", () => {
+  const song = read("src/app/worship/worship-song-downloads.tsx");
+  assert.match(song, /<details className=\{css.songDetails\}>/);
+  assert.match(song, /worshipMaterialIndividualSongs/);
+  assert.ok(song.indexOf("onClick={downloadAll}") < song.indexOf("<details className={css.songDetails}>"));
+});
