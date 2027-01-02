@@ -303,6 +303,7 @@ dialog.reader {
 
 .dashboard { max-width: var(--content-width); }
 .workspaceHeader { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; }
+.overviewTitle { display: flex; flex: 1 1 auto; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 .workspaceHeader h1 { margin: 0; font-size: var(--page-title-size); line-height: 1.25; font-weight: var(--font-weight-ui); }
 .workspaceHeader p { margin: 4px 0 0; color: var(--secondary-ink); font-size: .875rem; }
 .date {

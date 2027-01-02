@@ -23,6 +23,7 @@ import { cueHref, ministryTeamHref, tasksForWorshipView, worshipHref, worshipSer
   type WorshipPreviewParams, type WorshipTeam, type WorshipView } from "@/lib/worship-workspaces";
 import { WorshipTaskStatusForm } from "./worship-task-status-form";
 import { TaskSegments, TaskStatus } from "./task-progress";
+import { WorshipProgressShare } from "./worship-progress-share";
 import { WorshipOverview, WorshipTeamShortcuts } from "./worship-overview";
 import { readWorshipTeamWeek, refreshWorshipWeek, setNextWorshipOpen, worshipAction } from "./actions";
 import { publicationIssue, type ScriptPosition } from "@/lib/worship-mc";
@@ -422,8 +423,9 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
         {teamMasthead && teamPicker}
       </nav>}
       <div data-help-row className={css.workspaceHeader}>
-        <div className={teamMasthead ? css.teamTitle : undefined}>
+        <div className={teamMasthead ? css.teamTitle : dashboard ? css.overviewTitle : undefined}>
           <h1>{t(heading)}<TitleHelp /></h1>
+          {dashboard && <WorshipProgressShare day={day} />}
           {team && !teamMasthead && <p>{t(worshipTeams[team].description)}</p>}
         </div>
         <div className={css.date}>

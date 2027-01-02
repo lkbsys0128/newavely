@@ -4,6 +4,7 @@ import { LocalizedText } from "@/components/language-provider";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { isSunday, labels, states, stateLabels, steps, type Step, type Progress } from "@/lib/weekly-worship";
 import { cueHref, worshipTeamHomeHref, worshipTeams, type WorshipTeam, type WorshipPreviewParams } from "@/lib/worship-workspaces";
+import { WorshipProgressShare } from "./worship-progress-share";
 import css from "./worship.module.css";
 
 type Dashboard = { day: string; progress: Record<Step, Progress> };
@@ -23,7 +24,10 @@ export function SharedWorshipDashboard({ data, teams, preview }: { data: Dashboa
   const done = steps.filter(key => data.progress[key] === "done").length;
   return <section className={css.board}>
     <div className={css.workspaceHeader}>
-      <h1><LocalizedText id="wwOverview" /></h1>
+      <div className={css.overviewTitle}>
+        <h1><LocalizedText id="wwOverview" /></h1>
+        <WorshipProgressShare day={data.day} />
+      </div>
       <time className={css.date} dateTime={data.day}>{data.day}</time>
     </div>
     <div className={css.workspaceMeta}>

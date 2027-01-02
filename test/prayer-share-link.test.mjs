@@ -66,3 +66,15 @@ test("QR pattern stays identical to the fixed prayer URL across meetings", () =>
     assert.notEqual(render(page), expected);
   }
 });
+
+test("worship progress shares only the selected Sunday and retains the internal access notice", () => {
+  const { WorshipProgressShare } = loadApp("src/app/worship/worship-progress-share.tsx");
+  for (const day of ["2027-01-03", "2026-12-27"]) {
+    const { props } = WorshipProgressShare({ day });
+    assert.equal(props.description, "shareInternalLink");
+    assert.equal(props.text, undefined);
+    assert.ok(props.title.includes(day));
+    assert.equal(props.buildLink("https://newavely.com/worship/preview?task=script&diagnose=1#private"),
+      "https://newavely.com/worship?date=" + day);
+  }
+});
