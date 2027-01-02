@@ -30,7 +30,7 @@ import book from "./bulletin-booklet.module.css";
 import { WaveLine } from "./wave-line";
 import { TabTransition } from "./tab-transition";
 
-export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = false, shareAction, sharePublished = false, management, title, date, content, links = [], linksError = "", editorialPreview = false }: { canEditPrayer?: boolean; mainTitle?: boolean; shareAction?: React.ReactNode; sharePublished?: boolean; management?: React.ReactNode; viewer?: import("@/lib/member-space").Viewer; today?: string; title: string; date: string; content: BulletinContent; links?: PublicLink[]; linksError?: string; editorialPreview?: boolean }) {
+export function WebBulletinDocument({ sermonPreview = false, canEditPrayer, viewer, today, mainTitle = false, shareAction, sharePublished = false, management, title, date, content, links = [], linksError = "", editorialPreview = false }: { sermonPreview?: boolean; canEditPrayer?: boolean; mainTitle?: boolean; shareAction?: React.ReactNode; sharePublished?: boolean; management?: React.ReactNode; viewer?: import("@/lib/member-space").Viewer; today?: string; title: string; date: string; content: BulletinContent; links?: PublicLink[]; linksError?: string; editorialPreview?: boolean }) {
   const Title = mainTitle ? "h1" : "h2";
   const { t, locale } = useLanguage();
   const sections = bulletinReaderSections(content);
@@ -47,7 +47,8 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
   const sermon = sermonRow && translatedBulletinRow(sermonRow, locale);
   const scripture = scriptureRow && translatedBulletinRow(scriptureRow, locale);
   const displayTitle = translatedText(title, content.titleEn, locale);
-  const englishSermonUrl = content.englishSermon?.text ? `/bulletin/sermon/${date}` : bulletinEnglishSermonUrl(content);
+  const previewSermon = sermonPreview && !!content.englishSermon?.text;
+  const englishSermonUrl = content.englishSermon?.text ? `/bulletin/sermon/${date}${previewSermon ? "?preview=1" : ""}` : bulletinEnglishSermonUrl(content);
   const nextPrayerPerson = bulletinNextPrayerPerson(content, locale);
   // BulletinPage sets sharePublished only on the current, public edition.
   // Draft, historical and editorial readers never publish searches or open private applications.
@@ -157,9 +158,9 @@ export function WebBulletinDocument({ canEditPrayer, viewer, today, mainTitle = 
         </Link>
       )}
       {section.title === "예배 순서" ? <div className="web-bulletin-worship-links">
-        {englishSermonUrl ? <a className="web-bulletin-quick-link web-bulletin-english-sermon" href={englishSermonUrl} target="_blank" rel="noopener noreferrer" aria-label={`English Sermon · ${t("bulletinEnglishIntro")}`}>
+        {englishSermonUrl ? <a className="web-bulletin-quick-link web-bulletin-english-sermon" href={englishSermonUrl} target="_blank" rel="noopener noreferrer" aria-label={`English Sermon · ${t(previewSermon ? "uiSermonDraftPreview" : "bulletinEnglishIntro")}`}>
           <BookOpen size={20} aria-hidden="true" />
-          <span><strong lang="en">English Sermon</strong><small lang={locale}>{t("bulletinEnglishShortIntro")}</small></span>
+          <span><strong lang="en">English Sermon</strong><small lang={locale}>{t(previewSermon ? "uiSermonDraftPreview" : "bulletinEnglishShortIntro")}</small></span>
           <ExternalLink size={14} aria-hidden="true" />
         </a> : null}
         <a className="web-bulletin-quick-link" href="https://www.hjservice.org/Auth/Login.aspx" target="_blank" rel="noopener noreferrer" lang={locale}>

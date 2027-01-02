@@ -5,6 +5,8 @@ export const publicPages = {
   "/bulletin": ".web-bulletin-reader-nav",
   "/bulletin/sermon/2026-12-06": "#sermon-top",
   "/bulletin/sermon/2026-12-27": "#sermon-top",
+  "/bulletin/sermon/2027-01-03": "[data-sermon-notice] h1",
+  "/bulletin/sermon/2027-01-03?preview=1": "[data-sermon-notice] h1",
   "/guide": "#guide-title",
   "/links": "#link-list",
   "/prayer": "#prayer-program",

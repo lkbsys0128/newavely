@@ -1,5 +1,12 @@
 export const interfaceKo = {
   uiSermonBack: "주보",
+  uiSermonDraftPreview: "저장된 주보 초안 미리보기",
+  uiSermonUnavailable: "현재 공개된 영문 설교가 없습니다",
+  uiSermonPublishHint: "해당 날짜의 주보에 영문 설교가 게시되면 이곳에서 읽을 수 있어요.",
+  uiSermonDraftEmpty: "초안에 영문 설교가 없습니다",
+  uiSermonSaveHint: "주보에 영문 설교 제목과 본문을 저장한 후 다시 열어 주세요.",
+  uiSermonReadError: "영문 설교를 불러오지 못했습니다",
+  uiSermonRetry: "잠시 후 다시 시도해 주세요.",
   uiLinks: "링크",
   uiLoading: "페이지를 불러오는 중",
   uiMemberDetail: "멤버 상세",
@@ -542,6 +549,13 @@ export const interfaceKo = {
 
 export const interfaceEn: Record<keyof typeof interfaceKo, string> = {
   uiSermonBack: "Bulletin",
+  uiSermonDraftPreview: "Preview of the saved bulletin draft",
+  uiSermonUnavailable: "No English sermon is available for this date",
+  uiSermonPublishHint: "You can read the English sermon here once it appears in the published bulletin.",
+  uiSermonDraftEmpty: "This draft has no English sermon",
+  uiSermonSaveHint: "Save the English title and sermon text in the bulletin, then open the preview again.",
+  uiSermonReadError: "Could not load the English sermon",
+  uiSermonRetry: "Please try again in a moment.",
   uiLinks: "Links",
   uiLoading: "Loading page",
   uiMemberDetail: "Member details",
