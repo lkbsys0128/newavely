@@ -67,7 +67,7 @@ export function BulletinCalendar({ rows, date, sharePublished = false }: { rows:
       </div>
     </div>
     <div className={styles.weekdays} aria-hidden="true">{Array.from({ length: 7 }, (_, index) => <span key={index}>{format(`2026-11-${String(index + 1).padStart(2, "0")}`, { weekday: "short" })}</span>)}</div>
-    <span id={keyboardHintId} hidden>{locale === "ko" ? "방향키로 날짜 이동, Home과 End 키로 이번 주의 처음과 마지막 날짜로 이동합니다." : "Use arrow keys to move between dates, and Home or End to move to the first or last day of the week."}</span>
+    <span id={keyboardHintId} hidden>{t("bulletinCalendarKeyboardHint")}</span>
     <div ref={gridRef} className={styles.grid} role="group" aria-label={t("bulletinCalendarDates")} aria-describedby={keyboardHintId}>
       {days.map(day => {
         const count = byDay.get(day)?.length ?? 0;
