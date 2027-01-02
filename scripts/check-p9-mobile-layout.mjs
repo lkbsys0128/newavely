@@ -23,8 +23,14 @@ async function reachable(button) {
 }
 
 async function checkNestedKeyboard(page) {
-  const login = page.getByRole("heading").first();
-  await visit(page, "/guide", login);
+  const heading = page.locator("main h1");
+  await visit(page, "/guide", heading);
+  // Wait for a real client interaction before adding the fixture. The first
+  // server-rendered heading can be visible before React hydrates the page.
+  await heading.getByRole("button").click();
+  await page.locator("#page-help:modal").waitFor();
+  await page.locator("#page-help header button").click();
+  await page.locator("#page-help").waitFor({ state: "hidden" });
   // Use the actual management overlay layout, with enough content to make its
   // inner section scroll rather than the full-screen dialog or the page.
   await page.evaluate(() => {
@@ -32,7 +38,12 @@ async function checkNestedKeyboard(page) {
     modal.className = "management-overlay";
     modal.id = "p9-keyboard-fixture";
     modal.innerHTML = '<section><label>First<input aria-label="First"></label><div style="height:380px"></div><label>Second<input aria-label="Second"></label><div style="height:380px"></div><button type="button">Done</button></section>';
-    document.querySelector("main").append(modal);
+    // The fixture has its own host outside React's managed page content.
+    const host = document.createElement("div");
+    host.id = "p9-keyboard-host";
+    host.className = "main-content";
+    host.append(modal);
+    document.body.append(host);
     modal.showModal();
   });
   const modal = page.locator("#p9-keyboard-fixture");
@@ -73,7 +84,7 @@ async function checkNestedKeyboard(page) {
     visualViewport.dispatchEvent(new Event("resize"));
   });
   await page.waitForSelector("html[data-keyboard]", { state: "detached" });
-  await modal.evaluate(el => { el.close(); el.remove(); });
+  await modal.evaluate(el => { el.close(); el.parentElement.remove(); });
 }
 
 export async function checkP9MobileLayout(browser) {
