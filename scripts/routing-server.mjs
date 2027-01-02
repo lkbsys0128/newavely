@@ -42,8 +42,17 @@ const replies = {
 // A separate browser context opts in to a synthetic saved draft. No live sessions.
 const editor = { id: "eeeeeeee-1111-4111-8111-111111111111", role: "authenticated", aud: "authenticated" };
 const previewToken = "local-sermon-preview";
+const recordsToken = "local-records";
+export function recordsCookie() {
+  return fixtureCookie(recordsToken);
+}
+
 export function sermonPreviewCookie() {
-  const session = { user: editor, access_token: previewToken, refresh_token: "fixture", token_type: "bearer",
+  return fixtureCookie(previewToken);
+}
+
+function fixtureCookie(token) {
+  const session = { user: editor, access_token: token, refresh_token: "fixture", token_type: "bearer",
     expires_at: Math.floor(Date.now() / 1000) + 3600 };
   return { url: base, name: "sb-127-auth-token", value: "base64-" + Buffer.from(JSON.stringify(session)).toString("base64url") };
 }
@@ -54,9 +63,18 @@ export async function withRoutingServer(check) {
     const path = new URL(req.url, base).pathname;
     const name = path.match(/^\/rest\/v1\/rpc\/(\w+)$/)?.[1];
     req.resume();
-    if (req.headers.authorization === "Bearer " + previewToken) {
+    const records = req.headers.authorization === "Bearer " + recordsToken;
+    if (records || req.headers.authorization === "Bearer " + previewToken) {
       const reply = data => res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(data));
       if (path === "/auth/v1/user") return reply(editor);
+      if (records) {
+        if (path === "/rest/v1/members" || name === "get_public_dashboard_members") {
+          return reply([{ id: editor.id, auth_user_id: editor.id, role: "member", status: "active",
+            display_name: "Test member", name: "Test member", group_id: null }]);
+        }
+        if (["my_worship_access", "account_withdrawal", "get_public_dashboard_groups"].includes(name) ||
+            /^\/rest\/v1\/(deleted_auth_users|groups|member_participation_history|member_custom_field_definitions|member_status_messages|member_link_requests)$/.test(path)) return reply([]);
+      }
       if (path === "/rest/v1/members") return reply([{ id: editor.id, role: "admin", status: "active", group_id: null }]);
       if (name === "my_individual_permissions" || name === "member_inbox_v2") return reply([]);
       if (name === "get_bulletin_history") return reply([{ event_date: "2027-01-03", draft_content: {

@@ -1,3 +1,4 @@
+import { checkRecordsReturn } from "./check-records-return.mjs";
 import { checkMobileHelp } from "./check-mobile-help.mjs";
 import { mobileViewports } from "./mobile-viewports.mjs";
 import { checkColdPhoto, checkMediaLoading } from "./check-media-loading.mjs";
@@ -1668,6 +1669,7 @@ await withRoutingServer(async () => {
   const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE, args: ["--no-sandbox", "--disable-dev-shm-usage"] } : { channel: "chrome" });
   try {
     await checkMobileHelp(browser);
+    await checkRecordsReturn(browser);
     await checkCompactFilters(browser);
     await checkP3CompactTargets(browser);
     await checkP9MobileLayout(browser);

@@ -12,6 +12,7 @@ import { usePwaUpdateBlocker } from "../pwa-update";
 import { useLanguage } from "../language-provider";
 import { Heading, Login, Pager, PrivateBoundary, Status, errorKey, invoke, usePrivate } from "./common";
 import { GroupPrayerPanel } from "./group-prayers";
+import { useRecordsReturn } from "./records-return";
 import { HistoryMonthPicker, HistoryMonthReset } from "./history-month-picker";
 
 type NoteTabs = { answers: boolean; select: (answers: boolean) => void };
@@ -474,6 +475,7 @@ export function Archive({ actor, recent = false, children, initialKind = "all" }
   const legacy = !!list.data && !Array.isArray(list.data);
   const notes = Array.isArray(list.data) ? list.data : list.data?.items;
   const filtered = !!query || (!legacy && month !== null);
+  const recentList = useRecordsReturn(recent, !notes && !list.error);
   const selected = legacy ? "all" : kind;
   function closeSearch() {
     setSearchOpen(false);
@@ -548,7 +550,7 @@ export function Archive({ actor, recent = false, children, initialKind = "all" }
         </>
       )}
       {!recent && !legacy && month && <HistoryMonthReset month={month} onReset={() => { setMonth(null); setOffset(0); }} />}
-      <div id={listId} className={recent ? "mx-recent-list" : "mx-note-history-list"} aria-busy={!notes && !list.error}>
+      <div ref={recentList} id={listId} className={recent ? "mx-recent-list" : "mx-note-history-list"} aria-busy={!notes && !list.error}>
         {!notes ? <Status error={list.error} reload={list.reload} /> : (
           <>
             {!notes.length && recent && <div className="mx-note-starters">
