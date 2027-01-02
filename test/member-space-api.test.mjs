@@ -276,6 +276,8 @@ test("My Space puts two recent entries before the full archive, without losing r
   } });
   const { Archive } = loader("src/components/member-space/notes.tsx");
   const recent = html(renderToStaticMarkup(createElement(Archive, { actor: {}, recent: true }, createElement("nav", { id: "archive-link" }))));
+  assert.equal(recent(".collection-heading h1").text(), "mxRecords");
+  assert.equal(recent(".collection-heading").next(".mx-recent-title").length, 1);
   assert.equal(recent(".mx-recent-list .mx-entry").length, 2);
   assert.equal(recent(".mx-recent-list").next("#archive-link").length, 1);
   const complete = html(renderToStaticMarkup(createElement(Archive, { actor: {} })));
