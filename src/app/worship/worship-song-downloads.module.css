@@ -102,3 +102,7 @@
     margin-inline-end: 0;
   }
 }
+
+/* A confirmed downloadable subset is useful even with instrumental entries. */
+.section[data-embedded] header small[data-ready="true"] { background: var(--positive-surface); border-radius: var(--radius-control); padding: 3px 8px; }
+.section[data-embedded] button[data-ready="true"] { color: var(--accent-3); background: var(--positive-surface); }

@@ -5,6 +5,8 @@ import assert from "node:assert/strict";
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const board = read("src/app/worship/worship-board.tsx");
 const hub = read("src/app/worship/worship-material-downloads.tsx");
+const files = read("src/app/worship/material-files.ts");
+const direct = read("src/app/worship/announcements/material-export.tsx");
 const studio = read("src/app/worship/announcements/slide-studio.tsx");
 
 test("service downloads are grouped under one date-scoped heading; the existing song exporter is reused", () => {
@@ -16,25 +18,44 @@ test("service downloads are grouped under one date-scoped heading; the existing 
   assert.match(hub, /day=\{week.day\}/);
 });
 
-test("Drive sources are existing scoped folder links, never hash-as-file-id URLs", () => {
-  assert.match(hub, /week.materials\?\.folder && week.links\?\.sermonSlides/);
+test("sermon original is independent of Drive slide upload, scoped to exact day and manuscript", () => {
+  assert.match(files, /rpc\("list_sermon_pdfs"\)/);
+  assert.match(files, /\.eq\("day", day\)\.eq\("kind", "manuscript"\)/);
+  assert.match(hub, /downloadOriginal\(sermon, "manuscript", week.day\)/);
+  assert.doesNotMatch(hub, /worshipSlideFile\(week, "sermonSlides"\)/);
+  assert.match(hub, /files\?\.sermonFailed/);
   assert.match(hub, /week.materials\?\.folder && week.links\?\.adSlides/);
-  assert.doesNotMatch(hub, /fetch\(|\.rpc\(|drive\.google\.com|window\.open\(/);
 });
 
-test("video is a gated export action, not an invented downloadable file", () => {
-  assert.match(hub, /confirmed && videoHref && <Link/);
-  assert.match(hub, /href=\{videoHref\} prefetch=\{false\}/);
-  assert.match(hub, /worshipMaterialVideoLocal/);
+test("direct exports use the final archived current revision, not draft rendering or a fake file URL", () => {
+  assert.match(files, /listTeamProjects\(day, source.revision\)/);
+  assert.match(hub, /confirmed && Boolean\(files\?\.deck\)/);
+  assert.match(hub, /onClick=\{\(\) => get\("png"\)\}/);
+  assert.match(hub, /onClick=\{\(\) => get\("mp4"\)\}/);
+  assert.match(direct, /loadTeamFile\(day, revision, copy\)/);
+  assert.match(direct, /source.revision !== revision/);
+  assert.match(direct, /readProject\(/);
+  assert.match(direct, /storedZip\(files\)/);
+  assert.match(direct, /makePreServiceVideo\(/);
+  assert.ok(direct.indexOf("await checkSlideApproval(day, revision)") < direct.indexOf("link.click()"));
+  assert.match(hub, /href=\{videoHref\} className=\{css.action\}/);
   assert.match(studio, /id="slide-export"/);
   assert.match(studio, /id="pre-service-video-heading"/);
   assert.match(studio, /locked \|\| !approved \|\| checked !== slides.length/);
+});
+
+test("studio stays within the sermon slide task; prayer shortcut is removed", () => {
+  assert.match(board, /key === "sermonSlides" && studioHref && <Link/);
+  assert.doesNotMatch(board, /<PrayerPrepLink/);
+  assert.doesNotMatch(board, /className=\{css.studioLink\}/);
+  assert.match(hub, /data-ready=\{ready\}/);
 });
 
 test("embedded song list is a separate disclosure, with ZIP accessible outside it", () => {
   const song = read("src/app/worship/worship-song-downloads.tsx");
   assert.match(song, /<details className=\{css.songDetails\}>/);
   assert.match(song, /worshipMaterialIndividualSongs/);
+  assert.match(song, /data-ready=\{source.ready && indices.length > 0\}/);
   assert.ok(song.indexOf("onClick={downloadAll}") < song.indexOf("<details className={css.songDetails}>"));
 });
 

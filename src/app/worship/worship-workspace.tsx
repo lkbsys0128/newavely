@@ -19,6 +19,8 @@ import { mcTipsAction } from "./mc-tip-actions";
 import { DutyReader } from "./duty-reader";
 import { canUseSlidePreview } from "./announcements/slide-access";
 import { readPrepPrayer } from "./prayer-actions";
+import { adsConfirmed } from "@/lib/worship-materials";
+import { readMaterialFiles } from "./material-files";
 import { WorshipBoard } from "./worship-board";
 import { SharedWorshipDashboard, readSharedWorshipDashboard } from "./shared-worship-dashboard";
 
@@ -99,18 +101,21 @@ export async function WorshipWorkspace({ params, team }: { params: WorshipParams
   const canEditBulletin = Boolean(day >= current && result.week.canBulletin &&
     (manager || navigation?.access.includes("bulletin")));
   const canSyncBulletin = team === "service" && canEditBulletin;
-  const [prayer, music, songExports, tipSection, teamRoster] = await Promise.all([
+  const slidePreview = team === "service" && await canUseSlidePreview();
+  const [prayer, music, songExports, tipSection, teamRoster, materialFiles] = await Promise.all([
     canEditBulletin && !team ? readPrepPrayer(day) : null,
     team === "music" ? readWorshipMusicPlan(day) : null,
     team === "service" && (!result.week.overviewTeams || result.week.overviewTeams.includes("service"))
       ? readWorshipSongExportList(day) : null,
     tips(),
     team && !task ? readMinistryTeamRoster(team) : undefined,
+    team === "service" && (!result.week.overviewTeams || result.week.overviewTeams.includes("service"))
+      ? readMaterialFiles(day, adsConfirmed(result.week), slidePreview && canOpenAds) : undefined,
   ]);
   return <main className="main-content">
     <WorshipBoard key={`${day}:${team ?? ""}:${task ?? ""}`} initial={result.week} current={current} roster={roster} tips={tipSection}
       team={team} task={task} teamRoster={teamRoster} musicPlan={music && "plan" in music ? music.plan : undefined} songExports={songExports ?? undefined}
-      slidePreview={team === "service" && await canUseSlidePreview()}
+      slidePreview={slidePreview} materialFiles={materialFiles}
       prayer={canEditBulletin ? { initial: prayer, canPublish: manager || !!navigation?.access.includes("publish") } : undefined}
       canSyncBulletin={canSyncBulletin} canOpenAds={canOpenAds} permittedTeams={permittedTeams} canDiagnose={!!diagnostics} />
   </main>;

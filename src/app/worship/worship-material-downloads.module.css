@@ -16,3 +16,18 @@
   .row { align-items: flex-start; }
   .detail { flex-basis: 100%; }
 }
+.section h3 small { color: var(--muted); font-size: .75rem; font-weight: 500; white-space: nowrap; }
+.detail .status { display: inline-flex; align-items: center; gap: 5px; }
+.detail .status[data-ready="true"] { background: var(--positive-surface); color: var(--accent-3); border-radius: var(--radius-control); padding: 3px 8px; font-weight: var(--font-weight-ui); }
+.detail .status svg { flex: none; }
+.primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 13px; border: 1px solid var(--accent-3); border-radius: var(--radius-control); color: var(--accent-3); background: var(--positive-surface); font-size: .875rem; font-weight: var(--font-weight-ui); cursor: pointer; }
+.primary:disabled { opacity: .6; cursor: wait; }
+.primary:focus-visible { outline: 2px solid var(--accent-3); outline-offset: 2px; }
+.action:is(button) { border: 0; background: transparent; cursor: pointer; }
+.feedback { flex-basis: 100%; color: var(--muted); font-size: .875rem; margin: 0; }
+.feedback[role="alert"] { color: var(--danger); }
+@media (max-width: 480px) {
+  .row { gap: 8px; }
+  .detail { flex-basis: 100%; }
+  .actions { width: 100%; }
+}

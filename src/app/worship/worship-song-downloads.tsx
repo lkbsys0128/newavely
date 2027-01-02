@@ -144,7 +144,7 @@ export function WorshipSongDownloads({ day, source, previewSongs, embedded = fal
             ? <LyricOrder title={title} day={day} index={index} version={source.version} previewSongs={previewSongs} />
             : <TrackTitle title={title} index={index} />}
           {downloadable
-            ? <button type="button" className={css.download} disabled={busy}
+            ? <button type="button" className={css.download} data-ready={embedded && source.ready || undefined} disabled={busy}
                 aria-label={`${title} · ${t("worshipMusicExportDownload")}`} onClick={() => download(index)}>
                 <Download aria-hidden="true" size={16} />
                 TXT
@@ -159,10 +159,10 @@ export function WorshipSongDownloads({ day, source, previewSongs, embedded = fal
     <header>
       <div className={css.heading}>
         <Heading id={heading}>{t(embedded ? "worshipMaterialLyrics" : "worshipMusicExports")}</Heading>
-        {source.version > 0 && <small data-ready={source.ready}>{t(source.ready ? "worshipMusicReady" : "worshipMusicDraft")}</small>}
+        {source.version > 0 && <small data-ready={source.ready && indices.length > 0}>{t(source.ready ? "worshipMusicReady" : "worshipMusicDraft")}{embedded && indices.length > 0 && (locale === "ko" ? ` · ${indices.length}곡 TXT` : ` · ${indices.length} TXT`)}</small>}
       </div>
       {indices.length > 0 && <button type="button" className={`secondary-button ${css.archive}`}
-        disabled={busy} onClick={downloadAll}>
+        data-ready={embedded && source.ready || undefined} disabled={busy} onClick={downloadAll}>
         <FileArchive aria-hidden="true" size={17} />
         {t(preparing ? "worshipMusicExportPreparing" : "worshipMusicExportAll")}
       </button>}
