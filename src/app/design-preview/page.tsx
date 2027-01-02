@@ -4,7 +4,10 @@ import { localeCookie, parseLocale } from "@/lib/i18n";
 import { addLeaderGroups, assignMembers, prepareDraft, type YearState } from "@/lib/group-years";
 import { PastoralOverview } from "../pastoral/pastoral-overview";
 import { YearPlanner } from "../groups/years/year-planner";
-import { GuestCover } from "@/components/member-space/navigation";
+import { ChevronRight } from "lucide-react";
+import { LocalizedText } from "@/components/language-provider";
+import { spaceEnabled } from "@/lib/supabase/member-space";
+import { BottomNav, GuestCover } from "@/components/member-space/navigation";
 import { AuditLogPageContent } from "@/components/audit-log";
 import { OnboardingPanel } from "@/components/onboarding-panel";
 import { SpacePage } from "@/components/member-space/pages";
@@ -386,6 +389,17 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
         createdAt:"2026-12-06T00:00:00Z",updatedAt:"2026-12-10T00:00:00Z",
       }))}/>
   </main>;
+  if (view === "members" && state === "owner") return <>
+    <div className="nav-current-location">
+      <span><LocalizedText id="navOperations" /></span><ChevronRight size={14} aria-hidden />
+      <span aria-current="page"><LocalizedText id="uiMembers" /></span>
+    </div>
+    <main className="main-content management-content">
+      <MembersManager user={{ id: "design-preview", name: "김하늘", email: "preview@example.test", role: "owner" }}
+        members={sampleMembers} groups={sampleGroups} attendanceEvents={[]} />
+    </main>
+    {!spaceEnabled && <BottomNav />}
+  </>;
   const views = { members: MembersManager, "new-family": NewFamilyPageContent };
   const Preview = view && Object.hasOwn(views, view) ? views[view as keyof typeof views] : PreviewOverview;
 

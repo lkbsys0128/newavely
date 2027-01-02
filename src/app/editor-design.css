@@ -367,6 +367,48 @@
   :root .compact-page-toolbar:has([href="#member-create"]) .topbar-actions { gap: 4px; }
   #member-filters { grid-template-columns: minmax(0, 1fr); }
 }
+#member-filters > .empty-table-state {
+  display: none;
+}
+
+@media (max-width: 380px) and (max-height: 700px) {
+  #member-filters > .empty-table-state {
+    display: grid;
+    grid-column: 1 / -1;
+    justify-items: start;
+    text-align: start;
+    padding: 4px 0;
+    line-height: 1.5;
+  }
+
+  #member-filters > .empty-table-state strong {
+    color: var(--ink);
+  }
+
+  .member-list-layout[data-empty] > #member-list {
+    display: none;
+  }
+  /* Leave the whole second row for the name and role on small phones. */
+  :root .editorial-shell .compact-page-toolbar:has([href="#member-create"]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 0;
+    align-items: center;
+  }
+  .compact-page-toolbar:has([href="#member-create"]) :is(.topbar-title-group, .topbar-title-group > div) {
+    display: contents;
+  }
+  .compact-page-toolbar:has([href="#member-create"]) .meta { grid-column: 1 / -1; }
+  .compact-page-toolbar:has([href="#member-create"]) .topbar-actions { grid-area: 1 / 2; }
+
+  #member-filters .member-filter-search > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
 @media (max-width: 500px) {
   #member-filters:has(.member-filter-search:lang(en)) { grid-template-columns: minmax(0, 1fr); }
   #member-filters .member-filter-search:lang(en) input::placeholder { font-size: .875rem; }

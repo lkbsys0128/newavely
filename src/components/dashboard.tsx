@@ -1129,6 +1129,12 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
   const filteredMembers = useMemo(() => {
     return filterMembers(visibleMembers, { ...filters, participationDate: pacificCalendarToday() });
   }, [visibleMembers, filters]);
+  const emptyMessage = filteredMembers.length === 0 ? (
+    <div className="empty-table-state" role="status" lang={locale}>
+      <strong>{t("uiNoMatch")}</strong>
+      <span>{t("uiBroaden")}</span>
+    </div>
+  ) : null;
   const peopleCount = filteredMembers.filter(member => !isStatsExcludedMember(member)).length;
   const otherAccounts = filteredMembers.length - peopleCount;
   const activeDetailFilterCount = [filters.groupId, filters.role, filters.status, filters.account, filters.participation ?? "all"].filter(value => value !== "all").length;
@@ -1312,6 +1318,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
             onChange={(event) => updateFilters({ query: event.target.value })}
           />
         </label>
+        {emptyMessage}
         <details className="member-extra-filters">
         <summary lang={locale}>{t("viewFilters")} {activeDetailFilterCount > 0 && <span>{activeDetailFilterCount}</span>}</summary>
         <div className="filter-grid" lang={locale}>
@@ -1380,7 +1387,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
         </div>
       </section>
 
-      <section className="content-grid member-list-layout">
+      <section className="content-grid member-list-layout" data-empty={emptyMessage ? true : undefined}>
         <section className="panel wide" id="member-list">
         <div className="panel-heading roster-heading" lang={locale}>
           <h2>{t("viewRoster")} <span>
@@ -1389,12 +1396,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
               (locale === "ko" ? "계정" : otherAccounts === 1 ? " account" : " accounts")}
           </span></h2>
         </div>
-        {filteredMembers.length === 0 ? (
-          <div className="empty-table-state" role="status" lang={locale}>
-            <strong>{t("uiNoMatch")}</strong>
-            <span>{t("uiBroaden")}</span>
-          </div>
-        ) : (
+        {emptyMessage ?? (
           <div className="table-wrap">
             <table className="member-list-table">
               <thead>

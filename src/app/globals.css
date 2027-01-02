@@ -2349,7 +2349,7 @@ tbody tr:hover {
   text-align: center;
 }
 
-#member-list > .empty-table-state {
+:is(#member-list, #member-filters) > .empty-table-state {
   grid-template-columns: minmax(0, 1fr);
   overflow-wrap: anywhere;
   word-break: keep-all;
