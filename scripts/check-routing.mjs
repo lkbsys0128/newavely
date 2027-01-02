@@ -151,6 +151,16 @@ async function checkReader(page, mobile) {
   await at(page, bulletin + "#worship", tabs + ":first-child[aria-pressed=true]");
   await page.reload();
   await at(page, bulletin + "#worship", tabs + ":first-child[aria-pressed=true]");
+  // Section keyboard shortcuts preserve standard Tab navigation and honor the visible section order.
+  const sectionButtons = page.locator(tabs);
+  await sectionButtons.first().focus();
+  for (const [key, index, fragment] of [["ArrowRight", 1, "news"], ["End", 4, "info"], ["ArrowRight", 4, "info"], ["ArrowLeft", 3, "calendar"], ["Home", 0, "worship"], ["ArrowLeft", 0, "worship"]]) {
+    await page.keyboard.press(key);
+    await at(page, bulletin + "#" + fragment, tabs + `:nth-child(${index + 1})[aria-pressed=true]:focus`);
+  }
+  await page.keyboard.press("Tab");
+  await sectionButtons.nth(1).and(page.locator(":focus")).waitFor();
+  assert.equal(await sectionButtons.first().getAttribute("aria-pressed"), "true");
   if (mobile) {
     const session = await page.context().newCDPSession(page);
     const heading = page.locator(".web-bulletin-worship h3").first();
