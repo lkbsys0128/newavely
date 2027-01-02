@@ -86,9 +86,10 @@ await withRoutingServer(async () => {
     }
     const corner = label => execFileSync("ffmpeg", ["-v","error","-i",output+"/"+label+".png",
       "-vf","crop=40:40:0:1040,scale=1:1","-pix_fmt","rgb24","-f","rawvideo","pipe:1"]);
-    const before = corner("start"), during = corner("timer-start");
-    assert.equal(during.length, 3);
-    assert(during.every((value, i) => Math.abs(value - before[i]) < 20), "Timer must not shrink the slide");
+    const startCorner = corner("start"), timerCorner = corner("timer-start");
+    assert.equal(startCorner.length, 3);
+    assert.equal(timerCorner.length, 3);
+    assert(timerCorner.every((value, i) => Math.abs(value - startCorner[i]) < 20), "Timer must not shrink the slide");
     const status = await page.locator("main [role=status]").allTextContents();
     const size = statSync(path).size;
     console.log("VIDEO_PROOF", JSON.stringify({duration:meta.duration,width:meta.width,height:meta.height,
