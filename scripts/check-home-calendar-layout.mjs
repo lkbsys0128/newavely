@@ -23,18 +23,22 @@ export async function checkHomeCalendarLayout(browser) {
     await page.evaluate(() => document.fonts.ready);
     const settle = () => page.evaluate(() => new Promise(resolve =>
       requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve)))));
-    await selected.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
-    await settle();
-    for (const viewport of [landscape, portrait]) {
+    const day = card.locator('[role="group"] button').filter({ hasText: /^16$/ });
+    await day.evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await day.tap();
+    await card.locator('time[datetime="2027-09-16"]').waitFor();
+    for (const viewport of [portrait, landscape, portrait]) {
       await page.setViewportSize(viewport);
       await settle();
-      assert.equal(await selected.innerText(), "15");
-      await page.waitForFunction(() => {
-        const el = document.querySelector('#home-calendar-title')?.closest("section")?.querySelector('button[aria-pressed="true"]');
-        if (!el) return false;
+      assert.equal(await selected.innerText(), "16");
+      // Wait for rotation and scroll anchoring to finish, without Playwright scrolling to the button.
+      await page.waitForFunction(({ width, height }) => {
+        const el = document.querySelector('section[aria-labelledby="home-calendar-title"] button[aria-pressed="true"]');
+        if (!el || innerWidth !== width || innerHeight !== height) return false;
         const r = el.getBoundingClientRect();
         return [r.top + 2, r.bottom - 2].every(y => el.contains(document.elementFromPoint(r.x + r.width / 2, y)));
-      }, undefined, { timeout: 3000 });
+      }, viewport, { timeout: 5000 });
+      await settle();
     }
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     await settle();

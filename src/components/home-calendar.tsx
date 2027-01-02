@@ -17,7 +17,10 @@ function useSelectedDayOnRotation(selected: string) {
   useEffect(() => {
     const button = ref.current;
     if (!button) return;
-    let visible = false;
+    // A tap can be followed by rotation before the observer's first delivery.
+    const rect = button.getBoundingClientRect();
+    const center = rect.top + rect.height / 2;
+    let visible = center > 0 && center < window.innerHeight;
     let width = window.innerWidth;
     let landscape = width > window.innerHeight;
     let frame = 0;
