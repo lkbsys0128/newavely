@@ -75,9 +75,24 @@ async function checkNestedKeyboard(page) {
   // Manually scroll to the action. The resize observer must not snap to the
   // focused input just because its scroll container was scrolled.
   const done = modal.getByRole("button", { name: "Done" });
-  await done.evaluate(el => el.scrollIntoView({ block: "end" }));
+  // Let the initial focus/resize observation finish; then simulate scrolling
+  // the inner panel itself, not scrollIntoView (which also scrolls ancestors
+  // using the real, unsimulated layout viewport).
   await settle(page);
-  assert.ok(await done.evaluate(el => el.getBoundingClientRect().bottom <= visualViewport.height));
+  await modal.locator("section").evaluate(el => { el.scrollTop = el.scrollHeight; });
+  await settle(page);
+  const action = await done.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    const scroller = el.closest("section");
+    const area = scroller.getBoundingClientRect();
+    const visibleBottom = visualViewport.offsetTop + visualViewport.height;
+    return { top: rect.top, bottom: rect.bottom, visibleBottom, panelTop: area.top,
+      panelBottom: area.bottom, scrollTop: scroller.scrollTop, scrollHeight: scroller.scrollHeight,
+      clientHeight: scroller.clientHeight, hit: el.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)) };
+  });
+  assert.ok(action.top >= action.panelTop && action.bottom <= Math.min(action.panelBottom, action.visibleBottom) + 1 && action.hit,
+    "Nested save action is covered: " + JSON.stringify(action));
+  assert.ok(await second.evaluate(el => document.activeElement === el), "Scrolling must not blur or snap back to the field");
   await page.evaluate(() => {
     delete visualViewport.height;
     delete visualViewport.scale;
