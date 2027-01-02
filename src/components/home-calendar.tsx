@@ -34,14 +34,17 @@ function useSelectedDayOnRotation(selected: string) {
       landscape = next;
       width = window.innerWidth;
       if (!rotated) return;
-      // Request a fresh visibility sample even if WebKit already crossed the threshold.
-      observer.unobserve(button);
-      observer.observe(button);
-      if (!visible || document.hidden || document.querySelector("dialog[open]")) return;
+      // Ignore intermediate frames, including a second turn before the next sample.
       cancelAnimationFrame(frame);
+      observer.disconnect();
+      if (!visible || document.hidden || document.querySelector("dialog[open]")) {
+        observer.observe(button);
+        return;
+      }
       frame = requestAnimationFrame(() => {
         frame = requestAnimationFrame(() => {
           button.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+          observer.observe(button);
         });
       });
     };

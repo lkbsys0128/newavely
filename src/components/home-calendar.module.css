@@ -19,7 +19,7 @@
 .card a:hover { text-decoration: underline; }
 .card svg { flex: none; }
 .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding-block: 10px 16px; }
-.controls { gap: 0; }
+.controls { flex-wrap: wrap; gap: 0; }
 .controls strong { text-align: center; flex: 1; font-size: 1rem; }
 .card button {
   min-width: 0;
@@ -34,7 +34,7 @@
   cursor: pointer;
 }
 .controls button { min-width: 44px; }
-.controls .today { flex-shrink: 0; font-size: .875rem; color: var(--accent); padding-inline: 6px; }
+.controls .today { flex-shrink: 0; min-width: max(44px, 3.75em); font-size: .875rem; color: var(--accent); padding-inline: 6px; }
 .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; }
 .days span { color: var(--muted); padding-block: 8px; font-size: .8rem; }
 .days button { position: relative; font-size: .9375rem; }
@@ -64,7 +64,7 @@
 @container (max-width: 13rem) {
   .controls { display: grid; grid-template-columns: 44px 44px 1fr; }
   .controls strong { grid-column: 1 / -1; grid-row: 1; }
-  .controls .today { justify-self: end; }
+  .controls .today { justify-content: flex-end; }
   /* Give wide tabular digits room without shrinking the tap targets. */
   .days { margin-inline: -8px; }
   .days button { font-size: min(.9375rem, 9.5cqi); }

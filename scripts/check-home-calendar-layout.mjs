@@ -49,10 +49,16 @@ export async function checkHomeCalendarLayout(browser) {
         await settle();
         const overflow = await card.evaluate(el => {
           const box = el.getBoundingClientRect();
-          return [...el.querySelectorAll("h2, a, button, strong")].filter(item => {
+          return [...el.querySelectorAll("h2, a, button, strong")].flatMap(item => {
             const rect = item.getBoundingClientRect();
-            return rect.left < box.left - 1 || rect.right > box.right + 1 || item.scrollWidth > item.clientWidth + 1;
-          }).map(item => item.textContent);
+            // Measure the actual label and icons, independent of button feedback pseudo-elements.
+            const range = document.createRange();
+            range.selectNodeContents(item);
+            const clipped = [...range.getClientRects()].some(r =>
+              r.left < rect.left - 1 || r.right > rect.right + 1);
+            return clipped || rect.left < box.left - 1 || rect.right > box.right + 1
+              ? [{ label: item.textContent, width: rect.width, content: range.getBoundingClientRect().width }] : [];
+          });
         });
         assert.deepEqual(overflow, [], width + "px " + size + " calendar text clipped");
       }
