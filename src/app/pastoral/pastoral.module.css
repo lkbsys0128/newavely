@@ -77,12 +77,23 @@
 .more { justify-content: center; width: 100%; }
 .more[aria-expanded="true"] svg { transform: rotate(180deg); }
 .total { padding: 12px 8px; justify-content: space-between; font-size: .9375rem; }
-.total strong { color: var(--accent); }
+.total strong { flex: none; white-space: nowrap; color: var(--accent); }
 .trend {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr)) minmax(max-content, 1fr);
   padding-bottom: 16px;
   border-bottom: 1px solid var(--line);
+}
+@media (max-width: 540px) {
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .page:lang(en) .trend {
+    display: flex;
+    flex-wrap: wrap;
+    row-gap: var(--divider-inset);
+  }
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .page:lang(en) .trend li {
+    flex: 1 0 25%;
+    white-space: nowrap;
+  }
 }
 .trend li { display: grid; justify-items: center; gap: 6px; font-size: .8125rem; }
 .trend strong { font-weight: var(--font-weight-ui); }
@@ -99,6 +110,7 @@
   .shortcuts .row + .row { border: 0; border-top: 1px solid var(--line); }
   .row { gap: 6px; }
   .heading { margin-bottom: 16px; }
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .heading > svg { display: none; }
   .list .row { min-height: 44px; }
   .page .sunday { margin-bottom: 8px; }
   .page .columns { gap: 20px; margin-top: 20px; }

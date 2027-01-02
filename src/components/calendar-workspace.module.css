@@ -466,3 +466,14 @@ summary.eventHeading:hover {
     bottom: 5px;
   }
 }
+
+@media (max-width: 600px) {
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .event {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: 8px;
+  }
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .event > div:last-child:not(.eventHeading) {
+    justify-self: end;
+    flex-wrap: wrap;
+  }
+}
