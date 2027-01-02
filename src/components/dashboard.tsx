@@ -2228,6 +2228,7 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [], g
   const [groupDraft, setGroupDraft] = useState({ source: "", value: "" });
   const [syncState, syncAction, isSyncing] = useActionState(syncNewFamilyApplicants, initialActionState);
   const update = useRecoverableFormAction(updateNewFamilyApplicant, en);
+  const updateAction = update.action;
   const convert = useRecoverableFormAction(convertNewFamilyApplicantToMember, en);
   const assign = useRecoverableFormAction(assignRegisteredNewFamilyGroup, en);
   const isUpdating = update.pending;
@@ -2573,7 +2574,7 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [], g
 
           <NewFamilyApplicantDetails applicant={selectedApplicant} expectedGroup={selectedExpectedGroup} />
 
-          <EditableForm busy={writing} action={update.action} onSubmit={update.onSubmit} className="new-family-side-form" key={`update-${selectedApplicant.id}`}>
+          <EditableForm busy={writing} action={updateAction} onSubmit={update.onSubmit} className="new-family-side-form" key={`update-${selectedApplicant.id}`}>
             <input name="id" type="hidden" value={selectedApplicant.id} />
             <label>
               {t("newFamilyStatus")}

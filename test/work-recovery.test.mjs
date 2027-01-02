@@ -30,6 +30,8 @@ test("welcome inputs stay controlled, feedback is scoped, and submit locks prece
   assert.match(ui, /name="expectedGroup" value=\{selectedDraft.group\}/);
   assert.match(ui, /name="memo" value=\{selectedDraft.memo\}/);
   assert.equal((ui.match(/name="groupId" (?:required )?value=\{chosenGroup\}/g) ?? []).length, 2);
+  assert.match(ui, /const updateAction = update.action/);
+  assert.match(ui, /<EditableForm busy=\{writing\} action=\{updateAction\} onSubmit=\{update.onSubmit\}/);
   assert.match(ui, /state.subject !== subject/);
   assert.match(ui, /useUnsavedDraftGuard\(editingDirty \|\| writing/);
   assert.match(hook, /if \(locked.current \|\| pending\)/);
