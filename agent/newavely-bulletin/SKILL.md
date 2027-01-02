@@ -1,6 +1,6 @@
 ---
 name: newavely-bulletin
-description: Assemble and review full bilingual Newavely weekly bulletins, summarize announcements and extract schedules using the approved December 6 layout.
+description: Assemble and review full bilingual Newavely weekly bulletins, review detailed announcements and schedules using the approved December 6 layout.
 ---
 
 # Newavely Weekly Bulletin
@@ -14,9 +14,8 @@ Preserve the approved reader design while replacing weekly content. Read
 For the sermon-selection integration, read
 [the workflow contract](references/sermon-workflow.md).
 
-This repository-versioned skill supplies the app server's authoring instructions.
-The server loads it only for explicitly requested generation; installing the skill
-alone does not grant permissions or enable generation. Use only tools and
+Use this skill for full editions. For individual notices, use the dedicated
+[bulletin announcement skill](../newavely-bulletin-announcements/SKILL.md). Use only tools and
 endpoints actually available in the runtime.
 
 ## Gather Sources
@@ -67,8 +66,8 @@ endpoints actually available in the runtime.
 - In the final rendered draft put intended reflection answers in paired single quotes, as supported by
   `reflectionParts`; do not quote unrelated phrases that would become blanks.
   Match each `reflectionNotes[].text` exactly to its current reflection paragraph.
-- Merge pre-service, post-service, and other advertisement sections. Condense to
-  title, essential facts, dates/times, location, eligibility, deadline, and action.
+- Combine pre-service, post-service, and other notices. Preserve all confirmed
+  event details, including addresses, fees, deadlines and registration steps.
   Remove MC scripts and repeated greetings, not facts. Combine true duplicates,
   but do not collapse distinct dates or occurrences of the same event.
 - Extract schedules from confirmed announcement facts. Separate multiple event

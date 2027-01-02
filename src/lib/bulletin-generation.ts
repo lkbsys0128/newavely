@@ -26,6 +26,12 @@ export const generationSchemas = {
 };
 export type GenerationCandidate = { kind: GenerationKind; warnings: string[]; rows?: BulletinRow[]; events?: BulletinRow[]; excluded?: { title: string; body: string }[]; englishSermon?: { title: string; text: string }; scriptureEnglish?: string; context?: { sermonId?: string; version?: number; date: string }; preparedAt?: string };
 
+// Check explicit dollar amounts only. Other numeric details may change format in translation.
+function dollarAmounts(text: string) {
+  return new Set(Array.from(text.matchAll(/\$\s*(\d+(?:,\d{3})*(?:\.\d{1,2})?)/g),
+    match => Number(match[1].replaceAll(",", ""))));
+}
+
 export function hasExplicitAnnouncementTime(source: string, time: string) {
   return explicitAnnouncementTimes(source).has(time);
 }
@@ -88,12 +94,27 @@ export function parseBulletinGeneration(kind: GenerationKind, raw: unknown, sour
   });
   const rows = data.items.flatMap(item => {
     for (const id of item.sourceIds) { if (!sources.has(id) || used.has(id)) throw new Error("invalid_source"); used.add(id); }
-    const source = sources.get(item.sourceIds[0])!;
-    const urls = [...new Set(item.sourceIds.map(id => sources.get(id)!.url).filter(Boolean))];
+    const originals = item.sourceIds.map(id => sources.get(id)!);
+    const source = originals[0];
+    const urls = [...new Set(originals.map(row => row.url).filter(Boolean))];
     if (urls.length > 1) {
       warnings.push(`${source.title}: 서로 다른 첨부 링크가 합쳐져 원본 항목을 유지했습니다. / Different links were merged; original items retained for review.`);
-      return item.sourceIds.map(id => ({ ...sources.get(id)! }));
+      return originals;
     }
+    if (!item.title.ko.trim() || (originals.some(row => row.body.trim()) && !item.body.ko.trim())) {
+      warnings.push(`${source.title} · 광고 문구가 비어 원본을 유지했습니다. / Empty notice. Original retained.`);
+      return originals;
+    }
+    if (!item.title.en.trim() || (item.body.ko.trim() && !item.body.en.trim())) {
+      warnings.push(`${source.title} · 영어 제목이나 본문이 빠졌습니다. / Check the missing English title or body.`);
+    }
+    const sourceText = originals.map(row => `${row.title}\n${row.body}`).join("\n");
+    const amounts = dollarAmounts(sourceText);
+    const changedAmount = (["ko", "en"] as const).some(lang => {
+      const written = dollarAmounts(`${item.title[lang]}\n${item.body[lang]}`);
+      return written.size !== amounts.size || [...amounts].some(amount => !written.has(amount));
+    });
+    if (changedAmount) warnings.push(`${source.title} · 한영 문구의 금액을 원문과 대조해 주세요. / Check dollar amounts in both languages against the source.`);
     const row = { ...bilingualRow(item.title.ko, item.title.en, item.body), id: source.id, url: urls[0] ?? "" };
     const itemEvents: BulletinRow[] = [];
     for (const [index, event] of item.events.entries()) {
@@ -102,7 +123,7 @@ export function parseBulletinGeneration(kind: GenerationKind, raw: unknown, sour
         continue;
       }
       let time = event.time;
-      if (time && !hasExplicitAnnouncementTime(item.sourceIds.map(id => `${sources.get(id)!.title}\n${sources.get(id)!.body}`).join("\n"), time)) {
+      if (time && !hasExplicitAnnouncementTime(sourceText, time)) {
         time = "";
         warnings.push(`${source.title}: 오전·오후가 명확하지 않은 시간은 비워 두었습니다. / Unconfirmed time left blank; check AM/PM in the source.`);
       }
@@ -111,10 +132,10 @@ export function parseBulletinGeneration(kind: GenerationKind, raw: unknown, sour
     events.push(...deduplicateCalendarRows(itemEvents));
     return [row];
   });
-  // A missing summary must never remove its original announcement.
+  // A missing notice must never remove its original announcement.
   for (const source of sourceRows) if (!used.has(source.id)) {
     rows.push({ ...source });
-    warnings.push(`${source.title}: AI 요약이 없어 원본을 유지했습니다. 번역을 확인해주세요. / No AI summary; original retained. Translation needs review.`);
+    warnings.push(`${source.title}: AI 문구가 없어 원본을 유지했습니다. 번역을 확인해주세요. / No generated notice. Original retained. Translation needs review.`);
   }
   if (events.length > 50) throw new Error("incomplete_sources");
   return { kind, warnings, rows, events, excluded };
