@@ -65,4 +65,8 @@
   .controls { display: grid; grid-template-columns: 44px 44px 1fr; }
   .controls strong { grid-column: 1 / -1; grid-row: 1; }
   .controls .today { justify-self: end; }
+  /* Give wide tabular digits room without shrinking the tap targets. */
+  .days { margin-inline: -8px; }
+  .days button { font-size: min(.9375rem, 9.5cqi); }
+  .days span { font-size: min(.8rem, 8.5cqi); }
 }
