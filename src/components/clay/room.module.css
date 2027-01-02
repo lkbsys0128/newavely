@@ -75,7 +75,7 @@
 .room .detail button:not(.primary):not(.demo *) { text-align: start; padding: 5px 9px; }
 .detail h2 { margin-inline: 10px; }
 .detail .primary { margin-top: 5px; }
-.art { display: block; background-repeat: no-repeat; pointer-events: none; }
+.art { display: block; background-repeat: no-repeat; pointer-events: none; object-fit: contain; user-select: none; }
 .stage, .lawn { position: relative; isolation: isolate; user-select: none; }
 .stage {
   overflow: hidden;
