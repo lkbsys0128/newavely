@@ -43,6 +43,12 @@ jobs:
           EVENT_HEAD: ${{ github.event.pull_request.head.sha }}
         run: node scripts/pr-validation-base.mjs >> "$GITHUB_OUTPUT"
 
+      - name: Select checks from the exact change set
+        id: plan
+        env:
+          VALIDATION_BASE: ${{ steps.merge_base.outputs.base || github.event.before }}
+        run: node scripts/validation-plan.mjs --ci
+
       - name: Install locked dependencies
         run: npm ci --ignore-scripts --no-audit
 
@@ -53,33 +59,64 @@ jobs:
         run: node scripts/production-migration-review.mjs
 
       - name: Lint changed code
+        if: steps.plan.outputs.lint == 'true' && steps.plan.outputs.lintAll != 'true'
         env:
           CI_LINT_BASE_SHA: ${{ steps.merge_base.outputs.base || github.event.before }}
         run: npm run lint:changed
 
+      - name: Lint tracked code when comparison is unavailable
+        if: steps.plan.outputs.lintAll == 'true'
+        env:
+          CI_LINT_BASE_SHA: '0000000000000000000000000000000000000000'
+        run: npm run lint:changed
+
       - name: Typecheck
+        if: steps.plan.outputs.types == 'true'
         run: npm run typecheck
 
+      - name: Run related tests
+        if: steps.plan.outputs.level != 'full'
+        env:
+          TEST_FILES: ${{ steps.plan.outputs.tests }}
+        run: |
+          read -r -a files <<< "$TEST_FILES"
+          test "${#files[@]}" -gt 0
+          node --test "${files[@]}"
+
       - name: Test
+        if: steps.plan.outputs.level == 'full'
         run: npm test
 
       - name: Build
+        if: steps.plan.outputs.build == 'true'
         run: npm run build
 
       - name: Guard against class static blocks in Chrome 91 client bundles
+        if: steps.plan.outputs.build == 'true'
         run: node scripts/check-client-static-blocks.mjs
 
+      - name: Check affected screens in Chrome
+        if: steps.plan.outputs.level == 'styles' || steps.plan.outputs.level == 'ui'
+        env:
+          SCREENS: ${{ steps.plan.outputs.screens }}
+        timeout-minutes: 8
+        run: npm run test:a11y -- --screens="$SCREENS"
+
       - name: Check dark mode accessibility in Chrome
+        if: steps.plan.outputs.level == 'full' || steps.plan.outputs.level == 'shared'
         timeout-minutes: 8
         run: npm run test:a11y
 
       - name: Check application routes and browser history in Chrome
+        if: steps.plan.outputs.level == 'full'
         timeout-minutes: 7
         run: npm run test:routing
 
       - name: Install the locked Playwright WebKit browser and Linux dependencies
+        if: steps.plan.outputs.level == 'full'
         run: node_modules/.bin/playwright-core install --with-deps webkit
 
       - name: Check immediate reload after Back in mobile WebKit
+        if: steps.plan.outputs.level == 'full'
         timeout-minutes: 3
         run: npm run test:webkit

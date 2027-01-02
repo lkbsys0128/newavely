@@ -130,6 +130,15 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
   const [videoProgress, setVideoProgress] = useState<number | null>(null);
   const [videoStatus, setVideoStatus] = useState("");
   useEffect(() => () => videoAbort.current?.abort(), []);
+  // The export section only exists after the lazy studio has mounted.
+  useEffect(() => {
+    if (demo) return;
+    const id = window.location.hash.slice(1);
+    if (id !== "slide-export" && id !== "pre-service-video-heading") return;
+    const frame = window.requestAnimationFrame(() =>
+      document.getElementById(id)?.scrollIntoView({ block: "start" }));
+    return () => window.cancelAnimationFrame(frame);
+  }, [demo]);
   // Keep the working deck across saves on this page. Wait for in-flight file
   // operations before switching editions so late results cannot replace it.
   if (edition.revision !== revision && !busy && !staging) {
@@ -620,7 +629,7 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
         }}>{ko ? "다음 광고 →" : "Next →"}</button>}
       </div>
     </fieldset>
-    {!demo && <div className={css.handoff}>
+    {!demo && <div id="slide-export" className={css.handoff}>
       <strong>{ko ? "저장 및 내보내기" : "Save and export"}</strong>
       <p>{ko ? "문구와 사진이 포함됩니다. 운영팀 안에서만 보관하세요. 파일을 다시 열면 검수는 다시 진행합니다." : "Keep this file and its photos within the service team. Review is required again when reopening."}</p>
       <button type="button" className={ui.compactAction} disabled={locked} onClick={saveDraft}>

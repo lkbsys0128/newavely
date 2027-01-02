@@ -22,8 +22,8 @@ function setAuditTheme(page) {
   }, { keys: themeKeys, value: theme });
 }
 
-const routes = [
-  "/week-preview", "/week-preview?day=sun", "/week-preview?day=tue", "/week-preview?day=sat", "/week-preview?view=prayer&day=mon",
+const allRoutes = [
+  "/week-preview", "/week-preview?view=gifts", "/week-preview?day=sun", "/week-preview?day=tue", "/week-preview?day=sat", "/week-preview?view=prayer&day=mon",
   ...["home", "member-home", "profile", "member-space", "public-links", "prayer-reader",
     "prayer", "prayer-generation", "bulletin-december", "bulletin-calendar", "bulletin",
     "sermons", "attendance", "permissions", "feedback", "audit", "group-years", "members",
@@ -33,6 +33,19 @@ const routes = [
   "/worship/preview", "/worship/preview?cue=1&first=1", "/worship/preview/announcements",
   "/worship/preview?task=script&view=editor", "/worship/preview?team=music&view=team",
 ];
+
+const filter = process.argv.find(arg => arg.startsWith("--screens="));
+const screens = filter?.slice("--screens=".length).split(",");
+const screenGroups = {
+  home: ["/design-preview?view=home", "/design-preview?view=member-home"],
+  postcards: ["/design-preview?view=member-home", ...allRoutes.filter(path => path.startsWith("/week-preview"))],
+  bulletin: allRoutes.filter(path => /^\/design-preview\?view=(?:member-)?bulletin/.test(path)),
+  studio: ["/worship/preview/announcements"],
+};
+const routes = screens ? [...new Set(screens.flatMap(name => {
+  if (!Object.hasOwn(screenGroups, name) || !screenGroups[name].length) throw new Error("Unknown screen group: " + name);
+  return screenGroups[name];
+}))] : allRoutes;
 
 // No writing, timer, or seven-day commitment is needed for the first check.
 async function checkFirstMoment(page) {
@@ -727,6 +740,13 @@ try {
       }
       await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
       const result = await page.evaluate(async () => {
+        // Cold loads can still be transitioning from the initial theme after fonts are ready.
+        // Wait only for short, active colour transitions, never polling or retrying a failed audit.
+        const colors = document.getAnimations().filter(animation =>
+          animation instanceof CSSTransition && animation.playState === "running" &&
+          ["color", "background-color"].includes(animation.transitionProperty) &&
+          animation.effect?.getComputedTiming().endTime <= 1000);
+        await Promise.allSettled(colors.map(animation => animation.finished));
         const { violations, incomplete } = await window.axe.run({ exclude: ["nextjs-portal"] }, {
           runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
         });
@@ -771,10 +791,12 @@ try {
     }
     await page.close();
   }
-  await checkMobileActions(browser);
-  await checkLargeTextLayout(browser);
-  await checkP4Contrast(browser, { base, themeKeys, localOnly });
-  await checkP5Accessibility(browser, { base, localOnly });
+  if (!screens) {
+    await checkMobileActions(browser);
+    await checkLargeTextLayout(browser);
+    await checkP4Contrast(browser, { base, themeKeys, localOnly });
+    await checkP5Accessibility(browser, { base, localOnly });
+  }
 } finally {
   server.kill();
   await browser?.close();

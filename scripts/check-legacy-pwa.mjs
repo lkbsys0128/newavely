@@ -82,13 +82,22 @@ async function checkSundayDownloads(page) {
     const heading = service.locator(`[data-help-row] time[datetime="${day}"]`);
     await heading.waitFor();
     assert.equal(new URL(page.url()).searchParams.get("date"), day);
-    assert.equal(await files.getByRole("button", { name: /가사 TXT$/ }).count(), 4);
+    const details = files.locator("details");
+    const summary = details.locator("summary");
+    assert.equal(await details.getAttribute("open"), null);
+    assert.equal(await files.getByRole("button", { name: /가사 TXT$/ }).count(), 0);
+    assert.ok(await files.getByRole("button", { name: "전체 다운로드 (ZIP)" }).isVisible());
     const [zip] = await Promise.all([
       page.waitForEvent("download"),
       files.getByRole("button", { name: "전체 다운로드 (ZIP)" }).tap(),
     ]);
     assert.equal(zip.suggestedFilename().normalize("NFC"), `${day}_찬양가사.zip`);
     assert.equal(await zip.failure(), null);
+    await summary.tap();
+    assert.notEqual(await details.getAttribute("open"), null);
+    assert.equal(await files.getByRole("button", { name: /가사 TXT$/ }).count(), 4);
+    await summary.tap();
+    assert.equal(await details.getAttribute("open"), null);
   }
 
   // Follow hydrated links. The server-rendered href can still be correct on old Chrome.
