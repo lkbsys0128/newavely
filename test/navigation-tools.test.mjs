@@ -231,6 +231,7 @@ test("ministry shortcuts and independent music space preserve team access and th
     "../../worship/song-archive/actions": { readWorshipSongArchive: async () => ({ versions: [], canImport: false }) },
     "../../worship/duty-actions": { readDutyRoster: async () => [] },
     "./music-team-operations": { MusicTeamOperations: () => null },
+    "@/lib/supabase/ministry-team-roster": { readMinistryTeamRoster: async () => [] },
     "@/lib/supabase/render-navigation": {
       getRenderNavigation: async () => ({ items }),
       worshipTeamShortcutPaths: team => team === "welcome" ? ["/new-family", "/attendance"] : [],
