@@ -29,6 +29,9 @@ export function useRecordsReturn(recent: boolean, loading: boolean) {
     const stop = () => { cancelled.current = true; };
     const inputs = ["touchstart", "wheel", "keydown", "pointerdown"];
     for (const input of inputs) window.addEventListener(input, stop, { passive: true });
+    const removeListeners = () => {
+      for (const input of inputs) window.removeEventListener(input, stop);
+    };
     const restore = () => {
       if (cancelled.current || saved.width !== window.innerWidth) return;
       const nav = el.parentElement?.querySelector(".mx-record-links");
@@ -39,7 +42,9 @@ export function useRecordsReturn(recent: boolean, loading: boolean) {
     // The browser can restore its own scroll after the route commits.
     const frame = requestAnimationFrame(() => {
       restore();
-      if (!loading && history.state?.recordsReturn) {
+      if (loading) return;
+      removeListeners();
+      if (history.state?.recordsReturn) {
         const state = { ...history.state };
         delete state.recordsReturn;
         history.replaceState(state, "");
@@ -48,7 +53,7 @@ export function useRecordsReturn(recent: boolean, loading: boolean) {
     return () => {
       cancelAnimationFrame(frame);
       el.style.minHeight = "";
-      for (const input of inputs) window.removeEventListener(input, stop);
+      removeListeners();
     };
   }, [recent, loading]);
   return list;

@@ -34,8 +34,10 @@ export async function checkRecordsReturn(browser) {
     const links = page.locator(".mx-record-links a");
     assert.deepEqual(await links.evaluateAll(els => els.map(el => el.getAttribute("href"))), paths);
     const paint = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    for (const [index, path] of paths.entries()) {
-      const link = links.nth(index);
+    // Repeat the first link to check manual scrolling while the list is pending.
+    for (const [index, path] of [...paths, paths[0]].entries()) {
+      const manual = index === paths.length;
+      const link = links.nth(manual ? 0 : index);
       const position = () => link.evaluate(el => {
         const box = el.getBoundingClientRect();
         const x = box.x + box.width / 2;
@@ -62,10 +64,15 @@ export async function checkRecordsReturn(browser) {
             JSON.stringify({ path, phase, before, after }));
         };
         await verify("loading");
+        if (manual) {
+          await page.keyboard.press("Home");
+          await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+        }
         release();
         await loaded.waitFor();
         await paint();
-        await verify("loaded");
+        if (manual) assert.equal(await page.evaluate(() => scrollY), 0);
+        else await verify("loaded");
       } finally {
         release();
       }
