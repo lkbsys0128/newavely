@@ -45,7 +45,7 @@ test("history requires administration or web draft access and dates are saved in
   assert.match(sql, /where event_date=p_date/);
   assert.match(sql, /not public.is_saved_bulletin_image\(name\)/);
   assert.ok(read("../db/schema.sql").includes(sql.trim()));
-  assert.match(read("../src/app/bulletin/page.tsx"), /if \(canEdit \|\| access.includes\("bulletin"\) \|\| access.includes\("publish"\)\) \{[\s\S]*get_bulletin_history/);
+  assert.match(read("../src/app/bulletin/page.tsx"), /if \(supabase && \(canEdit \|\| access.includes\("bulletin"\) \|\| access.includes\("publish"\)\)\) \{[\s\S]*get_bulletin_history/);
 });
 
 test("bulletin deletion uses admin checks, confirmation and audited versioned RPC", () => {

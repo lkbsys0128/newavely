@@ -1,6 +1,9 @@
+import { checkHomeCalendarLayout } from "./check-home-calendar-layout.mjs";
 import { checkPageReturn } from "./check-page-return.mjs";
 import { checkRecordsReturn } from "./check-records-return.mjs";
 import { checkMobileHelp } from "./check-mobile-help.mjs";
+import { checkMobilePngProof } from "./check-mobile-png-proof.mjs";
+import { checkMobilePngUpload } from "./check-mobile-png-upload.mjs";
 import { mobileViewports } from "./mobile-viewports.mjs";
 import { checkColdPhoto, checkMediaLoading } from "./check-media-loading.mjs";
 import assert from "node:assert/strict";
@@ -31,8 +34,21 @@ async function visit(page, path, selector, destination = path) {
   assert.equal(await page.locator(".next-error-h1, main .error-message[role=alert]").count(), 0, path);
 }
 
+async function atBulletin(page, hash, selector) {
+  await page.waitForURL(url => url.origin === base &&
+    (url.pathname === "/bulletin" || url.pathname === "/bulletin/public") && url.hash === hash);
+  await page.locator(selector).first().waitFor();
+}
+
 async function checkDestinations(page) {
-  for (const [path, selector] of Object.entries(publicPages)) await visit(page, path, selector);
+  for (const [path, selector] of Object.entries(publicPages)) {
+    if (path === "/bulletin") {
+      // The dev fixture can render the live route without executing middleware.
+      // The separate public route is still visited directly below.
+      assert.equal((await page.goto(base + path)).status(), 200);
+      await atBulletin(page, "", selector);
+    } else await visit(page, path, selector);
+  }
   for (const path of spacePages) await visit(page, path, "main .mx-login");
   for (const path of gatedPages) await visit(page, path, guest);
   for (const [path, destination] of Object.entries(redirects)) await visit(page, path, guest, destination);
@@ -59,11 +75,31 @@ async function checkBulletinImagePreview(page, lang) {
   }
 }
 
+async function checkBulletinCalendarKeyboard(page) {
+  await visit(page, "/design-preview?view=bulletin-calendar#calendar", 'button[data-date][aria-pressed="true"]');
+  const selected = page.locator('button[data-date][aria-pressed="true"]');
+  const grid = selected.locator("..");
+  const first = grid.locator('button[data-date$="-01"][data-outside="false"]');
+  await first.click();
+  const start = await selected.getAttribute("data-date");
+  const prior = new Date(new Date(start + "T00:00:00Z").getTime() - 86400000).toISOString().slice(0, 10);
+  const address = page.url();
+  await selected.press("ArrowLeft");
+  await grid.locator(`button[data-date="${prior}"][aria-pressed="true"]:focus`).waitFor();
+  assert.equal(await grid.locator('button[data-date][tabindex="0"]').count(), 1);
+  await selected.press("ArrowRight");
+  await grid.locator(`button[data-date="${start}"][aria-pressed="true"]:focus`).waitFor();
+  await page.keyboard.press("Tab");
+  assert.equal(await grid.locator("button[data-date]:focus").count(), 0);
+  assert.equal(page.url(), address);
+  console.log("Public bulletin calendar keyboard focus and month boundaries passed");
+}
+
 async function checkReader(page, mobile) {
   await visit(page, "/", guest);
   // Streamed markup may include a hidden copy. Still require exactly one visible shortcut.
   await page.locator('.mx-guest-shortcuts a[href="/bulletin#news"]:visible').click();
-  await at(page, "/bulletin#news", tabs + ':nth-child(2)[aria-pressed=true]');
+  await atBulletin(page, "#news", tabs + ':nth-child(2)[aria-pressed=true]');
   const views = page.getByRole("group", { name: mobile ? "광고 보기 방식" : "News view" }).getByRole("button");
   await views.first().waitFor();
   assert.deepEqual(await views.allTextContents(), mobile ? ["포스터", "목록"] : ["Posters", "List"]);
@@ -86,7 +122,7 @@ async function checkReader(page, mobile) {
   await page.goBack();
   await at(page, "/", guest);
   await page.locator('.mx-guest-shortcuts a[href="/bulletin#calendar"]:visible').click();
-  await at(page, "/bulletin#calendar", tabs + ':nth-child(4)[aria-pressed=true]');
+  await atBulletin(page, "#calendar", tabs + ':nth-child(4)[aria-pressed=true]');
 
   await visit(page, bulletin + "#notes", dialog + " .mx-login");
   assert.equal(await page.locator(".mx-group-prayers").count(), 0);
@@ -115,6 +151,16 @@ async function checkReader(page, mobile) {
   await at(page, bulletin + "#worship", tabs + ":first-child[aria-pressed=true]");
   await page.reload();
   await at(page, bulletin + "#worship", tabs + ":first-child[aria-pressed=true]");
+  // Section keyboard shortcuts preserve standard Tab navigation and honor the visible section order.
+  const sectionButtons = page.locator(tabs);
+  await sectionButtons.first().focus();
+  for (const [key, index, fragment] of [["ArrowRight", 1, "news"], ["End", 4, "info"], ["ArrowRight", 4, "info"], ["ArrowLeft", 3, "calendar"], ["Home", 0, "worship"], ["ArrowLeft", 0, "worship"]]) {
+    await page.keyboard.press(key);
+    await at(page, bulletin + "#" + fragment, tabs + `:nth-child(${index + 1})[aria-pressed=true]:focus`);
+  }
+  await page.keyboard.press("Tab");
+  await sectionButtons.nth(1).and(page.locator(":focus")).waitFor();
+  assert.equal(await sectionButtons.first().getAttribute("aria-pressed"), "true");
   if (mobile) {
     const session = await page.context().newCDPSession(page);
     const heading = page.locator(".web-bulletin-worship h3").first();
@@ -158,7 +204,8 @@ async function checkDock(page) {
   await page.addStyleTag({ content: "nextjs-portal { display: none !important }" });
   for (const [path, selector] of [["/bulletin", tabs], ["/community", ".mx-login"], ["/space", ".mx-login"], ["/", guest]]) {
     await page.locator('.mx-bottom a[href="' + path + '"]').click();
-    await at(page, path, selector);
+    if (path === "/bulletin") await atBulletin(page, "", selector);
+    else await at(page, path, selector);
     const current = page.locator('.mx-bottom [aria-current="page"]');
     assert.equal(await current.getAttribute("href"), path);
   }
@@ -1436,6 +1483,39 @@ async function checkHomeLists(page) {
   assert.equal(await expand.getAttribute("aria-expanded"), "false");
 }
 
+async function checkCalendarWidget(page, lang) {
+  const calendar = page.locator('section[aria-labelledby="home-calendar-title"]');
+  const option = page.locator("#home-options button").filter({ hasText: /^(캘린더|Calendar)$/ });
+  const toggle = async () => {
+    await page.locator('button[aria-controls="home-options"]').click();
+    await option.click();
+    await page.locator("#home-options button").filter({ hasText: /^(완료|Done)$/ }).click();
+  };
+  assert.equal(await calendar.count(), 0);
+  await toggle();
+  await calendar.waitFor();
+  await page.reload();
+  await calendar.waitFor();
+  const next = calendar.getByRole("button", { name: /^(다음 달|Next month)$/ });
+  if (lang === "ko") await next.click();
+  const day = calendar.locator("button[data-event]").filter({ hasText: /^3$/ });
+  await day.click();
+  await calendar.locator('time[datetime="2027-01-03"]').waitFor();
+  assert.match(await calendar.innerText(), /소그룹실|Small group room/);
+  assert.equal(await calendar.getByText(/뉴웨이브 주일 예배|Newave Sunday Worship/).count(), 1);
+  assert.equal(await calendar.locator("a").first().getAttribute("href"), "/calendar?date=2027-01-03#calendar-selected-date");
+  assert.ok(await day.evaluate(el => {
+    const dot = getComputedStyle(el, "::before");
+    return dot.content !== "none" && dot.opacity === "1" && parseFloat(dot.width) > 0;
+  }));
+  await next.click();
+  await calendar.locator('a[href="/calendar?date=2027-02-01#calendar-selected-date"]').first().waitFor();
+  await calendar.getByRole("button", { name: /^(오늘|Today)$/ }).click();
+  await calendar.locator('button[aria-current="date"][aria-pressed="true"]').waitFor();
+  await toggle();
+  await calendar.waitFor({ state: "detached" });
+}
+
 async function checkUpcomingDay(page, lang) {
   const path = "/design-preview?view=member-home";
   const href = "/calendar?date=2027-01-03#calendar-selected-date";
@@ -1753,14 +1833,16 @@ async function checkWorshipMaterialDownloads(page, mobile) {
   assert.equal(await details.getAttribute("open"), null);
   await page.evaluate(() => document.fonts.ready);
   const layout = await hub.evaluate(el => {
-    const prep = [...el.parentElement.children].find(child => child !== el &&
-      child.tagName === "SECTION" && child.querySelector("h2"));
+    const prep = el.parentElement.querySelector(":scope > [data-worship-tasks]");
+    const roster = el.parentElement.querySelector(':scope > [aria-labelledby="ministry-roster-title"]');
     const a = el.getBoundingClientRect();
     const b = prep.getBoundingClientRect();
     return { widthFits: document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1,
       target: el.querySelector("summary").getBoundingClientRect().height,
+      afterTasks: !!roster && roster.getBoundingClientRect().top >= Math.max(a.bottom, b.bottom) - 1,
       above: a.bottom <= b.top + 1, alongside: a.left > b.right };
   });
+  assert.ok(layout.afterTasks, "Team roster must follow materials and preparation tasks");
   assert.ok(layout.widthFits, "Material hub must fit viewport");
   assert.ok(layout.target >= 44, "Disclosure must have a 44px touch target");
   assert.ok(mobile ? layout.above : layout.alongside, "Material hub must precede tasks on mobile and sit alongside on desktop");
@@ -1804,7 +1886,10 @@ async function checkGuestLandscapeHelp(page) {
 await withRoutingServer(async () => {
   const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE, args: ["--no-sandbox", "--disable-dev-shm-usage"] } : { channel: "chrome" });
   try {
+    await checkMobilePngUpload(browser);
+    await checkMobilePngProof(browser);
     await checkMobileHelp(browser);
+    await checkHomeCalendarLayout(browser);
     await checkRecordsReturn(browser);
     await checkPageReturn(browser);
     await checkCompactFilters(browser);
@@ -1829,6 +1914,7 @@ await withRoutingServer(async () => {
         if (mobile) await checkDestinations(page);
         await checkBulletinImagePreview(page, lang);
         await checkReader(page, mobile);
+        await checkBulletinCalendarKeyboard(page);
         await checkMediaLoading(page, mobile);
         if (mobile) {
           await checkDock(page);
@@ -1869,6 +1955,7 @@ await withRoutingServer(async () => {
         }
         await checkHomeGreeting(page, mobile);
         await checkHomeLists(page);
+        await checkCalendarWidget(page, lang);
         await checkUpcomingDay(page, lang);
         await checkAttendanceHomeWidget(page);
         await checkGuestLandscapeHelp(page);

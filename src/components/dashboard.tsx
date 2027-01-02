@@ -28,7 +28,7 @@ import { ActionOptions, IconAction } from "@/components/action-tools";
 import { MemberProfilePeek } from "@/components/member-avatar";
 import { mergeCommunityCalendarEvents, type BulletinCalendarSource } from "@/lib/community-calendar";
 import { validBulletinDate } from "@/lib/bulletin";
-import { pacificCalendarToday } from "@/lib/bulletin-calendar";
+import { pacificCalendarToday, sundayWorshipTime } from "@/lib/bulletin-calendar";
 import { formatClockTime } from "@/lib/clock-time";
 import {
   CalendarDayAgenda, CalendarMonthAgenda, CalendarMonthDates, CalendarMonthHeading,
@@ -805,7 +805,6 @@ function getCustomFieldString(member: Member, key: string) {
   return typeof value === "string" || typeof value === "number" ? String(value).trim() : "";
 }
 
-const sundayWorshipTime = "14:00";
 const calendarEventTypeLabels: Record<CalendarEvent["eventType"], MessageKey> = {
   event: "calendarEventKind",
   meeting: "calendarMeetingKind",

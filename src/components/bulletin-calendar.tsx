@@ -4,12 +4,13 @@ import { MediaImage } from "./media-image";
 
 import { PageShare } from "@/components/prayer-share";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import type { KeyboardEvent } from "react";
 import { ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
 import { useLanguage } from "./language-provider";
 import { formatClockTime } from "@/lib/clock-time";
 import { safeBulletinUrl, type BulletinRow } from "@/lib/bulletin-content";
-import { bulletinEventDates, calendarDays, calendarMonth, pacificCalendarToday, sortBulletinEvents } from "@/lib/bulletin-calendar";
+import { bulletinCalendarKeyboardDate, bulletinEventDates, calendarDays, calendarMonth, pacificCalendarToday, sortBulletinEvents } from "@/lib/bulletin-calendar";
 import styles from "./bulletin-calendar.module.css";
 import { translatedBulletinRow } from "@/lib/bulletin-translation";
 
@@ -26,6 +27,23 @@ export function BulletinCalendar({ rows, date, sharePublished = false }: { rows:
   const month = selection?.month ?? calendarMonth(today || date);
   const selected = selection?.day ?? (today || date);
   const days = calendarDays(month);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const pendingFocus = useRef<string | null>(null);
+  const keyboardHintId = useId();
+  useLayoutEffect(() => {
+    if (pendingFocus.current !== selected) return;
+    pendingFocus.current = null;
+    gridRef.current?.querySelector<HTMLButtonElement>(`[data-date="${selected}"]`)?.focus();
+  }, [selected, month]);
+  function moveByKeyboard(event: KeyboardEvent<HTMLButtonElement>, day: string) {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const next = bulletinCalendarKeyboardDate(day, event.key);
+    if (!next) return;
+    event.preventDefault();
+    if (next === day) return;
+    pendingFocus.current = next;
+    setSelection({ month: calendarMonth(next), day: next });
+  }
   const events = useMemo(() => rows.map(row => ({ row, dates: bulletinEventDates(row, date, month) })), [rows, date, month]);
   const byDay = new Map<string, BulletinRow[]>();
   for (const event of events) for (const day of event.dates) byDay.set(day, [...(byDay.get(day) ?? []), event.row]);
@@ -49,10 +67,11 @@ export function BulletinCalendar({ rows, date, sharePublished = false }: { rows:
       </div>
     </div>
     <div className={styles.weekdays} aria-hidden="true">{Array.from({ length: 7 }, (_, index) => <span key={index}>{format(`2026-11-${String(index + 1).padStart(2, "0")}`, { weekday: "short" })}</span>)}</div>
-    <div className={styles.grid} role="group" aria-label={t("bulletinCalendarDates")}>
+    <span id={keyboardHintId} hidden>{t("bulletinCalendarKeyboardHint")}</span>
+    <div ref={gridRef} className={styles.grid} role="group" aria-label={t("bulletinCalendarDates")} aria-describedby={keyboardHintId}>
       {days.map(day => {
         const count = byDay.get(day)?.length ?? 0;
-        return <button key={day} type="button" data-tab-swipe="" className={styles.day} data-outside={day.slice(0, 7) !== month.slice(0, 7)} aria-current={day === today ? "date" : undefined} aria-pressed={selected === day}
+        return <button key={day} type="button" data-tab-swipe="" data-date={day} tabIndex={selected === day ? 0 : -1} onKeyDown={event => moveByKeyboard(event, day)} className={styles.day} data-outside={day.slice(0, 7) !== month.slice(0, 7)} aria-current={day === today ? "date" : undefined} aria-pressed={selected === day}
           aria-label={`${format(day, { month: "long", day: "numeric", weekday: "long" })}${day === today ? `, ${t("bulletinCalendarToday")}` : ""}, ${t("bulletinCalendarEvents")} ${count}`}
           aria-controls="bulletin-calendar-details" onClick={() => setSelection({ month: calendarMonth(day), day })}>
           <span className={styles.number}>{Number(day.slice(8))}</span>

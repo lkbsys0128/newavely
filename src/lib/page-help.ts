@@ -1,6 +1,7 @@
 import type { Locale } from "./i18n";
 import type { NavItem } from "./navigation";
 import { parseWorshipTeam, type WorshipTeam } from "./worship-workspaces";
+import { publicBulletinPath } from "./public-bulletin-route";
 
 type Tip = [label: string, description: string, englishLabel: string, englishDescription: string];
 function localize([label, text, enLabel, enText]: Tip, locale: Locale) {
@@ -58,6 +59,9 @@ const guides = {
     ["목사님께만", "개인 요청을 선택하고 메일 앱에서 작성한 뒤 직접 보내세요. 앱에는 기도제목이 저장되지 않아요.", "Pastor only", "Choose a personal request, then write and send it in your mail app. Newavely does not store it."],
     ["중보기도팀에", "팀 요청에서 익명 또는 이름 공개를 선택하고 기도제목을 작성해 보내세요.", "Prayer team", "Choose anonymous or named sharing, write your request and submit it."],
     ["공개 범위", "팀 요청은 최고관리자와 중보기도팀 권한이 있는 사람만 볼 수 있어요.", "Who can read it", "Only the owner and authorized prayer team members can read team requests."]),
+  "/praise": guide("찬양 플레이리스트", "Worship playlists",
+    ["미리 듣기", "곡을 눌러 YouTube에서 들어 보세요. 돋보기는 YouTube 검색, 시계 아이콘은 이 곡을 부른 주일을 보여줘요.", "Listen ahead", "Open a song on YouTube. Use the search icon to find recordings and the history icon to see Sundays with that song."],
+    ["지난 찬양", "주일별 모아보기에서 날짜를 선택하세요. 공유 버튼으로 해당 주일의 링크를 보낼 수 있어요.", "Earlier Sundays", "Choose a date from the archive. Use Share to send a link to that Sunday."]),
   "/calendar": guide("캘린더", "Calendar",
     ["날짜 찾기", "원하는 달로 이동한 뒤 일정이 있는 날짜를 선택하세요.", "Find a date", "Go to a month and select a date with events."],
     ["일정 확인", "선택한 날짜의 일정에서 시간과 장소를 확인하세요.", "Plan ahead", "Check the listed times and locations for that day."]),
@@ -262,6 +266,7 @@ function serviceTask(task: string | null, edit: boolean) {
 type Query = Pick<URLSearchParams, "get" | "has">;
 
 export function pageHelp(path: string, query: Query, items: readonly NavItem[], signedIn: boolean, mode?: string) {
+  if (path === publicBulletinPath) return guides["/bulletin"];
   if (path === "/design-preview") {
     const view = query.get("view");
     if (view === "member-home" && !["guest", "pending"].includes(query.get("state") ?? "")) return guides["/"];
@@ -292,6 +297,7 @@ export function pageHelp(path: string, query: Query, items: readonly NavItem[], 
       ["사회자", "담당자는 배정 기간에 지난 주일의 공개 대본도 읽을 수 있어요.", "Hosts", "Hosts can also read past published scripts while assigned."]);
     return guides["/worship"];
   }
+  if (path === "/worship/preview/praise") return guides["/praise"];
   if (path.startsWith("/ministry/")) {
     const team = parseWorshipTeam(path.split("/")[2]);
     if (team) return teamGuide(team, true);

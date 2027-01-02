@@ -2,14 +2,18 @@ import { spaceEnabled, spaceViewer } from "@/lib/supabase/member-space";
 import { renderAccess } from "@/lib/supabase/individual-access";
 import type { IndividualKey } from "@/lib/permission-center";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
+import { hasRequestSessionCookie } from "@/lib/supabase/request-session";
+import { createClient } from "@/lib/supabase/server";
 import { getRenderMemberRow } from "@/lib/supabase/current-member-row";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { bulletinBucket, bulletinSummary, canManageBulletin, validBulletinDate, type Bulletin } from "@/lib/bulletin";
 import { bulletinStaffForDate } from "@/lib/bulletin-content";
 import { BulletinPage } from "@/components/bulletin-page";
+import { PublicBulletinReader } from "@/components/public-bulletin-reader";
 import { seattleDate } from "@/lib/prayer-meetings";
 import { getPublicLinks, type PublicLink } from "@/lib/public-links";
 import { getAnonymousLinks } from "@/lib/anonymous-links";
+import { getAnonymousBulletin, type AnonymousBulletin } from "@/lib/supabase/public-bulletin";
 import { isSunday } from "@/lib/weekly-worship";
 
 export const dynamic = "force-dynamic";
@@ -19,9 +23,10 @@ export const metadata = { title: "주보 | Newavely" };
 export default async function Page({ searchParams }: { searchParams: Promise<{ date?: string; worshipSync?: string }> }) {
   const params = await searchParams;
   const syncDate = params.worshipSync === "1" && typeof params.date === "string" && isSunday(params.date) ? params.date : undefined;
+  let praiseTracks: import("@/lib/praise-playlist").PraiseTrack[] | undefined;
   let history: Bulletin[] = [];
   let latestDate = "";
-  let bulletin: Bulletin | null = null;
+  let bulletin: AnonymousBulletin | null = null;
   let reviewDate: string | undefined;
   let imageUrl = "";
   let canEdit = false;
@@ -29,18 +34,21 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
   let error = "";
   let links: PublicLink[] = [];
   let linksError = "";
+  let anonymous = false;
   try {
     if (!hasSupabaseEnv()) throw new Error("setup");
-    const { supabase, user } = await getRequestAuth();
+    const { supabase, user } = await hasRequestSessionCookie()
+      ? await getRequestAuth() : { supabase: null, user: null };
+    anonymous = !user;
     const [publicLinks, member, result] = await Promise.all([
-      (user ? getPublicLinks(supabase) : getAnonymousLinks()).then(
+      (supabase && user ? getPublicLinks(supabase) : getAnonymousLinks()).then(
         (data) => ({ data, error: "" }),
         () => ({ data: [], error: "링크를 불러오지 못했습니다. 잠시 후 다시 확인해주세요." }),
       ),
-      user
+      supabase && user
         ? getRenderMemberRow(supabase, user.id)
         : Promise.resolve({ data: null, error: null }),
-      supabase.rpc("get_public_bulletin"),
+      supabase && user ? supabase.rpc("get_public_bulletin") : getAnonymousBulletin().then(data => ({ data, error: null })),
     ]);
     links = publicLinks.data;
     linksError = publicLinks.error;
@@ -50,7 +58,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
     bulletin = result.data as Bulletin | null;
     latestDate = bulletin?.event_date ?? "";
     if (user && !canEdit) access = await renderAccess();
-    if (canEdit || access.includes("bulletin") || access.includes("publish")) {
+    if (supabase && (canEdit || access.includes("bulletin") || access.includes("publish"))) {
       const past = await supabase.rpc("get_bulletin_history");
       if (past.error) throw past.error;
       history = (past.data ?? []) as Bulletin[];
@@ -74,13 +82,26 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
         bulletin = { ...bulletin, draft_content: { ...draft_content, sections } };
       }
     }
+    if (supabase && member.data && bulletin?.content && bulletin.published && bulletin.event_date === latestDate) {
+      // Playlist access stays member-only. A missing release must not break the bulletin.
+      try {
+        const playlist = await supabase.rpc("read_praise_playlists", { p_day: latestDate, p_weeks: false });
+        if (!playlist.error) praiseTracks = playlist.data?.selected?.tracks;
+      } catch { /* Keep the bulletin's original links. */ }
+    }
     if (bulletin?.image_path && (canEdit || bulletin.event_date === latestDate)) {
-      const signed = await supabase.storage.from(bulletinBucket).createSignedUrl(bulletin.image_path, 3600);
+      const client = supabase ?? await createClient();
+      const signed = await client.storage.from(bulletinBucket).createSignedUrl(bulletin.image_path, 3600);
       if (signed.error) throw signed.error;
       imageUrl = signed.data.signedUrl;
     }
   } catch {
     error = "주보를 불러오지 못했습니다. 잠시 후 새로고침해주세요.";
   }
-  return <main className="main-content bulletin-page"><BulletinPage viewer={spaceEnabled && !error ? await spaceViewer() : undefined} key={(canEdit || access.includes("bulletin") ? syncDate : undefined) ?? bulletin?.event_date ?? "empty"} bulletin={bulletin} syncDate={syncDate} reviewDate={error ? undefined : reviewDate} history={error ? [] : history.map(bulletinSummary)} latestDate={latestDate} imageUrl={imageUrl} access={error ? [] : access} canEdit={canEdit && !error} error={error} today={seattleDate()} links={links} linksError={linksError} /></main>;
+  if (anonymous && !error && bulletin?.published && bulletin.content && !imageUrl) {
+    return <main className="main-content bulletin-page"><PublicBulletinReader key={bulletin.event_date}
+      title={bulletin.title} date={bulletin.event_date} content={bulletin.content} englishSermon={!!bulletin.hasEnglishSermon}
+      memberSpace={spaceEnabled} links={links} linksError={linksError} /></main>;
+  }
+  return <main className="main-content bulletin-page"><BulletinPage praiseTracks={praiseTracks} anonymous={anonymous} viewer={spaceEnabled && !error ? (anonymous ? "guest" : await spaceViewer()) : undefined} key={(canEdit || access.includes("bulletin") ? syncDate : undefined) ?? bulletin?.event_date ?? "empty"} bulletin={bulletin} syncDate={syncDate} reviewDate={error ? undefined : reviewDate} history={error ? [] : history.map(bulletinSummary)} latestDate={latestDate} imageUrl={imageUrl} access={error ? [] : access} canEdit={canEdit && !error} error={error} today={seattleDate()} links={links} linksError={linksError} /></main>;
 }

@@ -4,7 +4,7 @@ import { PageShare } from "@/components/prayer-share";
 
 import Link from "next/link";
 import { ArrowDownRight, ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
-import { useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import type { Locale, MessageKey } from "@/lib/i18n";
 import type { CalendarEvent } from "@/lib/types";
 import { useLanguage } from "./language-provider";
@@ -251,17 +251,27 @@ export function CalendarMonthAgenda({ events, renderActions }: {
   const { t, locale } = useLanguage();
   const weekdayFormat = new Intl.DateTimeFormat(locale, { weekday: "short" });
   const fullDateFormat = new Intl.DateTimeFormat(locale, { dateStyle: "full" });
+  const openDateHint = useId();
   const counts = { worship: 0, custom: 0, birthday: 0 };
   for (const items of events.values()) for (const item of items) counts[item.type] += 1;
 
   useLayoutEffect(() => {
     const date = history.state?.calendarListDate;
-    if (date && events.has(date)) {
-      document.getElementById("calendar-agenda-" + date)?.querySelector("a")?.focus({ preventScroll: true });
-    }
+    if (!date || !events.has(date)) return;
+    const link = document.getElementById("calendar-agenda-" + date)?.querySelector("a");
+    if (!link) return;
+    // A directly loaded #calendar-list can reset focus after popstate while the
+    // browser restores its fragment. Let it finish without stealing a user's next focus.
+    const frame = requestAnimationFrame(() => {
+      if (document.activeElement === document.body && link.isConnected && location.hash === "#calendar-list") {
+        link.focus({ preventScroll: true });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
   }, [events]);
 
   return <div>
+    <span hidden id={openDateHint}>{t("communityHomeOpenDate")}</span>
     <ul className={styles.monthCounts} aria-label={t("calendarMonthSummary")}>
       {(Object.keys(counts) as Array<keyof typeof counts>).map((kind) => <li key={kind}>
         <span className={styles.marker} data-kind={kind} aria-hidden="true" />
@@ -270,18 +280,19 @@ export function CalendarMonthAgenda({ events, renderActions }: {
     </ul>
     {events.size ? [...events].map(([dateKey, items]) => {
       const date = calendarDate(dateKey);
-      return <section className={styles.agendaDay} key={dateKey} aria-labelledby={"calendar-agenda-" + dateKey}>
+      return <div className={styles.agendaDay} key={dateKey}>
         <h3 id={"calendar-agenda-" + dateKey}>
           <a className={styles.dayLink} href={calendarDayPath(dateKey)} onClick={event => openAgendaDay(event, dateKey)}
-            aria-label={`${fullDateFormat.format(date)} · ${t("communityHomeOpenDate")}`}>
+            aria-describedby={openDateHint}>
             <time dateTime={dateKey}>
-              <strong>{date.getDate()}</strong>
-              <span>{weekdayFormat.format(date)}</span>
+              <span className="visually-hidden">{fullDateFormat.format(date)}</span>
+              <strong aria-hidden="true">{date.getDate()}</strong>
+              <span aria-hidden="true">{weekdayFormat.format(date)}</span>
             </time>
           </a>
         </h3>
         <CalendarEvents items={items} renderActions={renderActions} />
-      </section>;
+      </div>;
     }) : <p className={styles.empty}>{t("calendarMonthEmpty")}</p>}
   </div>;
 }

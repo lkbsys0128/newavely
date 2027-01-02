@@ -16,6 +16,7 @@ export function roleViewSnapshot(role: ViewRole) {
       : item.href === "/worship" ? admin ? "wwPermission" : role === "leader" ? "wwRead" : "scopeUnavailable"
       : item.explicitGrant ? visible.has(item.href) ? "pastoralOwnerScope" : "scopeUnavailable"
       : item.requiredPermission && !hasPermission(role, item.requiredPermission) ? "scopeUnavailable"
+      : item.href === "/praise" ? "praiseScope"
       : item.href === "/profile" ? "scopeSelf"
       : item.href === "/" ? "scopeShared"
       : item.href === "/calendar" ? admin ? "scopeCalendarManage" : "scopeCalendarRead"

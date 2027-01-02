@@ -14,14 +14,14 @@ export function PrayerShare({ text }: { text?: string } = {}) {
   return <PageShare description={t("prayerPermanentShare")} title={t("prayer")} text={text} buildLink={() => prayerShareLink} showQr />;
 }
 
-export function BulletinShare({ text }: { text?: string } = {}) {
+export function BulletinShare({ text, getText }: { text?: string; getText?: () => string } = {}) {
   const { t } = useLanguage();
-  return <PageShare description={t("bulletinPermanentQr")} title={t("bulletin")} text={text} buildLink={(origin) => new URL("/bulletin", origin).href} showQr />;
+  return <PageShare description={t("bulletinPermanentQr")} title={t("bulletin")} text={text} getText={getText} buildLink={(origin) => new URL("/bulletin", origin).href} showQr />;
 }
 
 // Explicitly supplied content and links only: never scrape the DOM or use the current URL.
-export function PageShare({ title, description, buildLink, text, showQr = false, label, className = "", disabled = false }: {
-  title: string; description?: string; buildLink?: (origin: string) => string; text?: string;
+export function PageShare({ title, description, buildLink, text, getText, showQr = false, label, className = "", disabled = false }: {
+  title: string; description?: string; buildLink?: (origin: string) => string; text?: string; getText?: () => string;
   showQr?: boolean; label?: string; className?: string; disabled?: boolean;
 }) {
   const { t } = useLanguage();
@@ -30,6 +30,7 @@ export function PageShare({ title, description, buildLink, text, showQr = false,
   const busy = useRef(false);
   // Mount only the active sheet, outside page-specific toolbars and list item styles.
   const [link, setLink] = useState<string | null>(null);
+  const [openedText, setOpenedText] = useState("");
   const url = link ?? "";
   const mountDialog = useCallback((node: HTMLDialogElement | null) => {
     dialog.current = node;
@@ -42,13 +43,15 @@ export function PageShare({ title, description, buildLink, text, showQr = false,
   const [copyKind, setCopyKind] = useState<"link" | "text">("link");
   const [sharing, setSharing] = useState(false);
   const [shareFailed, setShareFailed] = useState(false);
-  const value = text?.trim() || "";
+  const value = getText ? openedText : text?.trim() || "";
   const triggerLabel = label || t("share");
-  const shareData = (link: string): ShareData => ({ title, ...(value ? { text: value } : {}), ...(link ? { url: link } : {}) });
+  const shareData = (link: string, body = value): ShareData => ({ title, ...(body ? { text: body } : {}), ...(link ? { url: link } : {}) });
   function open() {
     const link = buildLink?.(window.location.origin) || "";
+    const body = getText ? getText().trim() : value;
+    if (getText) setOpenedText(body);
     setLink(link);
-    setSupported(nativeShareAvailable(navigator, shareData(link)));
+    setSupported(nativeShareAvailable(navigator, shareData(link, body)));
     setQr(false); setExpanded(false); setCopyState("idle"); setShareFailed(false);
   }
   async function copy(kind: "link" | "text") {
@@ -81,7 +84,7 @@ export function PageShare({ title, description, buildLink, text, showQr = false,
       <span aria-live="polite">{copied ? t(kind === "link" ? "linkCopied" : "shareTextCopied") : t(kind === "link" ? "copyLink" : "shareCopyText")}</span>
     </button>;
   }
-  if (!buildLink && !value) return null;
+  if (!buildLink && !getText && !value) return null;
   return <>
     <IconAction className={`page-share-trigger ${className}`} label={`${triggerLabel} · ${title}`}
       disabled={disabled} onClick={open} aria-haspopup="dialog">
@@ -117,7 +120,12 @@ export function PageShare({ title, description, buildLink, text, showQr = false,
           {shareFailed && <p role="alert" className="prayer-message">{t("shareAppFailed")}</p>}
         </>}
         {copyState === "failed" && <p className="prayer-message" role="alert">{t(copyKind === "text" ? "shareTextFailed" : "copyFailed")}</p>}
-        {(qr || copyState === "failed" && copyKind === "link") && <div className="management-form"><label>{t("shareLink")}<input readOnly value={url} onFocus={(event) => event.currentTarget.select()} /></label></div>}
+        {url && <div className="management-form"><label>{t("shareLink")}<textarea readOnly value={url} rows={2} dir="ltr" spellCheck={false} onFocus={(event) => event.currentTarget.select()} onClick={(event) => {
+          const field = event.currentTarget;
+          field.focus({ preventScroll: true });
+          // WebKit can collapse the selection while finishing a native tap.
+          requestAnimationFrame(() => { if (document.activeElement === field) field.select(); });
+        }} /></label></div>}
         {copyState === "failed" && copyKind === "text" && <div className="management-form"><label>{t("shareCopyText")}<textarea readOnly rows={6} value={value} onFocus={event => event.currentTarget.select()} /></label></div>}
       </div>
     </dialog>, document.body)}

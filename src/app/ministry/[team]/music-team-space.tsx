@@ -8,6 +8,7 @@ import { cueHref, ministryTeamHref, worshipHref, type WorshipPreviewParams } fro
 import { seattleDate } from "@/lib/prayer-meetings";
 import { upcomingSunday } from "@/lib/sermons";
 import { archiveSongParts, archiveSongSearchKey } from "@/lib/worship-archive-setlist";
+import { ArchiveLinks } from "../../worship/archive-links";
 import { readWorshipMusicPlan } from "../../worship/music-actions";
 import { readWorshipSongArchive } from "../../worship/song-archive/actions";
 import { readDutyRoster } from "../../worship/duty-actions";
@@ -15,6 +16,8 @@ import { SongSequence, TrackTitle } from "../../worship/worship-sequence";
 import css from "../../worship/worship.module.css";
 import type { WorshipMusicPlan } from "@/lib/worship-music";
 import styles from "./music-team.module.css";
+import { readMinistryTeamRoster } from "@/lib/supabase/ministry-team-roster";
+import { MinistryTeamRoster } from "../../worship/ministry-team-roster";
 import { MusicTeamOperations, type MusicTeamView } from "./music-team-operations";
 
 export async function MusicTeamSpace({ day, view, query, limit, manager, status, sample }: {
@@ -27,7 +30,8 @@ export async function MusicTeamSpace({ day, view, query, limit, manager, status,
   const archiveHref = tabHref("archive");
   const prepHref = worshipHref({ team: "music" }, day, sample ? {...sample.params,view:"team"} : undefined);
   const archive = view !== "archive" ? null : sample ? {
-    versions: sample.plan.songs.map(song => ({ title: song.title, songKey: song.title, day, flow: song.flow, musicalKey: song.key, sourceTab: null })),
+    versions: sample.plan.songs.map(song => ({ title: song.title, songKey: song.title, day, flow: song.flow, musicalKey: song.key, sourceTab: null,
+      track: {title:song.title,videoId:"",artist:"뉴웨이브"} })),
   } : await readWorshipSongArchive();
   const [result, roster] = view !== "overview" ? [null, null] as const : sample ? [{plan: sample.plan}, null] as const : await Promise.all([
     readWorshipMusicPlan(day), manager ? readDutyRoster() : null,
@@ -63,6 +67,7 @@ export async function MusicTeamSpace({ day, view, query, limit, manager, status,
             <summary style={{ cursor: "pointer", paddingBlock: 10 }}><strong>{arrangements[0].title}</strong> · {arrangements.length}</summary>
             <ol style={{ paddingInlineStart: 20 }}>{arrangements.map((version, index) => <li key={index} style={{ display: "block" }}>
               <small><time dateTime={version.day}>{version.day}</time> {version.musicalKey && ` · Key ${version.musicalKey}`}</small>
+              <ArchiveLinks version={version} preview={!!sample} />
               {version.flow ? <SongSequence parts={archiveSongParts(version)} /> : <p><LocalizedText id="worshipSongArchiveFlowMissing" /></p>}
             </li>)}</ol>
           </details></li>;
@@ -89,6 +94,7 @@ export async function MusicTeamSpace({ day, view, query, limit, manager, status,
         })}</ul> : <p><LocalizedText id="wwUnavailable" /></p>}
         <Link href={worshipHref({}, current)} prefetch={false}><LocalizedText id="dutyTitle" /> <ArrowRight size={14} aria-hidden /></Link>
       </section>}
+      <MinistryTeamRoster names={sample ? ["김예시", "박가명", "이가온", "최하람"] : await readMinistryTeamRoster("music")} />
       <div className={styles.shortcuts}>
         <Link href={archiveHref} prefetch={false}><Music2 size={18} aria-hidden /><LocalizedText id="musicTeamArchive" /><ArrowRight size={16} aria-hidden /></Link>
         <Link href={cueHref(day, sample?.params)} prefetch={false}><ListMusic size={18} aria-hidden /><LocalizedText id="cueTitle" /><ArrowRight size={16} aria-hidden /></Link>

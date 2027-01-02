@@ -98,6 +98,7 @@ export async function checkPageReturn(browser) {
       assert.ok(after.overflow <= 1, path + " overflow");
     }
     await checkCalendarReturn(page, paint);
+    await checkShareLink(page);
     await checkNestedReturn(page, paint, measure);
     console.log("Page return passed", browser.browserType().name());
   } finally {
@@ -110,6 +111,20 @@ async function checkCalendarReturn(page, paint) {
   const day = date => calendar + "&date=" + date + "#calendar-selected-date";
   const agenda = date => page.locator(`#calendar-selected-date time[datetime="${date}"]`);
   const selected = page.locator("#calendar-month button[data-tab-swipe][aria-pressed=true]");
+  // Test the first history entry with a real fragment, before switching tabs in the app.
+  const directList = calendar + "&date=2027-01-03#calendar-list";
+  const directLink = page.locator('#calendar-list a[href="/calendar?date=2027-01-10#calendar-selected-date"]');
+  await page.goto(directList);
+  await directLink.waitFor();
+  await directLink.press("Enter");
+  await agenda("2027-01-10").waitFor();
+  await page.locator("#calendar-selected-date:focus").waitFor();
+  await page.goBack();
+  await directLink.waitFor();
+  await paint();
+  assert.equal(page.url(), directList);
+  assert.ok(await directLink.evaluate(link => document.activeElement === link), "First Back to a direct calendar list");
+
   await page.goto(day("2027-01-03"));
   await page.locator("main h1 button:enabled").first().waitFor();
   const before = await page.evaluate(() => [history.length, performance.timeOrigin]);
@@ -169,6 +184,53 @@ async function checkCalendarReturn(page, paint) {
     await agenda("2026-12-20").waitFor();
     assert.equal(await selected.getAttribute("aria-current"), "date");
   }
+}
+
+async function checkShareLink(page) {
+  console.log("Checking share link preview and copy fallback");
+  await page.goto(base + "/design-preview?view=calendar&state=member&date=2026-12-20#calendar-selected-date");
+  await page.locator("main h1 button:enabled").first().waitFor();
+  const trigger = page.getByRole("button", { name: /^(공유하기|Share) · 성탄 예배 준비 모임$/ });
+  const sheet = page.locator(".prayer-share-dialog:modal");
+  const copy = sheet.getByRole("button", { name: /^(링크 복사|Copy link)$/ });
+  const field = sheet.getByRole("textbox", { name: /^(공유 링크|Share link)$/ });
+  const close = sheet.getByRole("button", { name: /^(닫기|Close)$/ });
+  const expected = base + "/calendar?date=2026-12-20#calendar-selected-date";
+
+  // Only synthetic fixtures: record exactly what the copy action would write.
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
+      writeText: async value => { window.__testCopiedShare = value; },
+    } });
+  });
+  await trigger.tap();
+  await field.waitFor();
+  assert.equal(await field.inputValue(), expected);
+  assert.ok(await field.evaluate(el => el.readOnly && el.getBoundingClientRect().width > 0));
+  await copy.tap();
+  await sheet.getByRole("button", { name: /^(링크를 복사했습니다\.|Link copied\.)$/ }).waitFor();
+  assert.equal(await page.evaluate(() => window.__testCopiedShare), expected);
+  assert.equal(await field.inputValue(), expected);
+  await close.tap();
+  await sheet.waitFor({ state: "hidden" });
+
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
+      writeText: async () => { throw new Error("Clipboard unavailable"); },
+    } });
+  });
+  await trigger.tap();
+  await copy.tap();
+  await sheet.getByRole("alert").waitFor();
+  assert.equal(await field.inputValue(), expected);
+  await field.tap();
+  await page.waitForFunction(() => {
+    const active = document.activeElement;
+    return active instanceof HTMLTextAreaElement && active.selectionStart === 0 && active.selectionEnd === active.value.length;
+  });
+  assert.equal(await field.evaluate(el => el.selectionEnd - el.selectionStart), expected.length);
+  await close.tap();
+  await sheet.waitFor({ state: "hidden" });
 }
 
 async function checkNestedReturn(page, paint, measure) {

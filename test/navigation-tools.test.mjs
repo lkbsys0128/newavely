@@ -15,10 +15,10 @@ const menu = read("../src/app/mobile-menu.css");
 
 const publicPages = ["/bulletin", "/prayer", "/prayer-request", "/guide", "/links"];
 const operationsOverview = "/operations/overview";
-const memberPages = ["/", "/bulletin", "/prayer", "/calendar", "/profile", "/permissions", "/prayer-request", "/guide", "/links", "/feedback"];
-const staffPages = ["/", operationsOverview, "/profile", "/members", "/groups", "/attendance", "/calendar", ...publicPages, "/feedback", "/permissions"];
+const memberPages = ["/", "/bulletin", "/prayer", "/calendar", "/profile", "/permissions", "/prayer-request", "/guide", "/links", "/feedback", "/praise"];
+const staffPages = ["/", operationsOverview, "/profile", "/members", "/groups", "/attendance", "/calendar", ...publicPages, "/feedback", "/permissions", "/praise"];
 const allPages = ["/", "/bulletin", "/prayer", "/calendar", "/worship", "/sermons", operationsOverview, "/attendance", "/groups", "/members",
-  "/new-family", "/profile", "/permissions", "/audit", "/prayer-request", "/guide", "/links", "/feedback"];
+  "/new-family", "/profile", "/permissions", "/audit", "/prayer-request", "/guide", "/links", "/feedback", "/praise"];
 const ownerPages = [...allPages.slice(0, 6), "/pastoral", ...allPages.slice(6)];
 const ministry = ["ministryLead", "sermons", "calendar"];
 const sectionOrder = ["quick", "community", "ministry", "operations", "personal", "resources"];
@@ -58,7 +58,7 @@ for (const [scenario, role, grants, expected] of [
 test("feature-flagged destinations retain existing guest entry and registered views", () => {
   const enabled = ["/community", "/space"];
   assert.deepEqual(routes(getVisibleNavItems(null, [], true)), ["/", ...publicPages, ...enabled]);
-  assert.deepEqual(routes(getVisibleNavItems("member", [], true)), [...memberPages, ...enabled]);
+  assert.deepEqual(routes(getVisibleNavItems("member", [], true)), [...memberPages.slice(0,-1), ...enabled, "/praise"]);
   assert.deepEqual(routes(getVisibleNavItems("owner")), ownerPages);
   assert.deepEqual(Array.from(groupNavItems(getVisibleNavItems(null)), group => group.id), ["quick", "resources"]);
 });
@@ -130,11 +130,11 @@ test("home is first and ministry links and weekly disclosure follow current acce
   }
   const admin = menuFor("admin");
   const member = menuFor("member");
-  assert.deepEqual(member("nav h2").map((_, heading) => member(heading).text()).get(), ["내 계정", "안내·문의"]);
+  assert.deepEqual(member("nav h2").map((_, heading) => member(heading).text()).get(), ["공동체", "내 계정", "안내·문의"]);
   assert.deepEqual(hrefs(member, '[aria-labelledby="nav-heading-personal"] a'), ["/profile", "/permissions"]);
   assert.equal(member('nav a[href="/permissions"]').text(), "내 권한·요청");
   assert.deepEqual(hrefs(member, '[aria-labelledby="nav-heading-resources"] a'), ["/prayer-request", "/guide", "/links", "/feedback"]);
-  assert.deepEqual(admin("nav h2").map((_, heading) => admin(heading).text()).get(), ["사역", "운영", "내 계정", "안내·문의"]);
+  assert.deepEqual(admin("nav h2").map((_, heading) => admin(heading).text()).get(), ["사역", "운영", "공동체", "내 계정", "안내·문의"]);
   assert.deepEqual(hrefs(admin, '[aria-labelledby="nav-heading-operations"] a'),
     [operationsOverview, "/members", "/attendance", "/groups", "/new-family", "/permissions", "/audit"]);
   const welcome = menuFor("welcome");
@@ -232,6 +232,7 @@ test("ministry shortcuts and independent music space preserve team access and th
     "../../worship/song-archive/actions": { readWorshipSongArchive: async () => ({ versions: [], canImport: false }) },
     "../../worship/duty-actions": { readDutyRoster: async () => [] },
     "./music-team-operations": { MusicTeamOperations: () => null },
+    "@/lib/supabase/ministry-team-roster": { readMinistryTeamRoster: async () => [] },
     "@/lib/supabase/render-navigation": {
       getRenderNavigation: async () => ({ items }),
       worshipTeamShortcutPaths: team => team === "welcome" ? ["/new-family", "/attendance"] : [],

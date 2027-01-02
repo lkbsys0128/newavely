@@ -53,6 +53,7 @@ const registry: NavItem[] = [
   { href: "/feedback", label: "피드백 보내기", section: "resources" },
   { href: "/community", label: "공동체", section: "community", public: true, feature: "memberExperience" },
   { href: "/space", label: "나의 공간", section: "personal", public: true, feature: "memberExperience" },
+  { href: "/praise", label: "찬양 플레이리스트", section: "community" },
 ];
 
 export const navItems = registry.filter(item => !item.feature);

@@ -78,7 +78,7 @@ export function MemberDetailPageContent({
   eyebrow,
   personalProfile = false,
   personalAttendanceEnabled = false,
-  roomEnabled = false,
+  roomCover,
   backHref = "/members",
   backLabel,
   showLinkRequest = false,
@@ -97,7 +97,7 @@ export function MemberDetailPageContent({
   eyebrow?: string;
   personalProfile?: boolean;
   personalAttendanceEnabled?: boolean;
-  roomEnabled?: boolean;
+  roomCover?: React.ReactNode;
   backHref?: string | null;
   backLabel?: string;
   showLinkRequest?: boolean;
@@ -224,7 +224,7 @@ export function MemberDetailPageContent({
   if (personalProfile && member.authUserId === user.id &&
       !showLinkRequest && (member.status === "active" || member.status === "care")) {
     return (
-      <MemberSelfProfile key={member.id} member={member} loginEmail={user.email} canManageRecord={canManageMembers} personalAttendanceEnabled={personalAttendanceEnabled} roomEnabled={roomEnabled}
+      <MemberSelfProfile key={member.id} member={member} loginEmail={user.email} canManageRecord={canManageMembers} personalAttendanceEnabled={personalAttendanceEnabled} roomCover={roomCover}
         ministries={selectedMinistries} message={currentStatusMessage} withdrawalPanel={withdrawalPanel}
         additionalFields={additionalFieldDefinitions.length ? extraFields : null}>
         {identityFields}

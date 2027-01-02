@@ -18,5 +18,8 @@ export function songFromArchive(version: WorshipArchiveVersion) {
   });
   const flow = joinWorshipFlow(parts);
   if (flow === null || version.musicalKey.length > 12) return null;
-  return { ...emptyWorshipSong(), title: version.title, key: version.musicalKey, flow };
+  const track = version.track;
+  return { ...emptyWorshipSong(), title: version.title, key: version.musicalKey, flow,
+    ...(track && { listen: track.videoId ? { videoId: track.videoId } : { artist: track.artist ?? "" } }) };
+
 }

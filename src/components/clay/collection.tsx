@@ -10,8 +10,11 @@ import { ListEmptyState } from "../list-empty-state";
 import type { Actor } from "@/lib/member-space";
 import type { Edit, Room, Spot } from "@/lib/clay-room";
 import { gifts, order, stories, chapter, found } from "./catalog";
-import { ClayCutout, Figure, nameOf } from "./art";
+import { Figure, GiftFrame, nameOf } from "./art";
 import { Garden } from "./garden";
+import { firstFurnishedZone, SavedRoomCover } from "./room-cover";
+import { MemberAvatar } from "../member-avatar";
+import { ProfileIdentity } from "../profile-identity";
 import css from "./room.module.css";
 
 export function PrivateRoom({ actor, garden }: { actor: Actor; garden: boolean }) {
@@ -31,25 +34,28 @@ function Loaded({ actor, garden }: { actor: Actor; garden: boolean }) {
 }
 
 const empty: Room = { day: "2027-01-04", revision: 0, owned: [], layout: [], eligible: false, claimed: false, canRestore: false, restores: 0 };
-export function SampleRoom({ compare = false, previewCard = false }: { compare?: boolean; previewCard?: boolean }) {
-  if (!compare) return <Collection initial={empty} />;
+export function SampleRoom({ compare = false, previewCard = false, profile = false, quality = false, stress = false }: { compare?: boolean; previewCard?: boolean; profile?: boolean; quality?: boolean; stress?: boolean }) {
+  if (!compare && !quality && !stress) return <Collection initial={empty} />;
 
   // An opt-in scene for comparing scale. Never seed an actual member's room.
-  const layout: Spot[] = [
-    [1, 0, 188, 326, false],
-    [149, 0, 700, 310, false], [3, 0, 400, 385, false],
-    [25, 0, 863, 526, false], [4, 0, 444, 708, false],
+  const layout: Spot[] = stress ? gifts.map(({id}) => [id, 0, 150 + (id % 6) * 140, 200 + (Math.floor(id / 6) % 4) * 200, false]) : quality ? [
+    [17, 0, 225, 255, false], [64, 0, 730, 255, false],
+    [88, 0, 240, 750, false], [149, 0, 740, 750, false],
+  ] : [
+    [1, 0, 65, 235, false],
+    [149, 0, 824, 154, false], [3, 0, 400, 385, false],
+    [25, 0, 863, 526, false], [4, 0, 508, 708, false],
     [5, 0, 438, 586, false], [2, 0, 595, 691, true],
-    [0, 0, 288, 715, false], [8, 0, 755, 802, false],
+    [0, 0, 288, 676, false], [8, 0, 784, 993, false],
     [6, 0, 126, 626, false],
   ];
-  return <Collection garden previewCard={previewCard} initial={{
+  return <Collection garden profile={profile} previewCard={previewCard} initial={{
     ...empty, layout, owned: layout.map(p=>p[0]), day: "2027-01-14", revision: 11,
   }} />;
 }
 
-function Collection({ initial, actor, garden, reload, previewCard }: {
-  initial: Room; actor?: Actor; garden?: boolean; reload?: () => void; previewCard?: boolean;
+function Collection({ initial, actor, garden, reload, previewCard, profile }: {
+  initial: Room; actor?: Actor; garden?: boolean; reload?: () => void; previewCard?: boolean; profile?: boolean;
 }) {
   const en = useLanguage().locale === "en";
   const t = (ko: string, english: string) => en ? english : ko;
@@ -64,7 +70,8 @@ function Collection({ initial, actor, garden, reload, previewCard }: {
   const [page, turn] = useState(0);
   const [layout, update] = useState(initial.layout);
   const [selected, select] = useState<number | null>(null);
-  const [zone, changeZone] = useState(0);
+  const [zone, changeZone] = useState(() => firstFurnishedZone(initial.layout));
+  const [sampleProfile, setSampleProfile] = useState(!!profile);
   const [busy, wait] = useState(false);
   const [error, fail] = useState(false);
   const [notice, say] = useState("");
@@ -151,12 +158,26 @@ function Collection({ initial, actor, garden, reload, previewCard }: {
   const date = new Intl.DateTimeFormat(en ? "en-US":"ko-KR",{ month:"short", day:"numeric",weekday:"short",timeZone:"UTC" }).format(new Date(data.day+"T12:00Z"));
   const labels = [t("전체","All"),t("인물","People"),t("동물","Animals"),t("자연","Nature"),t("소품","Decor"),t("건물","Buildings")];
 
+  if (!actor && sampleProfile) return <main className="main-content" lang={en?"en":"ko"}>
+    <div className="editor-workspace profile-workspace self-profile">
+      <ProfileIdentity
+        cover={<SavedRoomCover layout={data.layout} />}
+        avatar={<div className="profile-avatar-editor"><span className={css.sampleAvatar}>
+          <MemberAvatar size="large" value={{kind:"preset", preset:"bible-david"}} />
+        </span></div>}
+        name={t("김하늘","Haneul Kim")} affiliation={t("올리브순 · 찬양팀","Olive group · Worship team")}
+        onSampleEdit={()=>{changeZone(firstFurnishedZone(data.layout));setSampleProfile(false);}}
+      />
+      <p className="meta">{t("내 프로필 예시 · 새로고침하면 초기화돼요","Sample profile · resets on reload")}</p>
+    </div>
+  </main>;
+
   return <main className="main-content" lang={en?"en":"ko"}>
     <div className={css.room} data-editor-active="true" data-compare={tab===1 && card}>
-      <ClayCutout />
       <header ref={head}>
         <h1>{t("나의 성경 마을","My Bible village")}</h1>
         {actor ? <Link href="/profile" prefetch={false}>{t("내 프로필","Profile")}</Link> :
+          profile ? <button type="button" onClick={()=>{setSampleProfile(true);setCard(false);}}>{t("내 프로필 예시","Sample profile")}</button> :
           <small>{t("체험용 · 새로고침하면 초기화돼요","Demo · resets on reload")}</small>}
       </header>
       <nav aria-label={t("마이룸 메뉴","Room views")}>
@@ -181,7 +202,7 @@ function Collection({ initial, actor, garden, reload, previewCard }: {
           <DailyPostcard today={data.day} sample onSampleMark={practice} />
         </details>}
         {results.length>0 && <div className={css.hero}>
-          <div className={css.stage}><span><Figure id={picked} /></span></div>
+          <div className={css.stage}><span><Figure id={picked} detail /></span></div>
           <div className={css.detail}>
             <button type="button" onClick={()=>navigate(2)}>{en?stories[chapter(picked)].english:stories[chapter(picked)].topic} ›</button>
             <h2 aria-live="polite">{name(picked)}</h2>
@@ -203,7 +224,7 @@ function Collection({ initial, actor, garden, reload, previewCard }: {
           {results.slice(12*page,12*page+12).map(i=><button type="button" key={i} data-gift={i}
             aria-label={name(i)+(owned.includes(i)?t(" · 보유"," · owned"):"")} aria-pressed={i===picked}
             onClick={()=>{pick(i);say("");head.current?.scrollIntoView({block:"nearest"});}}>
-            <span><Figure id={i} /></span>{name(i)}{owned.includes(i)&&<Check size={17} aria-hidden />}
+            <GiftFrame id={i} />{name(i)}{owned.includes(i)&&<Check size={17} aria-hidden />}
           </button>)}
         </div>
         {results.length>12 && <div className={css.pager}>
@@ -220,7 +241,7 @@ function Collection({ initial, actor, garden, reload, previewCard }: {
             {stories.map((s,i)=><option key={i} value={i}>{i+1}. {en?s.english:s.topic}{found(i,owned)?" ✓":""}</option>)}
           </select>
         </label>
-        <div className={css.stage}>{story.pair.map(i=><span key={i}><Figure id={i} /></span>)}</div>
+        <div className={css.stage}>{story.pair.map(i=><span key={i}><Figure id={i} detail /></span>)}</div>
         <div className={css.pager}>{story.pair.map(i=><button key={i} type="button" onClick={()=>reveal(i)}>{name(i)} {owned.includes(i)?"✓":"›"}</button>)}</div>
         <article className={css.reading}>
           <small>{found(scene,owned)?t("수집 완료","Collected"):t("미리보기 · 두 선물을 모으면 완성","Preview · collect both gifts")} · {en?story.reference:story.ref}</small>

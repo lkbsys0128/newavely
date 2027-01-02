@@ -65,6 +65,7 @@ Newavely는 Community Church of Seattle · Newave 공동체 운영을 위한 내
 - `/sermons`: 등록된 owner/admin 또는 개별 sermons 권한으로 설교 작성. `068_sermon_materials.sql`의 비공개 원본·버전 이력과 감사 RPC를 사용합니다. 설교 원고와 순장 나눔자료 확인·제출(각각 PDF 또는 텍스트 붙여넣기)은 열린 주일에만 기존 110 동기화 RPC로 설교·본문·한영 나눔을 초안에 반영합니다. 수동 수정 충돌 시 중단하고, 공개본 변경이나 일반 주보 권한 부여는 금지합니다. 영문 설교는 `agent/newavely-english-sermon/SKILL.md`, 나눔은 `agent/newavely-group-sharing/SKILL.md`만 사용합니다. 주보 광고 문구는 `agent/newavely-bulletin-announcements/SKILL.md`만 사용합니다. 전체 주보 편집 지침과 사회자 대본 스킬은 광고 문구 생성에 넣지 않습니다. `BULLETIN_AI_ENABLED`는 Preview 연결 검증 전 활성화하지 않습니다. 자세한 흐름은 `docs/sermon-bulletin-workflow.md`를 따릅니다.
 
 - 웹형 주보는 `065_web_bulletins.sql`의 `content` 공개 스냅샷과 `draft_content` 관리자 초안을 분리합니다. `save_web_bulletin`만 저장하며 게시 전 초안은 공개 RPC에 포함하지 않습니다. 숨긴 영역은 공개 응답에서도 제거합니다. `bulletin-assets`는 비공개이며 `/api/bulletin-image`는 사용자 RLS로 최신 공개 이미지 또는 관리자 접근만 허용합니다. 기존 이미지형 주보는 계속 지원합니다.
+- 주보 QR은 `/bulletin`을 유지합니다. 기본 설정의 비로그인 GET/HEAD만 비공유 리다이렉트로 별도 ISR 주소 `/bulletin/public`을 사용합니다. 이 주소에는 세션, 초안, 서명 이미지 URL을 넣지 않습니다. 로그인·설정·편집 URL과 이미지형 대체 화면은 동적입니다. 공개본을 변경하는 서버 액션은 `revalidatePublicBulletin()`으로 데이터 태그와 HTML 경로를 함께 무효화하며 초안 저장만으로는 공개본을 바꾸지 않습니다.
 
 - 주보 이력은 `051_bulletin_history.sql`로 날짜별 저장합니다. 관리자만 `get_bulletin_history()`를 호출하며 익명/비관리자는 날짜 파라미터를 무시하고 최신 한 건만 조회합니다. 저장은 날짜별 버전 검사이며, 이력에 연결된 Storage 파일도 삭제 정책에서 보호합니다. 기존 교체본 파일의 날짜를 추정해 복구하지 않습니다.
 
@@ -243,6 +244,7 @@ gh pr create
 
 - 전체 검사는 린트, 타입, 전체 단위·통합 테스트, 빌드, 클라이언트 호환성, Chrome 접근성·화면 이동, 모바일 WebKit 복귀 검사를 포함합니다. 개발 중에는 해당 기능부터 검증하고, 최종 통합본은 로컬 또는 같은 내용의 GitHub 검사에서 전체 결과를 확인합니다. 운영 DB에는 테스트 데이터를 쓰지 않습니다.
 - GitHub Validate는 PR의 실제 병합 부모, main 푸시의 이전 커밋을 기준으로 선택합니다. PR 병합 기준 및 마이그레이션 검사는 항상 유지합니다. 전체 검사를 강제하려면 GitHub Actions의 Validate에서 Run workflow를 실행합니다.
+- 브라우저 검사에서는 `scripts/preview-readiness.mjs`를 활용해 실제 검사할 본문과 조작 가능한 상태를 기다립니다. 클릭 뒤에는 해당 동작의 완료 결과를 확인합니다. 색 대비는 글꼴과 화면 배치가 적용되고 색상 전환이 끝난 뒤 측정합니다. 로딩 지연은 고정 대기나 검사 재시도 없이 화면 상태를 기준으로 처리합니다.
 - 출력은 변경 부분과 실패 지점 위주로 확인합니다. 긴 로그는 저장소 밖에 두고 성공 시 결과와 건수만 보고합니다. 오류가 나면 관련 구간부터 읽습니다. 동일 문서·스크린샷을 반복해서 읽지 않고 CI는 완료 대기 또는 상태 전환 위주로 확인합니다.
 
 권한/visibility/통계 관련 변경이면 테스트를 추가하거나 기존 테스트를 업데이트합니다. 특히 모든 역할에서 공통 통계 수치가 달라지지 않는지 확인합니다.
