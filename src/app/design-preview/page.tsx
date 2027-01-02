@@ -378,7 +378,6 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     {...makeGroupFixture(state === "staff")} /></main>;
   if (view === "calendar") return <main className="main-content"><CalendarPageContent
     user={{ id: "design-preview", name: "미리보기", email: "preview@example.test", role: state === "member" ? "member" : "admin" }}
-    selectedDate={date && validBulletinDate(date) ? date : undefined}
     today="2026-12-20" members={sampleMembers} groups={sampleGroups}
     calendarEvents={[
       { id: "preview-calendar", eventDate: "2026-12-20", title: "성탄 예배 준비 모임", eventType: "meeting",
