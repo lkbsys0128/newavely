@@ -121,7 +121,7 @@ test("loader keeps common attendance totals for every role and scopes raw member
         getOrCreateCurrentMember:async()=>({id:"a",groupId:"g",role,status:"active",needsOnboarding:false}),
         getDashboardData:async(_client,_event,options)=>{calls.push(options);return data;},
         getPublicDashboardData:async()=>{calls.push("common");return data;},
-        getMemberStatusMessages:async()=>[{message:"Shared"}],
+        getMemberStatusMessages:async()=>[{message:"Shared",updatedAt:new Date().toISOString()}],
         getHomeCalendarEvents:async()=>[],
         getFeedbackAlerts:async()=>[],getMemberLinkRequests:async()=>{calls.push("requests");return [];},getAttendanceExtraCounts:async()=>[],
         getCustomFieldDefinitions:async()=>[],getMyMemberStatusMessage:async()=>[],formatSupabaseError:String,
