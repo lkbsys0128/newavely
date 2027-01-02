@@ -103,14 +103,17 @@ export function CommunityHome({
       {previewContext}
       <header className={styles.heading}>
         <SeasonalGreeting>
-          <h1>
-            <time dateTime={today} aria-label={todayLabel}>
-              <span className={styles.numeric}>{today.slice(5).replace("-", ".")}</span>
-              <span className={styles.localized}>{shortDate(today)}</span>
-              <span className={styles.weekday}>{todayWeekday}</span>
-            </time>
+          <div className={styles.dateRow}>
+            <h1>
+              <time dateTime={today}>
+                <span className="visually-hidden">{todayLabel}</span>
+                <span aria-hidden="true" className={styles.numeric}>{today.slice(5).replace("-", ".")}</span>
+                <span aria-hidden="true" className={styles.localized}>{shortDate(today)}</span>
+                <span aria-hidden="true" className={styles.weekday}>{todayWeekday}</span>
+              </time>
+            </h1>
             <TitleHelp />
-          </h1>
+          </div>
         </SeasonalGreeting>
         <WidgetSettings {...settings} />
       </header>

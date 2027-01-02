@@ -217,7 +217,9 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
         setPainted({ slide: current, position, sanctuary });
         setFault(ok ? "" : "size");
       })
-      .catch(() => { if (!stale) {canvas.getContext("2d")?.clearRect(0,0,1920,1080);setFault("load");} });
+      .catch(() => { if (!stale) {canvas.getContext("2d")?.clearRect(0,0,1920,1080);setFault("load");} })
+      // Keep only the painted preview, even if this render was superseded.
+      .finally(() => { buffer.width = buffer.height = 0; });
     return () => { stale = true; };
   }, [current, position, retry, sanctuary]);
 
@@ -388,7 +390,7 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
     } catch {
       setStatus(failure);
     } finally {
-      canvas.width = 0;
+      canvas.width = canvas.height = 0;
       exporting.current = false;
       setBusy(false);
     }
@@ -468,7 +470,9 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
       validate={async (candidate,i)=>{
         const buffer=document.createElement("canvas");
         buffer.width=960;buffer.height=540;
-        return render(buffer,candidate,sanctuary,codes.current?.querySelector<SVGSVGElement>('[data-qr="'+i+'"] svg'),false,"light");
+        try {
+          return await render(buffer,candidate,sanctuary,codes.current?.querySelector<SVGSVGElement>('[data-qr="'+i+'"] svg'),false,"light");
+        } finally { buffer.width = buffer.height = 0; }
       }}
       apply={next=>{
         setBatchUndo({before:slides,after:next});

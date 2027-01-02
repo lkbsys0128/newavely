@@ -42,10 +42,17 @@ export async function render(canvas: HTMLCanvasElement, slide: Slide, sanctuary:
   const ctx = canvas.getContext("2d");
   if (!ctx) throw Error("canvas");
   if (slide.finished) {
-    const finished = await loadImage(slide.finished);
-    if (finished.naturalWidth !== 1920 || finished.naturalHeight !== 1080) throw Error("dimensions");
-    ctx.drawImage(finished,0,0,canvas.width,canvas.height);
-    return true;
+    const finished = new Image();
+    try {
+      finished.src = slide.finished;
+      await finished.decode();
+      if (finished.naturalWidth !== 1920 || finished.naturalHeight !== 1080) throw Error("dimensions");
+      ctx.drawImage(finished,0,0,canvas.width,canvas.height);
+      return true;
+    } finally {
+      // This one-off decoded slide is not artwork in the shared cache.
+      finished.removeAttribute("src");
+    }
   }
   const alternate = slide.composition && slide.composition !== "print";
   const print = !!alternate || usesPoster(slide, sanctuary);

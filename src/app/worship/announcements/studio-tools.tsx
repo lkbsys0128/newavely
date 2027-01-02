@@ -114,8 +114,8 @@ export function MiriTools({slide,edit,upload}:{slide:Slide;edit:Edit;upload:(fil
   return <div className={css.tool}>
     <a className={ui.compactAction} href={slide.miri || miriStart} target="_blank" rel="noopener noreferrer">
       {slide.miri ? ko?"연결한 디자인 열기":"Open linked design" : ko?"미리캔버스에서 만들기":"Create in MiriCanvas"}<ExternalLink size={16} aria-hidden/></a>
-    <p>{ko?"PNG를 1920 × 1080으로 자동 맞춤해요. 다른 비율은 검은 여백이 생기며 글자·QR은 추가하지 않아요.":
-      "PNG files are automatically fitted to 1920 × 1080. Other ratios get black bars. No extra text or QR is added."}</p>
+    <p>{ko?"10 MiB·8,294,400픽셀(4K 수준) 이하의 PNG를 1920 × 1080으로 자동 맞춤해요. 다른 비율은 검은 여백이 생기며 글자·QR은 추가하지 않아요.":
+      "PNG files up to 10 MiB and 8,294,400 pixels (4K equivalent) are fitted to 1920 × 1080. Other ratios get black bars. No extra text or QR is added."}</p>
     <label>{ko?"디자인 링크 (선택)":"Design link (optional)"}<input type="url" placeholder="https://www.miricanvas.com/…" value={link} maxLength={2000} onChange={e=>setLink(e.target.value)}/></label>
     {link && !valid && <small role="alert">{ko?"미리캔버스 HTTPS 링크를 입력하세요.":"Enter a MiriCanvas HTTPS link."}</small>}
     <div className={css.actions}>

@@ -19,16 +19,16 @@ function chunk(type, data) {
   return result;
 }
 
-// Generate an actual 4096×4096 PNG (the exact pixel limit), OUTSIDE the
+// Generate an actual 2880×2880 PNG (the exact pixel limit), OUTSIDE the
 // browser. A noisy patch makes the compressed file much larger than 8 MiB.
 export function maxPixelFixture() {
-  const side = 4096, pitch = 1 + side * 3;
+  const side = 2880, pitch = 1 + side * 3;
   const raw = Buffer.alloc(pitch * side);
   for (let y = 0; y < side; y++) {
     const first = y * pitch + 1;
     raw.fill(Buffer.from([245, 240, 228]), first, first + side * 3);
-    randomFillSync(raw, first, 1400 * 3);
-    if (y >= 1600 && y < 2500) raw.fill(Buffer.from([191, 50, 50]), first + 1800 * 3, first + 2300 * 3);
+    randomFillSync(raw, first, 1050 * 3);
+    if (y >= 1100 && y < 1750) raw.fill(Buffer.from([191, 50, 50]), first + 1250 * 3, first + 1650 * 3);
   }
   const header = Buffer.alloc(13);
   header.writeUInt32BE(side, 0);
@@ -44,7 +44,7 @@ export async function checkMobilePngUpload(browser) {
   let context, browserSession, pageSession;
   try {
     const file = maxPixelFixture();
-    assert.ok(file.length > 8 * 1048576 && file.length <= 20 * 1048576, "Fixture must exercise the new input cap");
+    assert.ok(file.length > 8 * 1048576 && file.length <= 10 * 1048576, "Fixture must exercise the new input cap");
     const path = join(folder, "max-pixels.png");
     await writeFile(path, file);
     context = await browser.newContext({
@@ -99,7 +99,7 @@ export async function checkMobilePngUpload(browser) {
             rgb(960,540)==="191,50,50" && rgb(1250,540)==="245,240,228";
         }, null, {timeout:15000});
         console.log("Mobile studio actual PNG upload (" + engine + ") #" + attempt +
-          ": " + mib(file.length) + " 4096x4096 -> 1920x1080, matched color and black bars, " +
+          ": " + mib(file.length) + " 2880x2880 -> 1920x1080, matched color and black bars, " +
           Math.round(performance.now() - start) + " ms");
         assert.deepEqual(errors, []);
       } finally {
@@ -118,6 +118,20 @@ export async function checkMobilePngUpload(browser) {
         console.log("Studio JS heap before -> sampled peak -> uploaded -> removed: " +
           [startHeap,Math.max(peakHeap,uploadedHeap),uploadedHeap,removedHeap].map(mib).join(" -> "));
     }
+    // Verify both new limits through the actual file input after memory sampling.
+    const oversizedFile = join(folder, "oversized.png");
+    await writeFile(oversizedFile, Buffer.concat([file, Buffer.alloc(10 * 1048576 + 1 - file.length)]));
+    await input.setInputFiles(oversizedFile);
+    await page.getByText("PNG 파일이 10 MiB를 초과해요. 파일 용량을 줄여 주세요.", {exact:true}).waitFor();
+    assert.equal(await remove.count(), 0);
+    const oversizedHeader = Buffer.from(file.subarray(0, 33));
+    oversizedHeader.writeUInt32BE(2881,16); // Header exceeds 8,294,400 pixels, must reject before decode.
+    const oversizedImage = join(folder, "too-many-pixels.png");
+    await writeFile(oversizedImage, oversizedHeader);
+    await input.setInputFiles(oversizedImage);
+    await page.getByText("해상도가 너무 높아요. 총 8,294,400픽셀(4K 수준) 이하로 줄여 주세요.", {exact:true}).waitFor();
+    assert.equal(await remove.count(), 0);
+    console.log("Mobile studio PNG upload (" + engine + "): 10 MiB and 8,294,400 pixel preflight limits passed");
     assert.deepEqual(errors, []);
   } finally {
     await pageSession?.detach();

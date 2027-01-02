@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { importFinished, finishedPngErrorMessage } from "../../announcements/finished-png";
+import { importFinished, finishedPngErrorMessage, finishedPngMaxBytes } from "../../announcements/finished-png";
 import { PreviewContext } from "@/components/preview-context";
 import ui from "../../announcements/announcement-ui.module.css";
 
@@ -13,7 +13,9 @@ function asPng(canvas:HTMLCanvasElement) {
   return new Promise<Blob>((resolve,reject)=>canvas.toBlob(blob=>blob ? resolve(blob) : reject(Error("encode")),"image/png"));
 }
 async function loadImage(src:string) {
-  const image = new Image(); image.src=src; await image.decode(); return image;
+  const image = new Image(); image.src=src;
+  try { await image.decode(); return image; }
+  catch (error) { image.removeAttribute("src"); throw error; }
 }
 async function fixture(width:number,height:number,qr:HTMLImageElement,noisy:boolean) {
   const canvas=document.createElement("canvas"); canvas.width=width; canvas.height=height;
@@ -22,13 +24,14 @@ async function fixture(width:number,height:number,qr:HTMLImageElement,noisy:bool
     const unit=width/1920;
     ctx.fillStyle="#f5f0e4";ctx.fillRect(0,0,width,height);
     if(noisy){
-      const patch=ctx.createImageData(1800,height);
+      // Large enough to exercise the former 8 MiB limit, below the new 10 MiB cap.
+      const patch=ctx.createImageData(1350,height);
       let r=42;
       for(let i=0;i<patch.data.length;i+=4){
         r^=r<<13;r^=r>>>17;r^=r<<5;
         patch.data[i]=r&255;patch.data[i+1]=(r>>>8)&255;patch.data[i+2]=(r>>>16)&255;patch.data[i+3]=255;
       }
-      ctx.putImageData(patch,width-1800,0);
+      ctx.putImageData(patch,width-patch.width,0);
     }
     ctx.fillStyle="#26364a";ctx.font="bold "+(64*unit)+"px sans-serif";
     ctx.fillText("Newavely · PNG proof",70*unit,130*unit);
@@ -48,8 +51,9 @@ export function PngProof(){
   async function run(){
     if(lock.current || !qr.current)return;
     lock.current=true;setRunning(true);setReports([]);setPreview("");setFault("");
+    let source: HTMLImageElement | undefined;
     try{
-      const source=await loadImage("data:image/svg+xml;charset=utf-8,"+encodeURIComponent(new XMLSerializer().serializeToString(qr.current)));
+      source=await loadImage("data:image/svg+xml;charset=utf-8,"+encodeURIComponent(new XMLSerializer().serializeToString(qr.current)));
       const matrix=document.createElement("canvas");matrix.width=222;matrix.height=222;
       const matrixCtx=matrix.getContext("2d",{willReadFrequently:true});
       if(!matrixCtx)throw Error("QR");
@@ -83,7 +87,7 @@ export function PngProof(){
             }
             const color=ctx.getImageData(100,230,1,1).data;
             const red=color[0]===191 && color[1]===50 && color[2]===50;
-            ok=isFhd && red && matches===total && (!noisy || file.size>8*1048576);
+            ok=isFhd && red && matches===total && (!noisy || (file.size>8*1048576 && file.size<=finishedPngMaxBytes));
             check="QR 모듈 "+matches+"/"+total+" · 색상 "+(red?"일치":"불일치");
           }else{
             const left=ctx.getImageData(0,540,1,1).data;
@@ -100,7 +104,7 @@ export function PngProof(){
           rgba:mib((width*height+1920*1080)*4)+" (입력+출력 RGBA 추정)"}]);
       }
     }catch(error){setFault(finishedPngErrorMessage(error,true));}
-    finally{lock.current=false;setRunning(false);}
+    finally{source?.removeAttribute("src");lock.current=false;setRunning(false);}
   }
   return <main className="main-content">
     <PreviewContext worship />

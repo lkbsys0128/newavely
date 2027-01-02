@@ -1,6 +1,6 @@
 // Input limits protect the browser, independently of the saved FHD PNG limit.
-export const finishedPngMaxBytes = 20 * 1024 * 1024;
-export const finishedPngMaxPixels = 16_777_216;
+export const finishedPngMaxBytes = 10 * 1024 * 1024;
+export const finishedPngMaxPixels = 3840 * 2160;
 const maxSavedDataLength = 11_500_000;
 const outputWidth = 1920;
 const outputHeight = 1080;
@@ -26,9 +26,9 @@ export async function inspectFinishedPng(file: File) {
 export function finishedPngErrorMessage(error: unknown, ko: boolean) {
   const code = error instanceof FinishedPngError ? error.code : "decode";
   switch (code) {
-    case "file-size": return ko ? "PNG 파일이 20 MiB를 초과해요. 파일 용량을 줄여 주세요." : "The PNG exceeds 20 MiB. Reduce the file size.";
+    case "file-size": return ko ? "PNG 파일이 10 MiB를 초과해요. 파일 용량을 줄여 주세요." : "The PNG exceeds 10 MiB. Reduce the file size.";
     case "format": return ko ? "올바른 PNG 파일을 선택해 주세요." : "Choose a valid PNG file.";
-    case "pixel-count": return ko ? "해상도가 너무 높아요. 총 1,677만 픽셀 이하로 줄여 주세요." : "Reduce the image to at most 16,777,216 pixels.";
+    case "pixel-count": return ko ? "해상도가 너무 높아요. 총 8,294,400픽셀(4K 수준) 이하로 줄여 주세요." : "Reduce the image to at most 8,294,400 pixels (4K equivalent).";
     case "output": return ko ? "변환한 PNG를 저장할 수 없어요. 다른 PNG를 선택해 주세요." : "Could not save the optimized PNG. Choose another PNG.";
     default: return ko ? "PNG를 불러오지 못했어요. 파일을 확인한 후 다시 시도해 주세요." : "Could not read the PNG. Check the file and try again.";
   }
@@ -60,6 +60,7 @@ export async function importFinished(file: File) {
   const canvas = document.createElement("canvas");
   const url = URL.createObjectURL(file);
   let originalReleased = false;
+  let encoded: Blob;
   function releaseOriginal() {
     if (originalReleased) return;
     originalReleased = true;
@@ -83,9 +84,11 @@ export async function importFinished(file: File) {
     ctx.drawImage(image, (outputWidth - w) / 2, (outputHeight - h) / 2, w, h);
     // Release the decoded original before starting PNG encoding.
     releaseOriginal();
-    return await readPng(await encodePng(canvas));
+    encoded = await encodePng(canvas);
   } finally {
     releaseOriginal();
     canvas.width = canvas.height = 0;
   }
+  // The image and canvas are no longer needed while the Blob becomes a data URL.
+  return readPng(encoded);
 }
