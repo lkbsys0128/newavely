@@ -152,7 +152,7 @@ export function Status({ error, reload }: { error?: MessageKey; reload: () => vo
       </button>
     </div>
   ) : (
-    <p role="status">{t("mxLoading")}</p>
+    <p role="status" data-return-loading="">{t("mxLoading")}</p>
   );
 }
 

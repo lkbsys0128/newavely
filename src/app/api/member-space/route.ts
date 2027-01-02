@@ -29,8 +29,7 @@ export async function POST(request: Request) {
     const { op, account, member, args } = await request.json();
     if (size > 64000 && !(op === "save" && Array.isArray(args?.applications))) return denied();
     const clay = op === "clay_room";
-    if (clay && ((process.env.VERCEL_ENV !== "preview" && process.env.NODE_ENV !== "development") ||
-      process.env.ROLE_LAB_ENABLED === "true" || !clayCommand.safeParse(args).success)) return denied();
+    if (clay && (process.env.ROLE_LAB_ENABLED === "true" || !clayCommand.safeParse(args).success)) return denied();
     const gift = op === "postcard_gift";
     const challenge = gift || op === "postcard_challenge";
     const postcard = op === "postcard_save" || op === "postcard_delete" || op === "postcard_list";

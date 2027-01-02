@@ -16,6 +16,7 @@ import styles from "./daily-postcard.module.css";
 
 export type Entry = { day: string; topic: string; body: string; id: string };
 type Props = {
+  roomEnabled?: boolean;
   today: string;
   choice: Seed;
   choose: (seed: Seed) => void;
@@ -40,7 +41,7 @@ function ReadWeek(props: Props & { actor: Actor }) {
   return result.data ? <Board {...props} initial={result.data} /> : <Status {...result} />;
 }
 
-function Board({ actor, choice, choose, moment, finish, celebrate, onMark, initial, today, update, entries, remove, version }: Props & { initial: Week }) {
+function Board({ actor, roomEnabled, choice, choose, moment, finish, celebrate, onMark, initial, today, update, entries, remove, version }: Props & { initial: Week }) {
   const { locale, t } = useLanguage();
   const [week, setWeek] = useState(initial);
   useEffect(() => { if (actor) update(initial); }, [actor, initial, update]);
@@ -107,8 +108,7 @@ function Board({ actor, choice, choose, moment, finish, celebrate, onMark, initi
       })}
     </ol>;
 
-  const room = actor && completed && bit !== 1 &&
-    (process.env.NEXT_PUBLIC_VERCEL_ENV === "preview" || process.env.NODE_ENV === "development") &&
+  const room = actor && roomEnabled && completed && bit !== 1 &&
     <Link className={styles.roomLink} prefetch={false} href="/profile?room=gifts">
       {locale === "ko" ? "마이룸 선물 고르기" : "Choose a gift for my room"}
     </Link>;

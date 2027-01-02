@@ -24,7 +24,8 @@ function Loaded({ actor, garden }: { actor: Actor; garden: boolean }) {
   if (!read.data || read.refreshing) return <main className="main-content"><Status {...read} /></main>;
   if ("state" in read.data) return <main className="main-content">
     <p>{en ? "Room storage is not connected yet." : "마이룸 저장 기능을 준비 중이에요."}</p>
-    <Link prefetch={false} href="/week-preview?view=room">{en ? "Try with sample data" : "연습용 마이룸 체험하기"}</Link>
+    <button type="button" onClick={() => read.reload()}>{en ? "Try again" : "다시 시도"}</button>
+    <Link prefetch={false} href="/profile">{en ? "Back to profile" : "내 프로필로 돌아가기"}</Link>
   </main>;
   return <Collection actor={actor} initial={read.data} garden={garden} reload={read.reload} />;
 }

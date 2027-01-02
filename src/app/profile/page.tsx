@@ -12,8 +12,8 @@ export const dynamic = "force-dynamic";
 
 export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ room?: string }> }) {
   const room = (await searchParams)?.room;
-  if ((room === "gifts" || room === "garden") && spaceEnabled && process.env.ROLE_LAB_ENABLED !== "true" &&
-      (process.env.VERCEL_ENV === "preview" || process.env.NODE_ENV === "development")) {
+  const roomEnabled = spaceEnabled && process.env.ROLE_LAB_ENABLED !== "true";
+  if (roomEnabled && (room === "gifts" || room === "garden")) {
     const viewer = await spaceViewer();
     if (typeof viewer === "object") {
       const { PrivateRoom } = await import("@/components/clay/collection");
@@ -64,6 +64,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             withdrawalPanel={member.authUserId === readyData.user.id ? withdrawalPanel : null}
             personalProfile
             personalAttendanceEnabled={spaceEnabled}
+            roomEnabled={roomEnabled}
             backHref={null}
             showLinkRequest={member.status === "new"}
           />

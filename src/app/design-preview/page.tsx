@@ -416,7 +416,10 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     <main className="main-content">
       <Preview
         user={{ id: "design-preview", name: view === "new-family" ? "Alex" : "미리보기", email: "preview@example.com", role: "admin" }}
-        members={state === "accounts" ? [
+        members={state === "inactive-status" ? [...sampleMembers, {
+          ...sampleMembers[0], id: "preview-inactive", name: "비활성 가상 멤버", displayName: "비활성 가상 멤버",
+          email: "inactive@example.test", role: "member", status: "inactive", groupId: null, groupName: "",
+        }] : state === "accounts" ? [
           { ...sampleMembers[0], name: "찬양팀", displayName: "찬양팀", email: "music@example.test", authUserId: "demo-music", role: "member", groupName: "", groupId: null, customFields: { ministry_account: true } },
           { ...sampleMembers[1], name: "역할 체험", displayName: "역할 체험", email: "demo@example.test", authUserId: "demo-test", groupName: "", groupId: null, customFields: { test_account: true } },
           ...sampleMembers.slice(2),
@@ -431,7 +434,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
         newFamilyApplicants={view === "new-family" ? [{
           id: "preview-applicant", sourceRowNumber: 2, submittedAt: "2026-12-06T00:00:00Z", name: "Jamie",
           email: "preview@example.test", phone: "", groupInterest: "청년부", expectedGroup: "", memo: "모바일 화면 검증용 가상 항목",
-          status: state === "registered-assignment" || state === "registered-assigned" ? "completed" : "new",
+          status: state === "registered-assignment" || state === "registered-assigned" || state === "completed-unlinked" ? "completed" : "new",
           sourceData: {},
           convertedMemberId: state === "registered-assignment" || state === "registered-assigned" ? "preview-registered-member" : null,
           convertedAt: state === "registered-assignment" || state === "registered-assigned" ? "2026-12-10T00:00:00Z" : null,

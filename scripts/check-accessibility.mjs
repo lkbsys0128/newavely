@@ -1,7 +1,7 @@
 import { mobileViewports } from "./mobile-viewports.mjs";
 import { chromium } from "playwright-core";
 import { checkLargeText } from "./check-large-text.mjs";
-import { checkP4Contrast } from "./check-p4-contrast.mjs";
+import { checkAnnouncementContrast, checkP4Contrast } from "./check-p4-contrast.mjs";
 import { checkP5Accessibility } from "./check-p5-accessibility.mjs";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
@@ -890,6 +890,9 @@ try {
       for (const [rule, count, selector, message] of result.issues) {
         errors += count;
         console.error(label, rule, count, selector, message.replace(/\s+/g, " "));
+      }
+      if (screens?.includes("home") && path === "/design-preview?view=member-home") {
+        await checkAnnouncementContrast(page, theme);
       }
     }
     await page.close();

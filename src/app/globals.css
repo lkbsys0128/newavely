@@ -22,6 +22,9 @@
   --music-cue: #a63b30;
   --music-chorus: #88550b;
   --positive-surface: #e4efe7;
+  --photo-text-backdrop: rgb(15 19 23 / 68%);
+  --family-contacted-ink: #355b90;
+  --family-week-3-ink: #5b489e;
   --season-accent: #b35e36;
   --season-soft: #f7ebe3;
   --season-berry: #824653;
@@ -2883,7 +2886,7 @@ tbody tr:hover {
 .new-family-stage-chip.contacted {
   --new-family-state-bg: rgba(97, 132, 185, 0.13);
   --new-family-state-border: rgba(97, 132, 185, 0.28);
-  --new-family-state-count: #3f659e;
+  --new-family-state-count: var(--family-contacted-ink);
 }
 
 .new-family-stage-chip.week_1 {
@@ -2901,13 +2904,13 @@ tbody tr:hover {
 .new-family-stage-chip.week_3 {
   --new-family-state-bg: rgba(126, 104, 195, 0.14);
   --new-family-state-border: rgba(126, 104, 195, 0.32);
-  --new-family-state-count: #6653aa;
+  --new-family-state-count: var(--family-week-3-ink);
 }
 
 .new-family-stage-chip.completed {
   --new-family-state-bg: rgba(62, 179, 138, 0.16);
   --new-family-state-border: rgba(62, 179, 138, 0.32);
-  --new-family-state-count: #1f7a5d;
+  --new-family-state-count: var(--accent-3);
 }
 
 .new-family-stage-chip.archived {
@@ -3297,28 +3300,28 @@ tbody tr:hover {
 }
 
 .new-family-status.contacted {
-  background: rgba(97, 132, 185, 0.15);
-  color: #3f659e;
+  background: #e3ebf4;
+  color: var(--family-contacted-ink);
 }
 
 .new-family-status.week_1 {
-  background: rgba(244, 194, 95, 0.18);
+  background: #f9efd9;
   color: #8a5a00;
 }
 
 .new-family-status.week_2 {
-  background: rgba(223, 157, 83, 0.18);
+  background: #f7ecdf;
   color: #955211;
 }
 
 .new-family-status.week_3 {
-  background: rgba(126, 104, 195, 0.14);
-  color: #6653aa;
+  background: #ebe7f6;
+  color: var(--family-week-3-ink);
 }
 
 .new-family-status.completed {
-  background: rgba(62, 179, 138, 0.16);
-  color: #1f7a5d;
+  background: var(--positive-surface);
+  color: var(--accent-3);
 }
 
 .new-family-status.archived {

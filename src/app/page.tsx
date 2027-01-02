@@ -72,6 +72,7 @@ export default async function HomePage() {
     notes={data.memberStatusMessages}
     birthdays={data.birthdays}
     showCommunity={spaceEnabled}
+    roomEnabled={spaceEnabled && process.env.ROLE_LAB_ENABLED !== "true"}
     challengeActor={challengeActor}
     challengeProgress={challengeProgress}
     prayerReader={actor ? <HomeGroupPrayer actor={actor} /> : undefined}

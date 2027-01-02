@@ -85,6 +85,25 @@ test("private daily clay gifts survive rechecks, layout restores and week bounda
     assert.deepEqual(again.owned,[149,2]);
     assert.deepEqual(again.layout,[spot]);
     assert.equal(again.restores,2);
+    // An independent account chooses in reverse order over 25 Seattle weeks.
+    for (let i=0;i<150;i++) {
+      const date = new Date(Date.UTC(2027,0,11+i+Math.floor(i/6))).toISOString().slice(0,10);
+      await as(2,date+" 20:00Z");
+      const marked = await check(date,true,2,12,i === 0 ? "cherry" : null);
+      assert.equal(marked.error,undefined);
+      const grant = await room({action:"claim",day:date,revision:i,item:149-i},2);
+      assert.ok(grant,date);
+      assert.equal(grant.owned.length,i+1);
+      assert.equal(grant.owned.at(-1),149-i);
+      assert.equal(grant.eligible,false);
+    }
+    await as(2,"2027-07-05 20:00Z");
+    await check("2027-07-05",true,2);
+    assert.equal((await room(undefined,2)).eligible,false);
+    assert.equal(new Set((await room(undefined,2)).owned).size,150);
+    await as(1,"2027-07-05 20:00Z");
+    assert.deepEqual((await room()).owned,[149,2]);
+    assert.deepEqual((await room()).layout,[spot]);
     await db.exec("reset role; update public.members set status='new'; set role authenticated");
     await assert.rejects(room(),/unavailable/);
     await db.exec("reset role; set role anon");
@@ -214,8 +233,42 @@ test("room cannot accept forged grants, practice status, layout shapes or anothe
   assert.equal((await send(claim)).status,200);
   assert.deepEqual(structuredClone(calls[1]),["my_clay_room",{expected_account:id(1),expected_member:id(11),args:claim}]);
   process.env.VERCEL_ENV="production";
-  assert.equal((await send(read)).status,403);
+  assert.equal((await send(read)).status,200);
+  assert.equal((await send(claim)).status,200);
+  assert.equal((await send(read,id(2))).status,403);
+  assert.equal((await send(claim,id(2))).status,403);
   process.env.VERCEL_ENV="preview";
   process.env.ROLE_LAB_ENABLED="true";
   assert.equal((await send(read)).status,403);
+  assert.equal((await send(claim)).status,403);
+  assert.equal(calls.length,4);
+});
+
+test("production room routes only mount the signed-in member's own private room", async () => {
+  const owner = { account:id(1), member:id(11) };
+  const PrivateRoom = () => null;
+  const AppPageGate = () => null;
+  async function open(room, viewer, enabled = true, lab = false) {
+    const load = appModuleLoader({
+      globals:{ process:{env:{NODE_ENV:"production", VERCEL_ENV:"production", ROLE_LAB_ENABLED:String(lab)}} },
+      mocks:{
+        "@/components/language-provider":{}, "@/components/page-help-button":{},
+        "@/components/app-page-gate":{AppPageGate}, "@/components/account-withdrawal":{},
+        "@/components/member-detail":{}, "@/lib/account-withdrawal":{},
+        "@/lib/app-page-data":{getAppPageData:async()=>({status:"guest"})},
+        "@/lib/supabase/member-space":{spaceEnabled:enabled,spaceViewer:async()=>viewer},
+        "@/components/clay/collection":{PrivateRoom},
+      },
+    });
+    return load("src/app/profile/page.tsx").default({searchParams:Promise.resolve({room,member:id(12)})});
+  }
+  for (const route of ["garden","gifts"]) {
+    const room = await open(route, owner);
+    assert.equal(room.type,PrivateRoom);
+    assert.equal(room.props.actor,owner);
+    assert.equal(room.props.garden,route==="garden");
+  }
+  for (const args of [["garden","guest"],["gifts","pending"],["garden",owner,false],["garden",owner,true,true],["other",owner]]) {
+    assert.equal((await open(...args)).type,AppPageGate);
+  }
 });

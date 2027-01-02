@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageChoice } from "@/lib/page-return";
 import { MemberName } from "@/components/member-name";
 import { ChevronDown, MessageSquare, Search } from "lucide-react";
 import { useRef, useState } from "react";
@@ -32,9 +33,9 @@ export function AttendanceByMember({ members, groups, initialGroup, events, toda
   const search = useRef<HTMLInputElement>(null);
   const [group, setGroup] = useState(initialGroup);
   const [weeks, setWeeks] = useState(0);
-  const [open, setOpen] = useState("");
-  const [limit, setLimit] = useState(batchSize);
-  const [dateLimit, setDateLimit] = useState(12);
+  const [open, setOpen] = usePageChoice<string>("attendance-open", "");
+  const [limit, setLimit] = usePageChoice<number>("attendance-limit", batchSize);
+  const [dateLimit, setDateLimit] = usePageChoice<number>("attendance-dateLimit", 12);
   const start = weeks ? attendancePeriodStart(today, weeks) : "";
   const term = query.trim().toLowerCase();
   const available = members.filter(member => !member.attendanceHistoryHidden);

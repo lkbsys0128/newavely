@@ -59,11 +59,12 @@ function ProfileFields({ children, save, summary }: {
   </>;
 }
 
-export function MemberSelfProfile({ member, loginEmail, canManageRecord, personalAttendanceEnabled, ministries, message, withdrawalPanel, additionalFields, children }: {
+export function MemberSelfProfile({ member, loginEmail, canManageRecord, personalAttendanceEnabled, roomEnabled, ministries, message, withdrawalPanel, additionalFields, children }: {
   member: Member;
   loginEmail: string;
   canManageRecord: boolean;
   personalAttendanceEnabled?: boolean;
+  roomEnabled?: boolean;
   ministries: string[];
   message: string;
   withdrawalPanel?: ReactNode;
@@ -106,7 +107,7 @@ export function MemberSelfProfile({ member, loginEmail, canManageRecord, persona
               <input name="id" type="hidden" value={member.id} />
               {additionalFields}
             </ProfileFields>}
-            {personalAttendanceEnabled && (process.env.NEXT_PUBLIC_VERCEL_ENV === "preview" || process.env.NODE_ENV === "development") &&
+            {personalAttendanceEnabled && roomEnabled &&
               <Link href="/profile?room=garden" prefetch={false} className="self-profile-attendance">
                 {locale === "ko" ? "마이룸 · 성경 선물" : "My room · Bible gifts"}<ChevronRight size={17} aria-hidden />
               </Link>}

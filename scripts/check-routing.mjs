@@ -138,6 +138,18 @@ async function checkReader(page, mobile) {
   await visit(page, "/prayer#notes", dialog + " .mx-login");
   await page.locator(dialog + " header button").click();
   await at(page, "/prayer#prayer-program", ".mx-reflection-trigger[aria-expanded=false]");
+  // A direct link has no opener. Subsequent opens must return to the trigger.
+  const reflection = page.locator(".mx-reflection-trigger");
+  for (const action of ["Escape", "close", "back"]) {
+    await reflection.focus();
+    await page.keyboard.press("Enter");
+    await at(page, "/prayer#notes", dialog);
+    if (action === "back") await page.goBack();
+    else if (action === "close") await page.locator(dialog + " header button").click();
+    else await page.keyboard.press("Escape");
+    await at(page, "/prayer#prayer-program", ".mx-reflection-trigger[aria-expanded=false]");
+    await page.locator(".mx-reflection-trigger:focus").waitFor();
+  }
 }
 
 async function checkDock(page) {
@@ -470,6 +482,40 @@ async function checkCompactFilters(browser) {
     const archived = page.locator('[data-stage="archived"][aria-pressed="true"]');
     await archived.waitFor();
     assert.ok(await archived.evaluate(el => el.getBoundingClientRect().right <= el.parentElement.getBoundingClientRect().right + 1));
+
+    // P13: a course stage is not evidence that the member was actually registered.
+    await visit(page, "/design-preview?view=new-family&state=completed-unlinked", ".new-family-registration-note");
+    assert.equal(await page.locator(".new-family-registration-note").innerText(), "Member not linked");
+    await page.locator("button.new-family-open-applicant").click();
+    const unlinked = page.locator(".new-family-management-modal");
+    await unlinked.waitFor();
+    assert.ok(await unlinked.getByText("Completed · Member not linked", { exact: true }).isVisible());
+    assert.ok(await unlinked.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    await unlinked.locator(".editor-close-button").click();
+
+    await visit(page, "/design-preview?view=new-family&state=registered-assigned", ".new-family-registration-note");
+    assert.equal(await page.locator(".new-family-registration-note").innerText(), "Member linked");
+    await page.locator("button.new-family-open-applicant").click();
+    const linked = page.locator(".new-family-management-modal");
+    await linked.waitFor();
+    assert.ok(await linked.getByText(/^Assigned: /).isVisible());
+    assert.equal(await linked.getByRole("button", { name: "Register member" }).count(), 0);
+    await linked.locator(".editor-close-button").click();
+
+    await visit(page, "/design-preview?view=members&state=inactive-status", "#member-filters");
+    const memberFilters = page.locator("#member-filters");
+    await memberFilters.locator(".member-extra-filters summary").click();
+    const memberStatus = memberFilters.getByRole("combobox", { name: "Member status" });
+    const includeInactive = memberFilters.locator(".roster-inactive-filter input");
+    const inactiveRow = page.locator("#member-list tbody tr").filter({ hasText: "비활성 가상 멤버" });
+    assert.equal(await inactiveRow.count(), 0);
+    await memberStatus.selectOption("inactive");
+    assert.equal(await includeInactive.isChecked(), true);
+    await inactiveRow.waitFor();
+    await includeInactive.uncheck();
+    assert.equal(await memberStatus.inputValue(), "all");
+    await inactiveRow.waitFor({ state: "detached" });
+    assert.equal(await includeInactive.isChecked(), false);
 
     await visit(page, "/worship/preview/announcements?view=studio", "#approved-slides");
     const trigger = page.getByRole("button", { name: /^Select announcement/ });
