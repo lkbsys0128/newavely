@@ -610,6 +610,39 @@ async function checkWorkspaceTabs(page) {
     await at(page, path + last, lastActive);
     await page.goForward();
     await at(page, path + first, firstActive);
+
+    const buttons = page.locator(".page-view-tabs:visible button:visible");
+    await buttons.first().focus();
+    const hint = await buttons.first().evaluate(button => document.getElementById(button.getAttribute("aria-describedby"))?.textContent);
+    assert.match(hint, /Home.*End/);
+    await page.keyboard.press("Shift+ArrowRight");
+    await at(page, path + first, firstActive + ":focus");
+    await page.keyboard.press("Tab");
+    await buttons.nth(1).and(page.locator(":focus")).waitFor();
+    await at(page, path + first, firstActive);
+    await page.keyboard.press("Shift+Tab");
+    await at(page, path + first, firstActive + ":focus");
+
+    for (const [key, fragment, target] of [
+      ["ArrowLeft", first, firstActive], ["End", last, lastActive],
+      ["ArrowRight", last, lastActive], ["Home", first, firstActive],
+    ]) {
+      await page.keyboard.press(key);
+      await at(page, path + fragment, target + ":focus");
+    }
+    // The hidden member-create view sits between these two buttons.
+    if (view === "members") {
+      await page.keyboard.press("ArrowRight");
+      await at(page, path + last, lastActive + ":focus");
+      await page.keyboard.press("ArrowLeft");
+      await at(page, path + first, firstActive + ":focus");
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("End");
+      await at(page, path + last, lastActive + ":focus");
+      await page.keyboard.press("End");
+      await page.goBack();
+      await at(page, path + first, firstActive);
+    }
     await page.reload();
     await at(page, path + first, firstActive);
   }

@@ -8,7 +8,8 @@ import { MemberNames } from "@/components/member-name";
 import { TitleHelp } from "@/components/page-help-button";
 import { BulletinNotes } from "./member-space/notes";
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { navigateSection } from "@/lib/section-keyboard";
 import { bulletinApplications, bulletinSongs, hasBulletinSongs } from "@/lib/bulletin-week";
 import { BulletinSongList } from "./bulletin-song-list";
 import weekStyles from "./bulletin-week.module.css";
@@ -120,19 +121,6 @@ export function WebBulletinDocument({ praiseTracks, initialPanelOnly = false, de
     { title: "섬기는 사람들", label: t("bulletinInfoTab"), icon: Users },
   ].filter(item => item.title === "섬기는 사람들" || sections.some(section => section.title === item.title));
   const page = navigation.findIndex(item => item.title === current);
-  function navigateTabs(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    const next = event.key === "ArrowLeft" ? Math.max(0, index - 1)
-      : event.key === "ArrowRight" ? Math.min(navigation.length - 1, index + 1)
-      : event.key === "Home" ? 0 : event.key === "End" ? navigation.length - 1 : null;
-    if (next === null) return;
-    event.preventDefault();
-    if (next === index) return;
-    selectTab(navigation[next].title);
-    const tab = tabs.current?.querySelectorAll<HTMLButtonElement>("button")[next];
-    tab?.focus({ preventScroll: true });
-    tab?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }
   function turn(index: number) {
     selectTab(navigation[index].title);
     const tab = tabs.current?.querySelectorAll("button")[index];
@@ -162,8 +150,17 @@ export function WebBulletinDocument({ praiseTracks, initialPanelOnly = false, de
       </div>
     </header>
     }
-    <span id={tabHelpId} hidden>{t("bulletinSectionKeyboardHint")}</span>
-    <nav ref={tabs} className="web-bulletin-reader-nav" data-section-tabs={editorialPreview ? undefined : ""} aria-label={t("bulletinTabs")} aria-describedby={tabHelpId}>{navigation.map(({ title: sectionTitle, label, icon: Icon }, index) => <button type="button" key={sectionTitle} aria-label={label} aria-describedby={tabHelpId} aria-pressed={current === sectionTitle} onKeyDown={event => navigateTabs(event, index)} onClick={() => selectTab(sectionTitle)}><Icon size={18} aria-hidden="true" /><span>{label}</span></button>)}</nav>
+    <span id={tabHelpId} hidden>{t("sectionKeyboardHint")}</span>
+    <nav ref={tabs} className="web-bulletin-reader-nav" data-section-tabs={editorialPreview ? undefined : ""}
+      aria-label={t("bulletinTabs")} aria-describedby={tabHelpId}
+      onKeyDown={event => navigateSection(event, index => selectTab(navigation[index].title))}>
+      {navigation.map(({ title: sectionTitle, label, icon: Icon }) => (
+        <button type="button" key={sectionTitle} aria-label={label} aria-describedby={tabHelpId}
+          aria-pressed={current === sectionTitle} onClick={() => selectTab(sectionTitle)}>
+          <Icon size={18} aria-hidden="true" /><span>{label}</span>
+        </button>
+      ))}
+    </nav>
     {publishedWeek && unavailable && <p className="meta" role="status">{unavailable}</p>}
     <TabTransition active={current} ids={navigation.map(item => item.title)} onChange={selectTab}>
     {mount("섬기는 사람들") && <section className="web-bulletin-section" hidden={current !== "섬기는 사람들"} aria-label={t("bulletinCommunityLinks")}>
