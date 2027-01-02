@@ -91,7 +91,7 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
   const sample = (state:Task["state"], assignee:string, time:string, note=""):Task => ({
     state, assignee, revision:1, at:saturday+"T"+time+":00-08:00", who:assignee, note,
   });
-  const rosterPrayer = day >= current && params.draft !== "1" ? "이하람" : undefined;
+  const rosterPrayer = day >= "2027-01-03" && day >= current && params.draft !== "1" ? "이하람" : undefined;
   const week:Week = {
     rosterPrayer,
     day, sourceRevision:1, editor:!assignedTeam && params.view!=="read" && day >= current,
@@ -234,7 +234,7 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
   return <main className="main-content"><PreviewContext worship />
     <WorshipBoard key={`${day}:${team ?? ""}:${task ?? ""}`} initial={week} current={current}
       team={team} task={task} musicPlan={musicPlan} songExports={songExports} previewSongs={songExports ? exampleSongs : undefined}
-      prayer={week.canBulletin ? { initial: { name: params.draft === "1" ? "" : "김예시", rotation: "" }, canPublish: !!week.canManageOpening } : undefined}
+      prayer={week.canBulletin ? { initial: { name: params.draft === "1" ? "" : rosterPrayer ? "김예시" : "이하람", rotation: "" }, canPublish: !!week.canManageOpening } : undefined}
       preview={notices} previewParams={previewParams} scriptSample={scriptSample ?? undefined}
       permittedTeams={assignedTeam ? [assignedTeam] : undefined} />
   </main>;
