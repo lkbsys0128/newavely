@@ -82,8 +82,10 @@ export function SermonLibrary({ list, query, onQuery, onOpen, pending, selectedI
       <h2 className={styles.archiveTitle}>{t(term ? "sermonResults" : "sermonEarlier")}</h2>
       <ul className={styles.libraryList}>
         {rows.map(item => <li key={item.id} className={styles.entry} aria-current={selectedId === item.id}>
-          <time dateTime={item.date} aria-label={date.format(new Date(item.date))}>
-            {item.date.slice(5).replace("-", ".")}<small>{item.date.slice(0, 4)}</small>
+          <time dateTime={item.date}>
+            <span className="visually-hidden">{date.format(new Date(item.date))}</span>
+            <span aria-hidden="true">{item.date.slice(5).replace("-", ".")}</span>
+            <small aria-hidden="true">{item.date.slice(0, 4)}</small>
           </time>
           <div className={styles.details}>
             <strong>{item.title}</strong>

@@ -50,7 +50,14 @@
   margin-block-end: -4px;
 }
 
+.dateRow {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
 .home .heading h1 {
+  min-width: 0;
   display: flex;
   align-items: center;
   min-height: 44px;
@@ -62,7 +69,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.home .heading h1 > button {
+.home .heading .dateRow > button {
   position: absolute;
   inset-inline-end: 0;
 }
@@ -93,6 +100,8 @@
       font-weight: 400;
       line-height: 1.35;
       letter-spacing: -.015em;
+    }
+    .dateRow {
       margin: 0 88px min(2.25cqw, 12px) 0;
       anchor-name: --home-date;
       > button { color: var(--ink); }
@@ -112,7 +121,7 @@
     .settings > button span { display: none; }
     .settings > button:is(:hover, [aria-expanded="true"]) { background: var(--interaction-hover); }
     @media (max-width: 520px) {
-      h1 > button { inset-inline-end: var(--mobile-gutter); }
+      .dateRow > button { inset-inline-end: var(--mobile-gutter); }
       .settings > button { top: calc(6.8vw - 20px); }
     }
     @supports (top: anchor(--home-date center)) {
@@ -706,14 +715,20 @@
     grid-template-columns: minmax(0, 1fr) 44px;
     align-items: start;
     row-gap: 8px;
-    h1 { margin: 0; grid-column: 1; font-size: 1.625rem; }
-    h1 > button { inset-inline-end: 0; inset-block-start: 0; }
+    .dateRow { margin: 0; grid-column: 1; }
+    h1 { font-size: 1.625rem; }
+    .dateRow > button { inset-inline-end: 0; inset-block-start: 0; }
     .settings > button {
       position: static; grid-column: 1 / -1; justify-self: start;
       width: auto; margin: 0; padding: 8px 12px;
     }
     .settings > button span { display: inline; }
     .settings section { grid-column: 1 / -1; }
+  }
+  /* The seasonal banner spans both grid columns, including the help slot. */
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"]):is([data-season="christmas"], [data-season="easter"], [data-season="monthly"])) .home .heading {
+    .dateRow { margin-inline-end: 52px; }
+    h1 { font-size: 1rem; }
   }
   :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .overviewPair[data-home-pair="true"],
   :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .dates[data-pair="true"] {
