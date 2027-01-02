@@ -1,0 +1,41 @@
+.state {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: 8px;
+  padding-block: 16px;
+  border-block-start: 1px solid var(--line);
+  min-width: 0;
+}
+.state > p {
+  color: var(--secondary-ink);
+  margin: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+/* Override surrounding list-row button styles, not the global controls. */
+.state.state > button.reset.reset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  background: var(--control-face);
+  color: var(--interaction-ink);
+  font: inherit;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.state.state > button.reset.reset:enabled:is(:hover, :active) {
+  background: var(--interaction-hover);
+}
+.state.state > button.reset.reset:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

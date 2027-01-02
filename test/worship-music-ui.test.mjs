@@ -91,7 +91,8 @@ test("draft, missing and read-only states retain their original meanings", () =>
   assert.match(empty, /data-state="todo".*wwSetlistMissing/);
   assert.match(empty, /worshipMusicEmpty/);
   assert.doesNotMatch(empty, /musicDocSync|worshipMusicEdit|worshipMusicReopen|worshipMusicCopy/);
-  assert.match(editor({ editable: false }), /shareCopyText/);
+  assert.match(editor({ editable: false }), /aria-label="share · worshipMusicTitle"/);
+  assert.doesNotMatch(editor({ ready: false }), /page-share-trigger/);
   assert.doesNotMatch(editor({ editable: false }), /musicDocSync|worshipMusicReopen/);
 });
 

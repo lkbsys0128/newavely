@@ -1,7 +1,8 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
-import { Share2, Copy, QrCode, X, ArrowLeft, Maximize2, Minimize2, Smartphone, Link2 } from "lucide-react";
+import { createPortal } from "react-dom";
+import { useCallback, useId, useRef, useState } from "react";
+import { Share2, Copy, QrCode, X, ArrowLeft, Maximize2, Minimize2, Smartphone, Link2, Check } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { prayerShareLink } from "@/lib/prayer-share-link";
 import { IconAction } from "@/components/action-tools";
@@ -19,15 +20,21 @@ export function BulletinShare({ text }: { text?: string } = {}) {
 }
 
 // Explicitly supplied content and links only: never scrape the DOM or use the current URL.
-export function PageShare({ title, description, buildLink, text, showQr = false, labelled = false, label, className = "", disabled = false }: {
+export function PageShare({ title, description, buildLink, text, showQr = false, label, className = "", disabled = false }: {
   title: string; description?: string; buildLink?: (origin: string) => string; text?: string;
-  showQr?: boolean; labelled?: boolean; label?: string; className?: string; disabled?: boolean;
+  showQr?: boolean; label?: string; className?: string; disabled?: boolean;
 }) {
   const { t } = useLanguage();
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const busy = useRef(false);
-  const [url, setUrl] = useState("");
+  // Mount only the active sheet, outside page-specific toolbars and list item styles.
+  const [link, setLink] = useState<string | null>(null);
+  const url = link ?? "";
+  const mountDialog = useCallback((node: HTMLDialogElement | null) => {
+    dialog.current = node;
+    if (node && !node.open) node.showModal();
+  }, []);
   const [qr, setQr] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [supported, setSupported] = useState(false);
@@ -40,10 +47,9 @@ export function PageShare({ title, description, buildLink, text, showQr = false,
   const shareData = (link: string): ShareData => ({ title, ...(value ? { text: value } : {}), ...(link ? { url: link } : {}) });
   function open() {
     const link = buildLink?.(window.location.origin) || "";
-    setUrl(link);
+    setLink(link);
     setSupported(nativeShareAvailable(navigator, shareData(link)));
     setQr(false); setExpanded(false); setCopyState("idle"); setShareFailed(false);
-    dialog.current?.showModal();
   }
   async function copy(kind: "link" | "text") {
     if (busy.current) return;
@@ -67,17 +73,28 @@ export function PageShare({ title, description, buildLink, text, showQr = false,
       if (result === "unavailable" || result === "failed") setShareFailed(true);
     } finally { busy.current = false; setSharing(false); }
   }
+  function copyButton(kind: "link" | "text") {
+    const copied = copyState === "copied" && copyKind === kind;
+    const Icon = copied ? Check : kind === "link" ? Link2 : Copy;
+    return <button type="button" disabled={sharing || copyState === "copying"} onClick={() => copy(kind)}>
+      <Icon size={20} aria-hidden />
+      <span aria-live="polite">{copied ? t(kind === "link" ? "linkCopied" : "shareTextCopied") : t(kind === "link" ? "copyLink" : "shareCopyText")}</span>
+    </button>;
+  }
   if (!buildLink && !value) return null;
   return <>
-    {labelled ? <button type="button" className={`secondary-button ${className}`} aria-label={`${triggerLabel} · ${title}`} aria-haspopup="dialog" disabled={disabled} onClick={open}><Share2 size={17} aria-hidden />{triggerLabel}</button>
-      : <IconAction className={className} label={`${triggerLabel} · ${title}`} disabled={disabled} onClick={open} aria-haspopup="dialog"><Share2 size={19} aria-hidden="true" /></IconAction>}
-    <dialog ref={dialog} className={`prayer-share-dialog${expanded ? " is-expanded" : ""}`} aria-labelledby={id}
+    <IconAction className={`page-share-trigger ${className}`} label={`${triggerLabel} · ${title}`}
+      disabled={disabled} onClick={open} aria-haspopup="dialog">
+      <Share2 size={20} aria-hidden="true" />
+    </IconAction>
+    {link !== null && createPortal(<dialog ref={mountDialog} className={`prayer-share-dialog${expanded ? " is-expanded" : ""}`}
+      aria-labelledby={id} onClose={() => setLink(null)}
       onCancel={event => { if (busy.current) event.preventDefault(); }}
       onClick={(event) => { if (!busy.current && event.target === event.currentTarget) dialog.current?.close(); }}>
       <div className="prayer-share-content">
         <header className="prayer-share-header">
-          <h2 id={id} style={{ minWidth: 0, overflowWrap: "anywhere" }}>{qr ? title : `${t("share")} · ${title}`}</h2>
-          <button className="prayer-icon-button" style={{ flexShrink: 0 }} type="button" aria-label={t("close")} title={t("close")} disabled={sharing || copyState === "copying"} onClick={() => dialog.current?.close()}><X size={20} aria-hidden /></button>
+          <h2 id={id}><span>{qr ? t("qrLabel") : triggerLabel}</span>{title}</h2>
+          <button className="prayer-icon-button" type="button" aria-label={t("close")} title={t("close")} disabled={sharing || copyState === "copying"} onClick={() => dialog.current?.close()}><X size={20} aria-hidden /></button>
         </header>
         {description && <p className="meta">{description}</p>}
         {qr ? <>
@@ -88,19 +105,21 @@ export function PageShare({ title, description, buildLink, text, showQr = false,
           </div>
         </> : <>
           <div className="prayer-share-options">
-            <button className="secondary-button" type="button" disabled={!supported || sharing || copyState === "copying"} onClick={share}><Smartphone size={20} aria-hidden />{t("shareToApp")}</button>
-            {value && <button className="secondary-button" type="button" disabled={sharing || copyState === "copying"} onClick={() => copy("text")}><Copy size={20} aria-hidden />{t("shareCopyText")}</button>}
-            {buildLink && <button className="secondary-button" type="button" disabled={sharing || copyState === "copying"} onClick={() => copy("link")}><Link2 size={20} aria-hidden />{t("copyLink")}</button>}
-            {showQr && buildLink && <button className="secondary-button" type="button" disabled={sharing || copyState === "copying"} onClick={() => { setQr(true); setCopyState("idle"); }}><QrCode size={20} aria-hidden />{t("showQr")}</button>}
+            {supported && <button type="button" disabled={sharing || copyState === "copying"} onClick={share}>
+              <Smartphone size={20} aria-hidden />{t("shareToApp")}
+            </button>}
+            {buildLink && copyButton("link")}
+            {value && copyButton("text")}
+            {showQr && buildLink && <button type="button" disabled={sharing || copyState === "copying"} onClick={() => { setQr(true); setCopyState("idle"); }}>
+              <QrCode size={20} aria-hidden />{t("showQr")}
+            </button>}
           </div>
-          <p className="meta">{t(supported ? "shareAppHint" : "shareAppUnavailable")}</p>
           {shareFailed && <p role="alert" className="prayer-message">{t("shareAppFailed")}</p>}
         </>}
-        {copyState === "copied" && <p className="meta" role="status">{t(copyKind === "text" ? "shareTextCopied" : "linkCopied")}</p>}
         {copyState === "failed" && <p className="prayer-message" role="alert">{t(copyKind === "text" ? "shareTextFailed" : "copyFailed")}</p>}
         {(qr || copyState === "failed" && copyKind === "link") && <div className="management-form"><label>{t("shareLink")}<input readOnly value={url} onFocus={(event) => event.currentTarget.select()} /></label></div>}
         {copyState === "failed" && copyKind === "text" && <div className="management-form"><label>{t("shareCopyText")}<textarea readOnly rows={6} value={value} onFocus={event => event.currentTarget.select()} /></label></div>}
       </div>
-    </dialog>
+    </dialog>, document.body)}
   </>;
 }
