@@ -10,6 +10,15 @@
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
+/* Size “community” against the title space left after the help button. */
+.collection-heading[data-community="true"]:lang(en) > div {
+  container-type: inline-size;
+}
+.main-content .collection-heading[data-community="true"]:lang(en) h1 {
+  font-size: min(1.75rem, 11vw); /* Browsers without container units */
+  font-size: min(1.75rem, 16cqi);
+  overflow-wrap: normal;
+}
 .collection-heading .wave-line { width: min(28%, 112px); margin: 14px 0 0; color: var(--highlight-ink); }
 .collection-heading .wave-line path, .mx-record-lead .wave-line path { stroke-width: 2; }
 @media (max-width: 390px) {
