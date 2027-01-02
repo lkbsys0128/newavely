@@ -38,6 +38,10 @@ export function useRecordsReturn(recent: boolean, loading: boolean) {
       const top = loading || !nav ? saved.scroll : window.scrollY + nav.getBoundingClientRect().top - saved.top;
       window.scrollTo({ top, behavior: "instant" });
     };
+    // Returning from profile can mount the bottom dock after the first scroll.
+    // Retry when the available scroll range grows, only until the list settles.
+    const resize = loading ? new ResizeObserver(restore) : null;
+    resize?.observe(document.body);
     restore();
     // The browser can restore its own scroll after the route commits.
     const frame = requestAnimationFrame(() => {
@@ -51,6 +55,7 @@ export function useRecordsReturn(recent: boolean, loading: boolean) {
       }
     });
     return () => {
+      resize?.disconnect();
       cancelAnimationFrame(frame);
       el.style.minHeight = "";
       removeListeners();

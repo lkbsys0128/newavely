@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { mobileViewports } from "./mobile-viewports.mjs";
 import { base, recordsCookie } from "./routing-server.mjs";
 
 const paths = ["/space/notes", "/space/prayers", "/space/attendance", "/community?kind=group", "/profile", "/space/rotations"];
@@ -34,10 +35,9 @@ export async function checkRecordsReturn(browser) {
     const links = page.locator(".mx-record-links a");
     assert.deepEqual(await links.evaluateAll(els => els.map(el => el.getAttribute("href"))), paths);
     const paint = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    // Repeat the first link to check manual scrolling while the list is pending.
-    for (const [index, path] of [...paths, paths[0]].entries()) {
-      const manual = index === paths.length;
-      const link = links.nth(manual ? 0 : index);
+    async function checkLink(index, manual = false) {
+      const path = paths[index];
+      const link = links.nth(index);
       const position = () => link.evaluate(el => {
         const box = el.getBoundingClientRect();
         const x = box.x + box.width / 2;
@@ -77,6 +77,12 @@ export async function checkRecordsReturn(browser) {
         release();
       }
     }
+    for (const index of paths.keys()) await checkLink(index);
+    // The portrait dock is restored when leaving the profile.
+    await page.setViewportSize(mobileViewports.standard);
+    await paint();
+    await checkLink(paths.indexOf("/profile"));
+    await checkLink(0, true);
     console.log("Records return passed", browser.browserType().name());
   } finally {
     await context.close();
