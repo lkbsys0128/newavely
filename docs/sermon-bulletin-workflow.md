@@ -94,7 +94,7 @@ still apply. Test with synthetic guides via node --test test/sermon-pdf.test.mjs
    revision are retained privately. Source edits never mutate published bulletins.
 3. Generate English sermon and sharing from the selected sermon. In the announcements
    editor, load all sections of the fixed Google Sheet first, then optionally choose
-   AI summary/translation. No sermon selection is required for announcements. The AI
+   AI 주보 광고 작성 to draft detailed Korean and English notices. No sermon selection is required for announcements. The AI
    receives the reviewed source snapshot, not a second silently refreshed sheet.
    Review the candidate,
    warnings, translations, and calendar dates/times before applying it. Each explicit
@@ -133,13 +133,13 @@ bulletin editing or publication rights. Pending accounts cannot submit.
 Both paired submission and the bulletin editor use the same strict schemas and
 server-side generator. Edit the appropriate skill instead of the full weekly prompt:
 
-| Task | Skill in agent/ | Input beyond the shared title and Scripture reference |
+| Task | Skill in agent/ | Input (sermon and sharing also receive the title and Scripture reference) |
 | --- | --- | --- |
 | sermon | [newavely-english-sermon](../agent/newavely-english-sermon/SKILL.md) | Author's manuscript only |
 | sharing | [newavely-group-sharing](../agent/newavely-group-sharing/SKILL.md) | Introduction, numbered reflections with answers and notes, application questions |
+| announcements | [Bulletin notices](../agent/newavely-bulletin-announcements/SKILL.md) | Bulletin date and reviewed announcement rows only |
 
-Only announcements still load the general bulletin skill and December 6 layout
-reference, with the date and announcement rows instead of either sermon source.
+The announcement writer preserves participation details in both languages and removes stage directions. The full-edition layout reference and host script stay separate.
 Keep the dedicated files traced for /sermons, /bulletin and the preparation API.
 Verify routing with `node --test test/bulletin-generation-client.test.mjs`.
 
@@ -169,11 +169,13 @@ permanent recurring-calendar engine. No date or time is silently set to midnight
 Announcement failures keep the loaded original available for manual application.
 Pure MC transitions may be explicitly listed in `excludedSourceIds`; the review
 screen shows these separately using the original source text. Every source ID must
-be accounted for once across summaries and exclusions. This prevents intentional
+be accounted for once across notices and exclusions. This prevents intentional
 removal of stage directions from being mistaken for a failed entire generation.
-Missing summaries retain their original rows with review warnings. Merged items
+Missing notices and blank Korean replacements retain their original rows.
+Review warnings flag incomplete English copy and differences in explicit dollar
+amounts. Editors still check which fee applies to each group. Merged items
 with distinct links also retain originals; invalid calendar dates/times are omitted
-with warnings rather than discarding otherwise valid summaries. Unknown/duplicate
+with warnings rather than discarding otherwise valid notices. Unknown/duplicate
 source IDs still fail validation. Nothing is saved or published by applying a candidate.
 Failures log only request ID, stage and an allowlisted error code, never source text
 or provider responses. Usage remains recorded when output fails domain validation.

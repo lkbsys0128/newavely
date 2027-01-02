@@ -175,6 +175,24 @@ test("announcement generation requires complete source coverage and keeps truste
   const partial = parseBulletinGeneration("announcements", output, [source]);
   assert.equal(partial.rows.length, 1); assert.equal(partial.events.length, 0); assert.equal(partial.warnings.length, 1);
 });
+test("bulletin notices retain multiline details, flag changed fees in either language and recover blank copy", () => {
+  const source = { id: "event", title: "신년 사경회", body: "본당 101호, 어른 $20, 학생 $10. 로비 현장 등록", url: "" };
+  const ko = "장소  본당 101호\n참가비  어른 $20, 학생 $10\n신청  로비 현장 등록";
+  const en = "Venue  Sanctuary Room 101\nFees  Adults $20.00, students $10\nRegister in the lobby.";
+  const read = body => parseBulletinGeneration("announcements", { items: [
+    { sourceIds: [source.id], title: { ko: source.title, en: "New Year Bible Conference" }, body, events: [] },
+  ], warnings: [], excludedSourceIds: [] }, [source]);
+  const result = read({ ko, en });
+  assert.equal(result.warnings.length, 0);
+  assert.equal(result.rows[0].body, ko);
+  assert.equal(result.rows[0].en.body.value, en);
+  assert.match(read({ ko, en: "Register in the lobby." }).warnings[0], /금액/);
+  assert.match(read({ ko: ko.replace("$20", "$25"), en }).warnings[0], /금액/);
+  assert.match(read({ ko, en: "" }).warnings[0], /영어/);
+  const empty = read({ ko: " ", en });
+  assert.equal(empty.rows[0].body, source.body);
+  assert.match(empty.warnings[0], /원본/);
+});
 test("merged announcements never silently discard distinct source links", () => {
   const first = { ...emptyBulletinContent().sections[0].rows[0], id: "a", url: "https://example.com/a" };
   const second = { ...first, id: "b", url: "https://example.com/b" };
