@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { base } from "./routing-server.mjs";
+import { mobileViewports } from "./mobile-viewports.mjs";
 
 const mib = bytes => (bytes / 1048576).toFixed(1) + " MiB";
 
@@ -22,7 +23,7 @@ async function rendererRss(session) {
 export async function checkMobilePngProof(browser) {
   const engine = browser.browserType().name();
   const context = await browser.newContext({
-    viewport: { width: 390, height: 844 }, deviceScaleFactor: 3,
+    viewport: mobileViewports.standard, deviceScaleFactor: 3,
     isMobile: true, hasTouch: true, locale: "ko-KR", serviceWorkers: "block",
   });
   const errors = [];
@@ -60,8 +61,12 @@ export async function checkMobilePngProof(browser) {
       await result.waitFor();
       await result.evaluate(img => img.decode());
       assert.deepEqual(await result.evaluate(img => [img.naturalWidth, img.naturalHeight]), [1920, 1080]);
-      assert.ok(await page.evaluate(() => document.documentElement.clientWidth === 390 &&
-        document.documentElement.scrollWidth <= 391), "PNG proof should fit the mobile viewport");
+      for (const viewport of Object.values(mobileViewports)) {
+        await page.setViewportSize(viewport);
+        await page.waitForFunction(width => document.documentElement.clientWidth === width, viewport.width);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1),
+          "PNG proof should fit " + viewport.width + "x" + viewport.height);
+      }
       console.log("Mobile PNG proof (" + engine + ", 390x844):\n" + await page.locator("main [role=status]").innerText());
       assert.deepEqual(errors, []);
     } finally {
