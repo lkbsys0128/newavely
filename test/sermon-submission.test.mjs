@@ -164,7 +164,9 @@ test("a delegated pastor can prepare a bilingual draft once without reading it o
   assert.equal(sections[2].rows.length, 3);
   assert.match(sections[2].rows[1].body, /작은 순종/);
   assert.match(sections[2].rows[1].en.body.value, /small steps/);
-  assert.equal((await s.submit(pair)).error, undefined);
+  const retry = await s.submit(pair);
+  assert.equal(retry.error, undefined);
+  assert.deepEqual(retry.saved, receipt.saved, "resume storing PDFs against the same ready revision");
   assert.equal(s.writes, 1);
   assert.deepEqual(s.calls, ["sermon", "sharing"]);
   sections[2].rows[0].body = "직접 수정";

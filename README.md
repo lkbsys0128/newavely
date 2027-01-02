@@ -247,6 +247,8 @@ PostgreSQL 17 이상에서 119 다음에 아래 순서로 테스트 DB 검증 �
 
 51. `db/170_postcard_challenge.sql`은 167까지 적용된 DB에서 168의 찬양팀 기록 기능 및 169의 역할 확인 권한 변경과 독립적으로 적용할 수 있습니다. 성도 기능이 활성화된 계정에 이번 주 체크와 직접 저장한 비공개 글을 보관합니다. 매주 일요일 0시(시애틀)에 지우고 선택한 씨앗, 참여한 주 수, 완주한 주 수와 선물 개봉 여부만 남깁니다. 5단계마다 직접 여는 상자의 장식은 나무별로 다르며 정원에 계속 남습니다. 매주 첫 실천으로 25단계 나무가 자라며 완주하면 정원 식물이 추가됩니다. Supabase에서 pg_cron을 활성화하고 `newavely-postcard-week-reset` 작업을 등록하므로 적용 후 등록과 실행을 확인하세요. pg_cron이 없는 로컬 설치는 조회 시 주간 초기화만 적용합니다.
 
+52. `db/171_sermon_originals.sql`은 170 이후 적용합니다. 설교 원본 전용 비공개 저장소를 추가합니다. 순팀은 순장 자료만, 예배운영팀은 원고만 내려받습니다. 저장소 파일은 DB 백업에 포함되지 않습니다. 운영 적용 전 번호와 이력을 다시 확인하고 별도 승인을 받습니다.
+
 137번부터 새 변경 파일은 `node scripts/migration-guard.mjs NNN_name.sql`로 생성합니다. [중복 실행 방지 및 재확인 절차](docs/role-lab.md#migration-replay-prevention)를 따르세요. 운영 자동 적용은 하지 않습니다.
 
 신규 설치는 최신 `db/schema.sql`을 사용합니다. [Database drift](docs/role-lab.md#database-drift)는 기존 GitHub Secrets만 사용하며 앱 환경변수는 추가하지 않습니다.

@@ -38,7 +38,29 @@ One submission runs two parallel provider requests, never in Role Lab.
 Private sync history tracks a three-minute lease, six pairs per Sunday per
 rolling hour and successful output fingerprints. Repeating a completed pair
 does not regenerate it. Explicit retries after failure may incur both charges.
-No PDF storage, polling, new migration, cron, or extra key is required.
+## Team downloads
+
+Apply `171_sermon_originals.sql` before deploying this feature. A successful paired
+submission uploads only the selected PDFs directly to the private
+`sermon-originals` bucket using the writer's session. Pasted text stays out of
+Storage. The browser reads the original files and uploads them in sequence,
+with a limit of 10 MiB per PDF. Remove private notes before submitting.
+
+On /sermons, members assigned to groups see leader guides. Members assigned to
+service see manuscripts. Dual assignments grant both. Profile labels, shared
+worship access, temporary duties and small-group leadership alone grant neither.
+The team view receives only date, title, preacher and identifiers for available
+files. Storage rechecks membership, file kind and the current ready version on
+each download. The normal editor and all write grants remain separate.
+
+Writers can open a ready sermon and expand 원본 PDF to add a matching missing
+original with confirmation. This does not regenerate the bulletin. There is no
+automatic recovery for past uploads. A retry with identical bytes is safe.
+A different file cannot overwrite the same slot. A new revision hides previous
+files, so attach matching originals for the new revision. Old objects remain
+private and consume storage. Include the bucket separately in backups.
+If access needs to be suspended, revoke the object policies and metadata RPC
+before rolling back the app. Preserve the bucket for recovery.
 
 ## Manual PDF intake
 

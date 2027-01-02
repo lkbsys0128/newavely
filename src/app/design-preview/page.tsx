@@ -34,6 +34,7 @@ import { PrayerEntryLinks } from "@/components/prayer-entry-links";
 import { MemberAttendanceRates } from "@/components/member-attendance-rates";
 import { UnregisteredAccounts } from "@/components/unregistered-accounts";
 import { decemberBulletin } from "./december-bulletin";
+import { SermonDownloads } from "@/components/sermon-downloads";
 import { SermonManager } from "@/components/sermon-manager";
 import { RoleViewInspector } from "@/components/role-view-inspector";
 import { PermissionCenter } from "@/components/permission-center";
@@ -202,6 +203,13 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
       requests={[]} counts={roles.map((role) => ({ role, count: sampleMembers.filter((member) => member.role === role).length }))}
       unavailable={state === "error"} inspector={null} accounts={user.role === "admin" ? <PermissionAccounts
         user={user} members={sampleMembers} groups={sampleGroups} unregistered={null} /> : null} /></main>;
+  }
+  if (view === "sermons" && (state === "groups" || state === "service" || state === "both")) {
+    const kinds = state === "groups" ? ["group" as const] : state === "service" ? ["manuscript" as const] : ["group" as const, "manuscript" as const];
+    const files = ["2027-01-03", "2026-12-27"].flatMap(day => kinds.map(kind => ({
+      id: "sample-" + day, version: 1, day, kind, title: "말씀을 따라 함께 걷는 새로운 한 해", preacher: "김예시 목사",
+    })));
+    return <main className="main-content"><SermonDownloads files={files} kinds={kinds} /></main>;
   }
   if (view === "sermons") {
     const samples = [

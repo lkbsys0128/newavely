@@ -5,6 +5,7 @@ import { Check, ChevronDown, ClipboardPaste, FileCheck2, FileText, LoaderCircle,
 import type { MessageKey } from "@/lib/i18n";
 import { identifySermonPdfs } from "@/lib/sermon-pdf";
 import { reviewSermonPair, type SermonPair } from "@/lib/sermon-submission";
+import type { OriginalFiles } from "@/lib/sermon-originals";
 import type { SermonInput } from "@/lib/sermons";
 import { useLanguage } from "./language-provider";
 import { AiSkillGuide } from "./ai-skill-guide";
@@ -15,7 +16,7 @@ type Slot = keyof typeof slots;
 
 export function SermonPairForm({ initial, pending, onDirty, submit, manual }: {
   initial: SermonInput; pending: boolean; onDirty: () => void;
-  submit: (pair: SermonPair, report: (message: MessageKey, saved: boolean) => void) => void;
+  submit: (pair: SermonPair, originals: OriginalFiles, report: (message: MessageKey, saved: boolean) => void) => void;
   manual: (data: SermonInput) => void;
 }) {
   const { t } = useLanguage();
@@ -27,6 +28,7 @@ export function SermonPairForm({ initial, pending, onDirty, submit, manual }: {
   const [error, setError] = useState<MessageKey>();
   const [saved, setSaved] = useState(false);
   const [reading, setReading] = useState<Slot>();
+  const originals = useRef<OriginalFiles>({});
   const input = useRef<HTMLInputElement>(null);
   const target = useRef<Slot>("manuscript");
   const pair = useMemo(() => {
@@ -49,6 +51,7 @@ export function SermonPairForm({ initial, pending, onDirty, submit, manual }: {
   async function read(slot: Slot, selected: File[]) {
     changed();
     // A failed replacement must not leave the previous pair ready to submit.
+    delete originals.current[slot];
     setFiles(old => ({ ...old, [slot]: undefined }));
     if (selected.length > (bothPdf ? 2 : 1)) return setError("pairSelectError");
     setReading(slot);
@@ -58,10 +61,14 @@ export function SermonPairForm({ initial, pending, onDirty, submit, manual }: {
       // Release the first PDF worker before opening another on mobile.
       const first = await extract(selected[0]);
       if (selected.length === 1) {
+        originals.current[slot] = selected[0];
         setFiles(old => ({ ...old, [slot]: first }));
       } else {
         const sources = identifySermonPdfs(first, await extract(selected[1]));
         if (!sources) return setError("pairSelectError");
+        originals.current = sources.manuscript === first
+          ? { manuscript: selected[0], group: selected[1] }
+          : { manuscript: selected[1], group: selected[0] };
         setFiles(sources);
       }
     } catch (e) {
@@ -74,7 +81,10 @@ export function SermonPairForm({ initial, pending, onDirty, submit, manual }: {
     event.preventDefault();
     if (!pair || !data || pending || reading) return;
     setError(undefined);
-    submit(pair, (message, stored) => { setError(message); setSaved(stored); });
+    submit(pair, {
+      manuscript: pasting.manuscript ? undefined : originals.current.manuscript,
+      group: pasting.group ? undefined : originals.current.group,
+    }, (message, stored) => { setError(message); setSaved(stored); });
   }}>
     <fieldset className={styles.fields} disabled={pending || Boolean(reading)}>
       <div className={styles.columns}>
@@ -143,6 +153,8 @@ export function SermonPairForm({ initial, pending, onDirty, submit, manual }: {
           </div>
         </details>
       </div>}
+      {data && (pair?.manuscript.filename || pair?.group.filename) &&
+        <p className="editor-notice">{t("pdfShareNotice")}</p>}
       <AiSkillGuide kind="sermonPair" />
       <p className="editor-notice">{t("pairNotice")}</p>
       {problem && <p role="alert" className={styles.pairProblem}>{saved && t("pairSaved") + " "}{t(problem)}</p>}
