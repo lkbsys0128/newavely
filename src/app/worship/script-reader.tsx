@@ -2,7 +2,7 @@
 
 import { authoredLanguage } from "@/lib/content-language";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Copy, Maximize, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, CircleAlert, Copy, Maximize, X } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
 import type { Fallback } from "@/lib/worship-script-ai";
@@ -10,7 +10,7 @@ import { isItem, splitScript } from "@/lib/worship-mc";
 import css from "./worship.module.css";
 
 
-export function CopyScript({ text, onCopy, labelled }: { text: string; labelled?: boolean; onCopy?: () => void }) {
+export function CopyScript({ text, label, onCopy }: { text: string; label?: string; onCopy?: () => void }) {
   const { t } = useLanguage();
   const [status, setStatus] = useState<MessageKey>();
 
@@ -25,8 +25,8 @@ export function CopyScript({ text, onCopy, labelled }: { text: string; labelled?
   }
 
   return <>
-    <button type="button" className={labelled ? css.hostAction : css.icon} title={t("mcCopy")} aria-label={t("mcCopy")} onClick={copy}>
-      <Copy size={18} aria-hidden />{labelled && t("mcCopy")}
+    <button type="button" className={label ? css.hostAction : css.icon} title={label ?? t("mcCopy")} aria-label={label ?? t("mcCopy")} onClick={copy}>
+      <Copy size={18} aria-hidden />{label}
     </button>
     {status && <small role="status">{t(status)}</small>}
   </>;
@@ -90,23 +90,64 @@ export function ScriptReader({text}:{text:string}) {
   </>;
 }
 
-function Blocks({blocks,offset,issues}:{blocks:string[];offset:number;issues?:Fallback[]}) {
-  const {t}=useLanguage();
+// Numbers restart after the service. Use the original paragraph indices for all jumps.
+export function ReviewFlags({text,issues,jump}:{text:string;issues:Fallback[];jump?:(index:number)=>void}) {
+  const {t,locale}=useLanguage();
+  if (!issues.length) return null;
+  const parts=splitScript(text);
+  const ordered=jump ? issues : [...issues].sort((a,b)=>a.index-b.index);
+  return <aside className={css.reviewFlags} lang={locale}>
+    <details open={!jump}>
+      <summary>
+        <CircleAlert size={17} aria-hidden/>
+        {t("mcFallback").replace("{n}",String(ordered.length))}
+        <ChevronDown size={16} aria-hidden/>
+      </summary>
+      {(["start","end"] as const).map(phase=>{
+        const offset=phase==="start"?0:parts.start.length+1;
+        const rows=ordered.filter(({index})=>parts[phase][index-offset]);
+        if (!rows.length) return null;
+        return <div key={phase}>
+          <strong>{t(phase==="start"?"mcStart":"mcEnd")}</strong>
+          {rows.map(({index,reason})=>{
+            const block=parts[phase][index-offset];
+            const title=index===1 && !isItem(block) ? t("mcGreetingText") : block.split("\n")[0];
+            return jump ? <button type="button" key={index} onClick={()=>jump(index)}>
+              <span lang={authoredLanguage(title)}>{title}</span><ChevronRight size={16} aria-hidden/>
+            </button> : <p key={index}>{title}<small>{t(reason)}</small></p>;
+          })}
+        </div>;
+      })}
+    </details>
+    {jump && <button type="button" onClick={()=>jump(ordered[0].index)}>{t("mcFirstFlag")}<ArrowDown size={15} aria-hidden/></button>}
+  </aside>;
+}
+
+function Blocks({blocks,offset,issues,jump}:{blocks:string[];offset:number;issues?:Fallback[];jump:(index:number)=>void}) {
+  const {t,locale}=useLanguage();
   return <>{blocks.map((block, i) => {
     const issue=issues?.find(item=>item.index===offset+i);
+    const next=issue && issues?.find(item=>item.index>issue.index);
     return <section key={i} data-fallback={issue?.index} tabIndex={issue?-1:undefined}>
-            {issue && <small className={css.fallbackLabel}>{t(issue.reason==="mcRosterMissing"?"mcSourceReviewLabel":"mcFallbackLabel")} · {t(issue.reason)}</small>}
-            {block.split("\n").map((line, j) => j === 0 && isItem(block)
-              ? <strong key={j} lang={authoredLanguage(line)}>{line}</strong>
-              : <p key={j} lang={authoredLanguage(line)} className={/^\[.+\]$/.test(line) ? css.cue : undefined}>{line}</p>)}
-          </section>;})}</>;
+      {issue && <small className={css.fallbackLabel} lang={locale}>
+        <CircleAlert size={16} aria-hidden/>{t(issue.reason)}
+      </small>}
+      {block.split("\n").map((line, j) => j === 0 && isItem(block)
+        ? <strong key={j} lang={authoredLanguage(line)}>{line}</strong>
+        : <p key={j} lang={authoredLanguage(line)} className={/^\[.+\]$/.test(line) ? css.cue : undefined}>{line}</p>)}
+      {issue && <button type="button" className={css.reviewNext} lang={locale} onClick={()=>jump(next?.index ?? -1)}>
+        {next ? <>{t("mcNextFlag")}<ArrowDown size={15} aria-hidden/></> : <>{t("mcBackToFlags")}<ArrowUp size={15} aria-hidden/></>}
+      </button>}
+    </section>;
+  })}</>;
 }
 
 export type ScriptPhase = "start" | "end";
 
 type ScriptView = ScriptPhase | "all";
 
-export function ScriptPhasePicker({ phase, choose, hasEnd = true, chooseAll }: {
+export function ScriptPhasePicker({ phase, choose, hasEnd = true, chooseAll, counts }: {
+  counts?: Record<ScriptPhase,number>;
   phase: ScriptView;
   choose: (phase: ScriptPhase) => void;
   hasEnd?: boolean;
@@ -116,7 +157,9 @@ export function ScriptPhasePicker({ phase, choose, hasEnd = true, chooseAll }: {
   return <div className={css.scriptPhasePicker} role="group" aria-label={t("wwScriptText")}>
     {(["start","end"] as const).map(value=><button key={value} type="button"
       data-script-phase={value} aria-pressed={phase===value} disabled={value==="end" && !hasEnd}
-      onClick={()=>choose(value)}>{t(value==="start"?"mcStart":"mcEnd")}</button>)}
+      onClick={()=>choose(value)}>{t(value==="start"?"mcStart":"mcEnd")}
+      {!!counts?.[value] && <span className={css.flagCount} aria-label={t("mcFallback").replace("{n}",String(counts[value]))}>{counts[value]}</span>}
+    </button>)}
     {chooseAll && <button type="button" data-script-phase="all" aria-pressed={phase==="all"}
       onClick={chooseAll}>{t("uiScriptBoth")}</button>}
   </div>;
@@ -125,20 +168,39 @@ export function ScriptPhasePicker({ phase, choose, hasEnd = true, chooseAll }: {
 export function ScriptText({text,issues,allowCopy=false}:{text:string;issues?:Fallback[];allowCopy?:boolean}) {
   const {t}=useLanguage();
   const sections=useMemo(()=>splitScript(text),[text]);
-  const [selected,setSelected]=useState<ScriptView>("start");
-  const canShowAll=!issues && sections.start.length>0 && sections.end.length>0;
+  const article=useRef<HTMLElement>(null);
+  const ordered=useMemo(()=>issues && [...issues].sort((a,b)=>a.index-b.index),[issues]);
+  const before=ordered?.filter(issue=>issue.index<sections.start.length).length ?? 0;
+  const counts=ordered && {start:before,end:ordered.length-before};
+  const [selected,setSelected]=useState<ScriptView>(counts?.end && !before ? "end" : "start");
+  function jump(index:number) {
+    if (index>=0) setSelected(index<sections.start.length?"start":"end");
+    requestAnimationFrame(()=>{
+      const node=article.current?.querySelector<HTMLElement>(index<0?"summary":`[data-fallback="${index}"]`);
+      const list=node?.closest("details");
+      if (index<0 && list) list.open=true;
+      node?.focus({preventScroll:true});
+      node?.scrollIntoView({block:"start",behavior:"instant"});
+    });
+  }
+  const both=sections.start.length>0 && sections.end.length>0;
+  const canShowAll=!issues && both;
   const phase=selected==="all" && canShowAll ? "all"
     : sections.end.length && (selected==="end" || !sections.start.length) ? "end" : "start";
-  return <article className={css.transcript} lang="ko">
-    {sections.start.length>0 && <ScriptPhasePicker phase={phase} choose={setSelected}
+  return <article ref={article} className={css.transcript} lang="ko">
+    {ordered && <ReviewFlags text={text} issues={ordered} jump={jump}/>}
+    {sections.start.length>0 && <ScriptPhasePicker phase={phase} choose={setSelected} counts={counts}
       hasEnd={!!sections.end.length} chooseAll={canShowAll?()=>setSelected("all"):undefined}/>}
     {(["start","end"] as const).map(value=>sections[value].length>0 &&
       <div key={value} className={css.scriptPhaseBody} hidden={phase!=="all" && value!==phase}>
         <div className={css.scriptPhaseHeading}>
           <h2>{t(value==="start"?"mcStart":"mcEnd")}</h2>
-          {allowCopy && <CopyScript text={sections[value].join("\n\n")}/>}
+          {allowCopy && (issues && both ? <div className={css.reviewCopy}>
+            <CopyScript text={sections[value].join("\n\n")} label={t("mcCopySection")}/>
+            <CopyScript text={text} label={t("mcCopyAll")}/>
+          </div> : <CopyScript text={sections[value].join("\n\n")}/>)}
         </div>
-        <Blocks blocks={sections[value]} offset={value==="start"?0:sections.start.length+1} issues={issues}/>
+        <Blocks blocks={sections[value]} offset={value==="start"?0:sections.start.length+1} issues={ordered} jump={jump}/>
       </div>)}
   </article>;
 }

@@ -77,7 +77,9 @@ export async function generateWorshipScript(input:ScriptInput,retry?:"items"|"gr
   const mode=stage==="draft" ? "\n미확정 광고의 비공개 초안입니다. 전달된 일반 항목만 작성하고 명단·기도·누락된 정보를 추측하지 마세요. 공개 또는 확정된 것으로 표현하지 마세요." : "";
   const sermonMissing=!input.title.trim() || !input.passage.trim()
     ? "\n설교 제목 또는 본문이 없습니다. greeting은 반드시 빈 문자열로 반환하세요. 설교 내용을 추측하지 말고 모든 전달된 광고 항목은 정상적으로 작성하세요. 설교 누락 자체는 warnings에 적지 않습니다." : "";
-  const result=await structuredResponse(config,"worship_script",schema,{kind:"script",...input},8200,instructions+mode+correction+sermonMissing,
+  const {style,...current}=input;
+  const preferences=style ? "\n이전 공개본에서 집계한 문체 선호입니다. 이번 요청에 있는 항목에만 적용하며, 원문 사실과 고정 문구, 검증 규칙을 우선합니다. 없는 내용이나 권면을 추가하지 마세요.\n"+style : "";
+  const result=await structuredResponse(config,"worship_script",schema,{kind:"script",...current},8200,instructions+mode+correction+sermonMissing+preferences,
     retry ? 35000 : 110000);
   return schema.parse(result.raw);
 }

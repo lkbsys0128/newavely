@@ -148,6 +148,12 @@ test("the reader keeps full-script navigation, separate phase copies and accessi
   assert.match(read("[hidden]").text(),/광고를 시작합니다/);
   const review=render(ScriptText,{text,issues:[]});
   assert.equal(review("[data-script-phase=all],button[aria-label=mcCopy]").length,0);
+  assert.equal(review("button[aria-label=mcCopyAll]").length,0);
+  const approved=render(ScriptText,{text,issues:[],allowCopy:true});
+  for (const action of ["mcCopySection","mcCopyAll"]) {
+    assert.equal(approved("button[aria-label="+action+"]").length,2);
+    assert.equal(approved("[hidden] button[aria-label="+action+"]").length,1);
+  }
   const single=render(ScriptText,{text:"환영합니다."});
   assert.equal(single("[data-script-phase=end]:disabled").length,1);
   assert.equal(single("[data-script-phase=all]").length,0);
@@ -239,4 +245,22 @@ test("a saved or stale draft exposes a dedicated greeting edit without requiring
   assert.equal(view({current:false})("button:contains('mcGreetingOnly')").length,0);
   assert.equal(view({clean:false})("button:contains('mcSave')").length,1);
   assert.equal(view({clean:false})("button:contains('mcPublish')").length,0);
+});
+
+test("review navigation separates restarted numbering and opens the first affected phase",()=>{
+  const {ScriptText,ReviewFlags}=load("src/app/worship/script-reader.tsx");
+  const text="환영\n\n회중 인사\n\n2. 사경회\n먼저, 메모\n\n[예배 후 광고]\n\n안내\n\n1. 전출 안내\n먼저, 인사";
+  const issues=[{index:5,reason:"mcReviewFarewell"},{index:2,reason:"mcReviewSpeech"}];
+  const $=render(ScriptText,{text,issues});
+  assert.deepEqual($("aside details div strong").toArray().map(node=>$(node).text()),["mcStart","mcEnd"]);
+  assert.deepEqual($("aside details div button span").toArray().map(node=>$(node).text()),["2. 사경회","1. 전출 안내"]);
+  assert.equal($("[data-script-phase] span").text(),"11");
+  assert.match($("[data-fallback=2]").text(),/mcReviewSpeech.*mcNextFlag/);
+  assert.match($("[data-fallback=5]").text(),/mcReviewFarewell.*mcBackToFlags/);
+  const endOnly=render(ScriptText,{text,issues:issues.slice(0,1)});
+  assert.equal(endOnly("[data-script-phase=end]").attr("aria-pressed"),"true");
+  const comparison=render(ReviewFlags,{text,issues});
+  assert.equal(comparison("details[open] p").length,2);
+  assert.equal(comparison("button").length,0);
+  assert.equal(render(ScriptText,{text})("aside,[data-fallback]").length,0);
 });

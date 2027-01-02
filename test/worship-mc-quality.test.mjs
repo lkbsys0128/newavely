@@ -119,3 +119,103 @@ test("late greeting proposal rebases only the target line and rejects changed gr
   assert.equal(rebaseScriptGreeting(proposal,request,{...current,week:{...week,basis:{script:"new"}}}),null);
   assert.equal(rebaseScriptGreeting(proposal,request,{...current,host:{...manualHost,source:"changed"}}),null);
 });
+
+test("a combined welcome preserves source order, explicit statuses and local-only names",()=>{
+  const source=[rows[0],{phase:"end",title:"새가족 등록/수료",body:"한가명 (수료), 이예시, 박가명 님, 최하늘（등록）"}];
+  const sermon={title:"감사",passage:"시 100편"};
+  const fields={...hostFields(day,sermon),source:"sample"};
+  const draft=draftFromAnnouncements(source,fields,"all","",true);
+  const {text,host}=draft;
+  assert.match(text,/1\. 새가족 등록\/수료\n먼저, 새가족 소식을 전해 드립니다\.\n한가명 님이 새가족 과정을 수료하셨습니다\.\n이예시 님, 박가명 님을 소개합니다\.\n최하늘 님이 뉴웨이브에 새로 등록하셨습니다\./);
+  assert.equal(text.match(/한가명/g)?.length,1);
+  assert.equal(finalQualityIssues(text).length,0);
+  assert.equal(publicationIssue(host,text,source),undefined);
+  for (const changed of [text.replace("이예시","이가명"),text.replace("수료하셨습니다","등록하셨습니다")])
+    assert.ok(publicationIssue(host,changed,source));
+  assert.equal(draftFromAnnouncements(source,host,"all",text,true).text,text);
+  assert.equal(draftFromAnnouncements(source,fields,"all","",false,true).text,text);
+  const pending=draftFromAnnouncements(source,fields,"all","",false);
+  assert.doesNotMatch(pending.text,/한가명|이예시|박가명|최하늘/);
+  assert.equal(finalQualityIssues(pending.text)[0]?.reason,"mcRosterMissing");
+  const plain=[rows[0],{...source[1],body:"한가명, 이예시"}];
+  assert.doesNotMatch(draftFromAnnouncements(plain,fields,"all","",false).text,/한가명|이예시/);
+  assert.match(draftFromAnnouncements(plain,fields,"all","",true).text,/한가명, 이예시/);
+  const plan=prepareScript(day,"sample",sermon,[...source,
+    {phase:"end",title:"전출: 윤가명",body:"예배 후 인사합니다."},
+    {phase:"end",title:"결혼 축하: 권가명",body:"함께 축하해 주세요."},
+    {phase:"end",title:"모임 안내",body:"한가명에게 신청해 주세요."}]);
+  assert.doesNotMatch(JSON.stringify(plan.input),/한가명|이예시|박가명|최하늘|윤가명|권가명/);
+});
+
+test("a conflicting or incomplete mixed roster requires checking the original",()=>{
+  for (const body of ["한가명(수료), 한가명(등록)","한가명(수료), 확인중","한가명 (수료）, 박가명"]) {
+    const source=[rows[0],{phase:"end",title:"새가족 등록/수료",body}];
+    const {text}=draftFromAnnouncements(source,hostFields(day),"all","",true);
+    assert.doesNotMatch(text,/한가명|박가명/);
+    assert.equal(finalQualityIssues(text)[0]?.reason,"mcRosterMissing");
+  }
+});
+
+test("review hints distinguish numbering, missing sentences, personal notices and service cues",()=>{
+  for(const [block,reason] of [
+    ["2. 사경회\n먼저, 안내합니다.","mcReviewOrder"],
+    ["1. 사경회\n먼저, 예배 후 본당","mcReviewSpeech"],
+    ["1. 전출 안내\n먼저, 예배 후 인사","mcReviewFarewell"],
+    ["1. 결혼 축하\n먼저, 두 사람","mcReviewWedding"],
+    ["[예배 후 광고]\n\n안내\n\n마침","mcReviewCue"],
+  ]) assert.equal(finalQualityIssues(block)[0]?.reason,reason);
+});
+
+test("a structured conference gets a complete local reading even without any provider text",()=>{
+  const source=[rows[0],rows[1],{phase:"start",title:"신년 사경회",body:[
+    "- 주제: 다시 시작하는 믿음 (룻기서 강해)",
+    "- 강사: 한가명 교수 (전 예시대 교수) 구약학",
+    "- 일시: 2027. 1. 11(월) - 15(금) 저녁 7시 30분",
+    "- 장소: 예시캠퍼스 빌딩 1 본당 (1200 Example St, Bothell, WA 98021)",
+    "- 현장 참가비: 어른 $20 (메인로비 등록테이블에서 받습니다.)",
+  ].join("\n")}, {phase:"start",title:"MT",body:"새로운 순원과 함께하는 MT입니다."}];
+  for (const approved of [true,false]) {
+    const plan=prepareScript(day,"sample",null,source,approved,!approved);
+    assert.doesNotMatch(JSON.stringify(plan.input),/한가명|예시대/);
+    const draft=assembleScript(plan,reviewScriptReply(plan,{greeting:"",items:[],warnings:[]}),approved?source:undefined);
+    assert.ok(draft);
+    const {text,host,issues}=draft;
+    const event=splitScript(text).start[3];
+    assert.match(event,/^2\. 신년 사경회\n다음으로, 신년 사경회 소식을 전해 드립니다\./);
+    assert.match(event,/‘다시 시작하는 믿음’이라는 주제로 룻기서 강해가 진행됩니다\./);
+    assert.match(event,/예시대 교수를 지내신 구약학자 한가명 교수님을 모십니다\./);
+    assert.match(event,/2027년 1월 11일 월요일부터 15일 금요일까지 저녁 7시 30분입니다\./);
+    assert.match(event,/장소는 예시캠퍼스 빌딩 1 본당입니다\.\n\[주소: 1200 Example St, Bothell, WA 98021\]/);
+    assert.match(event,/현장 참가비는 어른 기준 20달러이며, 메인 로비 등록 테이블에서 받습니다\./);
+    assert.doesNotMatch(event,/주제:|강사:|참가비:|확인 필요/);
+    assert.ok(!issues.some(issue=>issue.index===3));
+    assert.equal(finalQualityIssues(text).length,0);
+    if (approved) {
+      assert.equal(publicationIssue(host,text,source),undefined);
+      for (const fact of ["한가명","룻기서","월요일","98021","20달러","메인 로비"])
+        assert.ok(publicationIssue(host,text.replace(fact,"변경"),source),fact);
+    }
+  }
+});
+
+test("personal news with names only in the title is spoken locally and preserves details",()=>{
+  const source=[rows[0],
+    {phase:"end",title:"전출: 윤가명",body:"예배 후 인사"},
+    {phase:"end",title:"축 결혼 - 이예시 형제, 최가명 자매",body:""},
+    {phase:"end",title:"결혼 축하",body:"김가명 형제와 박예시 자매\n일시: 1월 9일 오후 2시\n장소: 예시홀"},
+  ];
+  const plan=prepareScript(day,"sample",null,source);
+  assert.equal(plan.input.items.length,0);
+  const draft=assembleScript(plan,reviewScriptReply(plan,{greeting:"",items:[],warnings:[]}),source);
+  assert.ok(draft);
+  const {text,host,issues}=draft;
+  assert.equal(issues.length,0);
+  assert.match(text,/먼저, 윤가명 님의 전출 소식을 전해 드립니다\.\n예배 후 윤가명 님께 따뜻한 인사/);
+  assert.match(text,/다음으로, 이예시 형제님과 최가명 자매님의 결혼을 진심으로 축하드립니다!/);
+  assert.match(text,/마지막으로, 김가명 형제님과 박예시 자매님의 결혼을 진심으로 축하드립니다!\n일시는 1월 9일 오후 2시입니다\.\n장소는 예시홀입니다\./);
+  assert.equal(publicationIssue(host,text,source),undefined);
+  assert.ok(publicationIssue(host,text.replace("최가명 자매님","김가명 자매님"),source));
+  const pending=prepareScript(day,"draft:week",null,source,false,false);
+  assert.doesNotMatch(pending.base.text,/윤가명|이예시|최가명|김가명|박예시/);
+  assert.match(pending.base.text,/확인 필요: 광고 명단/);
+});

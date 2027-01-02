@@ -30,6 +30,39 @@ export function spokenFormatting(value:string) {
     .replace(/\p{Extended_Pictographic}|[\uFE0F\u200D]/gu,"")).join("");
 }
 
+// Keep the sheet's weekdays and times. A shortened end date shares the
+// first date's month, but an explicit second month must never be dropped.
+function spokenDate(value:string) {
+  return value.replace(/^(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})\s*\(([월화수목금토일])\)\s*[-~–—]\s*(?:(\d{1,2})\.\s*)?(\d{1,2})\s*\(([월화수목금토일])\)(?=\s|$)/,
+    (_,year,month,day,weekday,endMonth,last,until)=>
+      year+"년 "+Number(month)+"월 "+Number(day)+"일 "+weekday+"요일부터 "+
+      (endMonth?Number(endMonth)+"월 ":"")+Number(last)+"일 "+until+"요일까지");
+}
+
+function eventDetail(key:string,value:string) {
+  const content=value.replace(/[.]$/,"").trim();
+  if (!content || /https?:|www\.|\[/.test(content)) return;
+  if (key==="주제") {
+    const series=/^(.+?)\s*[(（]([^()（）]+)\s+강해[)）]$/.exec(content);
+    if (!series) return "주제는 ‘"+content+"’입니다.";
+    const title=series[1];
+    const particle=/[가-힣]$/.test(title) && (title.charCodeAt(title.length-1)-0xac00)%28===0 ? "라는" : "이라는";
+    return "‘"+title+"’"+particle+" 주제로 "+series[2]+" 강해가 진행됩니다.";
+  }
+  if (key==="강사") {
+    const professor=/^([가-힣]{2,5})\s*교수\s*[(（]전\s+([^()（）]+?)\s*교수[)）]\s*(구약학|신약학)?$/.exec(content);
+    if (professor) return "강사로는 "+professor[2]+" 교수를 지내신 "+(professor[3]?professor[3]+"자 ":"")+professor[1]+" 교수님을 모십니다.";
+    return "강사는 "+content.replace(/(교수|목사|전도사)$/,"$1님")+"입니다.";
+  }
+  if (/^(?:현장\s*)?참가비$/.test(key)) {
+    const fee=/^(?:(어른|성인|학생|어린이)\s*)?\$\s*([\d,]+(?:\.\d+)?)\s*(?:[(（]([^()（）]+(?:니다|세요))[.!]?[)）])?$/.exec(content);
+    if (fee) {
+      const note=fee[3]?.replace(/메인로비/g,"메인 로비").replace(/등록테이블/g,"등록 테이블");
+      return key+"는 "+(fee[1]?fee[1]+" 기준 ":"")+fee[2]+"달러"+(note?"이며, "+note+".":"입니다.");
+    }
+  }
+}
+
 export function spokenLine(value: string) {
   const line = spokenFormatting(value).trim().replace(/^(?:[-•●▪▶]\s*)(?=[가-힣A-Za-z0-9])/, "");
   if (!line || /^(?:\[|https?:|www\.)/.test(line)) return line;
@@ -37,11 +70,15 @@ export function spokenLine(value: string) {
   if (plan && !/명단|완료|완독|선물|형제|자매/.test(plan[2])) {
     return (plan[1]?.trim() || "이번 달") + " 성경 통독 범위는 " + plan[2] + "입니다.";
   }
-  const detail = /^(일시|시간|장소|대상|신청 방법|신청 마감|마감|회비|참가비)\s*[:：]\s*(.+)$/.exec(line);
+  const detail = /^(주제|강사|일시|시간|장소|대상|신청 방법|신청 마감|마감|회비|(?:현장\s*)?참가비)\s*[:：]\s*(.+)$/.exec(line);
+  if (detail) {
+    const spoken=eventDetail(detail[1],detail[2]);
+    if (spoken) return spoken;
+  }
   if (detail && !/https?:|\[|[.!?]$|니다$|세요$/.test(detail[2])) {
     const [,key,content]=detail;
     const topic = /^(시간|대상|신청 방법|신청 마감|마감)$/.test(key) ? "은" : "는";
-    return key + topic + " " + content + "입니다.";
+    return key + topic + " " + (key==="일시" ? spokenDate(content) : content) + "입니다.";
   }
   return /(?:니다|세요|해요|예요|이에요)$/.test(line) ? line + "." : line.replace(/~+$/,".").replace(/!{2,}$/,"!");
 }
