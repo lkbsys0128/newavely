@@ -1,3 +1,4 @@
+import { clayCommand } from "@/lib/clay-room";
 import { giftWeeks, isSeed } from "@/lib/daily-postcard";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { spaceEnabled, readViewer } from "@/lib/supabase/member-space";
@@ -27,6 +28,9 @@ export async function POST(request: Request) {
     if (size > 192000) return denied();
     const { op, account, member, args } = await request.json();
     if (size > 64000 && !(op === "save" && Array.isArray(args?.applications))) return denied();
+    const clay = op === "clay_room";
+    if (clay && ((process.env.VERCEL_ENV !== "preview" && process.env.NODE_ENV !== "development") ||
+      process.env.ROLE_LAB_ENABLED === "true" || !clayCommand.safeParse(args).success)) return denied();
     const gift = op === "postcard_gift";
     const challenge = gift || op === "postcard_challenge";
     const postcard = op === "postcard_save" || op === "postcard_delete" || op === "postcard_list";
@@ -50,7 +54,7 @@ export async function POST(request: Request) {
     const prayerHistory = op === "my_shared_prayer_history";
     const noteHistory = op === "filtered_archive";
     const groupPrayer = groupPrayerActions.includes(op);
-    if (!challenge && !postcard && !notes && !worship && !reopen && !prayerAttendance && !dates && !prayerHistory && !groupPrayer && !meetingActions.includes(op)) return denied();
+    if (!clay && !challenge && !postcard && !notes && !worship && !reopen && !prayerAttendance && !dates && !prayerHistory && !groupPrayer && !meetingActions.includes(op)) return denied();
     if (groupPrayer) {
       if (!args || typeof args !== "object" || Array.isArray(args)) return denied();
       const allowed = op === "group_prayers" ? [] : op === "group_prayer_delete"
@@ -85,7 +89,9 @@ export async function POST(request: Request) {
     const { supabase } = auth;
     const identity = { expected_account: viewer.account, expected_member: viewer.member };
     const input = noteHistory ? { kind: args.kind, month: args.month, query: args.query, offset: args.offset } : args;
-    const { data, error } = challenge
+    const { data, error } = clay
+      ? await supabase.rpc("my_clay_room", { ...identity, args })
+      : challenge
       ? await supabase.rpc("my_postcard_challenge", { ...identity, p_day: args.day, p_done: gift ? null : args.done, p_seed: args.seed ?? null, p_gift: gift ? args.gift : null })
       : postcard
       ? await supabase.rpc("my_postcard_notes", { ...identity, op, args })
@@ -100,6 +106,7 @@ export async function POST(request: Request) {
       : worship
         ? await supabase.rpc("my_sunday_worship", { ...identity, op })
         : await supabase.rpc(notes ? "my_sermon_notes" : prayerAttendance ? "my_prayer_attendance" : "my_gatherings", { ...identity, op, args: input });
+    if (clay && error?.code === "PGRST202") return reply({ state: "legacy" });
     if (op === "worship_status" && error?.code === "PGRST202") return reply({ state: "legacy" });
     if (prayerHistory && error?.code === "PGRST202") return reply({ state: "legacy" });
     if (noteHistory && !error && data == null) {

@@ -106,6 +106,10 @@ export function MemberSelfProfile({ member, loginEmail, canManageRecord, persona
               <input name="id" type="hidden" value={member.id} />
               {additionalFields}
             </ProfileFields>}
+            {personalAttendanceEnabled && (process.env.NEXT_PUBLIC_VERCEL_ENV === "preview" || process.env.NODE_ENV === "development") &&
+              <Link href="/profile?room=garden" prefetch={false} className="self-profile-attendance">
+                {locale === "ko" ? "마이룸 · 성경 선물" : "My room · Bible gifts"}<ChevronRight size={17} aria-hidden />
+              </Link>}
             {personalAttendanceEnabled && <Link href="/space/attendance" className="self-profile-attendance" prefetch={false}><CalendarCheck size={18} aria-hidden />{t("uiProfileAttendance")}<ChevronRight size={17} aria-hidden /></Link>}
           </section>
         </PageView>

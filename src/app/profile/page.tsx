@@ -5,12 +5,21 @@ import { AccountWithdrawalPanel } from "@/components/account-withdrawal";
 import { MemberDetailPageContent } from "@/components/member-detail";
 import { getAppPageData } from "@/lib/app-page-data";
 import { withdrawalRequestSchema } from "@/lib/account-withdrawal";
-import { spaceEnabled } from "@/lib/supabase/member-space";
+import { spaceEnabled, spaceViewer } from "@/lib/supabase/member-space";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 
 export const dynamic = "force-dynamic";
 
-export default async function ProfilePage() {
+export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ room?: string }> }) {
+  const room = (await searchParams)?.room;
+  if ((room === "gifts" || room === "garden") && spaceEnabled && process.env.ROLE_LAB_ENABLED !== "true" &&
+      (process.env.VERCEL_ENV === "preview" || process.env.NODE_ENV === "development")) {
+    const viewer = await spaceViewer();
+    if (typeof viewer === "object") {
+      const { PrivateRoom } = await import("@/components/clay/collection");
+      return <PrivateRoom key={viewer.account + viewer.member} actor={viewer} garden={room === "garden"} />;
+    }
+  }
   const data = await getAppPageData({ page: "profile" });
   let withdrawalPanel = null;
   if (data.status === "ready") {
