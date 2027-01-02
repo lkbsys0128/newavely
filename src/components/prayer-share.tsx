@@ -117,7 +117,7 @@ export function PageShare({ title, description, buildLink, text, showQr = false,
           {shareFailed && <p role="alert" className="prayer-message">{t("shareAppFailed")}</p>}
         </>}
         {copyState === "failed" && <p className="prayer-message" role="alert">{t(copyKind === "text" ? "shareTextFailed" : "copyFailed")}</p>}
-        {(qr || copyState === "failed" && copyKind === "link") && <div className="management-form"><label>{t("shareLink")}<input readOnly value={url} onFocus={(event) => event.currentTarget.select()} /></label></div>}
+        {url && <div className="management-form"><label>{t("shareLink")}<textarea readOnly rows={2} dir="ltr" spellCheck={false} value={url} onFocus={(event) => event.currentTarget.select()} /></label></div>}
         {copyState === "failed" && copyKind === "text" && <div className="management-form"><label>{t("shareCopyText")}<textarea readOnly rows={6} value={value} onFocus={event => event.currentTarget.select()} /></label></div>}
       </div>
     </dialog>, document.body)}
