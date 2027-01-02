@@ -605,3 +605,9 @@ Visual checks must include public home, bulletin, prayer, groups, members, atten
 - AI 단계는 서버가 보고한 진행 상태를 사용한다. 단계가 알려지지 않았으면 확인 중으로 표시하며 상태 창을 닫아도 현재 단계는 보인다.
 - 오류 복구는 일시적 읽기 실패와 권한 오류를 구분한다. 편집 항목 삭제의 실행 취소는 마지막 삭제 항목만 복원하며 이후에 변경한 나머지 내용은 유지한다.
 - 대화상자 주요 동작은 마지막에 배치하고 모바일에서는 줄바꿈한다. 기존 삭제 확인, 권한, 버전 검증 및 게시 경계는 변경하지 않는다.
+
+### Search and list recovery (P8)
+
+- Differentiate an empty collection, a filtered empty result and a partially loaded archive. Do not show an empty/success state in place of an outstanding load or failure.
+- Provide an explicit, localized reset action when it can recover results. Restore keyboard focus to the search field, keep unrelated preferences and unsaved selections, and reset only available filters. No automatic extra archive pages, server requests, persistence or role changes.
+- Use the shared Quiet Wave line/control tokens, a wrapping layout and a minimum 44 × 44 CSS pixel reset target. Verify the reset in Korean and English and at mobile and desktop sizes.

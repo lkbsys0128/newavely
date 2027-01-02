@@ -28,6 +28,7 @@ import { MemberStatusBoard } from "@/components/member-status-board";
 import { buildGlobalAppStats, buildOperationsOverview } from "@/lib/app-page-data";
 import { seattleDate } from "@/lib/prayer-meetings";
 import { PrayerGenerationPreview } from "./prayer-generation-preview";
+import { PrayerArchivePreview } from "./prayer-archive-preview";
 import { PrayerApiUsageView } from "@/components/prayer-api-usage";
 import { PrayerEntryLinks } from "@/components/prayer-entry-links";
 import { MemberAttendanceRates } from "@/components/member-attendance-rates";
@@ -302,6 +303,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
         vision_calls: 0, input_tokens: null, cached_tokens: null, output_tokens: null, search_calls: 0, estimated_usd: null, unpriced_calls: 0 },
     ],
   }} /></main>;
+  if (view === "prayer-archive") return <main className="main-content prayer-page"><PrayerArchivePreview /></main>;
   if (view === "prayer-generation") return <main className="main-content prayer-page"><PrayerGenerationPreview today={seattleDate()} state={state} /></main>;
   if (view === "bulletin") {
     const locale = parseLocale((await cookies()).get(localeCookie)?.value);
