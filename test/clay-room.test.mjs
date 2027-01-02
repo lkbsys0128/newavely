@@ -139,12 +139,18 @@ test("placed gifts keep their individual proportions, layering and bounds on a 3
     assert.ok(Math.abs(1.5 * width / height - w / h) < 1e-9);
     assert.ok(Math.abs(Math.max(width, height / 1.5) - extent * 10) < 1e-9);
     assert.deepEqual([...place(id, 4, 500, 500, true)], [id, 4, 500, 500, true]);
-    for (const edge of [0, 1000]) {
-      const spot = place(id, 2, edge, edge, false);
+    const oldX = Math.ceil(width / 2) + 6;
+    const oldY = 1000 - Math.ceil(height / 2) - 6;
+    assert.deepEqual([...place(id,0,oldX,oldY,true)], [id,0,oldX,oldY,true]);
+    for (const dx of [-100, 1100]) for (const dy of [-100, 1100]) {
+      const spot = place(id, 2, dx, dy, false);
       const [, , x, y] = spot;
-      assert.ok(x >= width / 2 && x <= 1000 - width / 2);
-      assert.ok(y >= height / 2 && y <= 1000 - height / 2);
+      const side = dx < 0 ? x : 1000-x;
+      const end = dy < 0 ? y : 1000-y;
+      assert.ok(side >= 0 && side < width / 2 && width / 2 - side <= 80);
+      assert.ok(end >= 0 && end < height / 2 && height / 2 - end <= 120);
       assert.deepEqual(place(...spot), spot);
+      assert.equal(nearby([spot],x,y,{width:290,height:193}),spot);
     }
   }
   for (const [small, large] of [[0,2],[2,5],[5,1],[1,149],[8,32],[5,35]]) {
@@ -159,9 +165,31 @@ test("placed gifts keep their individual proportions, layering and bounds on a 3
   assert.equal(nearby([lantern,rabbit], 400, 500, mobile), undefined);
 });
 
+test("gift frames vary by kind and aspect without masking placed artwork", () => {
+  const load = appModuleLoader();
+  const { gifts } = load("src/components/clay/catalog.ts");
+  const { GiftFrame } = load("src/components/clay/art.tsx");
+  const frames = gifts.map(({id}) => {
+    const el = html(renderToStaticMarkup(createElement(GiftFrame,{id})))("[data-frame]");
+    assert.equal(el.attr("aria-hidden"),"true");
+    assert.equal(el.children().length,1);
+    return el.attr("data-frame");
+  });
+  assert.deepEqual([...new Set(frames)].sort(),["arch","gable","leaf","medallion","oval","tall","wide"]);
+  assert.deepEqual([frames[5],frames[2],frames[1],frames[149]],["arch","oval","leaf","gable"]);
+});
+
+const roomStyles = { __esModule: true, default: { lawn: "lawn" } };
+
+test("the lawn clips artwork and selection shadows at its frame", () => {
+  const styles = read("src/components/clay/room.module.css");
+  assert.match(styles, /(?:^|\n)\.lawn\s*\{[^}]*overflow:\s*clip;/);
+});
+
 test("card preview mirrors just the current scene without editor state, private data or a public card change", () => {
   const language = { useLanguage: () => ({ locale: "ko", t: key => key }) };
   const load = appModuleLoader({ mocks: {
+    "./room.module.css": roomStyles,
     "./language-provider": language,
     "../language-provider": language,
     "./member-avatar": { MemberAvatar: () => null },
@@ -176,10 +204,18 @@ test("card preview mirrors just the current scene without editor state, private 
   }
   const preview = render({});
   const picture = preview(".profile-card [role=img]");
-  assert.equal(picture.parent().next().is("header"), true);
-  assert.equal(picture.attr("data-inset"), "false");
+  assert.equal(picture.next().is("header"), true);
+  const spill = render({layout:[[0,0,0,1000,true]]});
+  const lawn = spill(".profile-card [role=img]");
+  const editor = spill("[data-zone][role=group]");
+  assert.equal(lawn.attr("class"), editor.attr("class"));
+  assert.equal(lawn.attr("class"), "lawn");
+  assert.equal(lawn.is("[data-zone]"), true);
+  assert.match(lawn.children().attr("style"), /left:0%;top:100%/);
+  assert.equal(lawn.children().attr("style"),spill("[data-piece='0']").attr("style"));
+  assert.equal(spill("[data-zone] [data-frame]").length,0);
+  assert.equal(spill("button [data-frame]").length,3);
   const corner = render({layout: [[0,0,150,935,false]]});
-  assert.equal(corner(".profile-card [role=img]").attr("data-inset"), "true");
   assert.equal(corner(".profile-card [role=img] > span").attr("style"), corner("[data-piece='0']").attr("style"));
   assert.equal(picture.attr("aria-label"), "목자의 언덕, 다윗");
   assert.equal(picture.children().length, 1);
@@ -270,5 +306,63 @@ test("production room routes only mount the signed-in member's own private room"
   }
   for (const args of [["garden","guest"],["gifts","pending"],["garden",owner,false],["garden",owner,true,true],["other",owner]]) {
     assert.equal((await open(...args)).type,AppPageGate);
+  }
+});
+
+test("the profile cover shows the first furnished area, without exposing the inventory or editing controls", () => {
+  const load = appModuleLoader({ mocks: {
+    "../language-provider": { useLanguage: () => ({ locale:"ko" }) },
+    "./room.module.css": roomStyles,
+    "../member-space/common": {},
+  } });
+  const { SavedRoomCover, firstFurnishedZone } = load("src/components/clay/room-cover.tsx");
+  function cover(layout) {
+    return html(renderToStaticMarkup(createElement(SavedRoomCover, {layout})));
+  }
+  const empty = cover([]);
+  assert.equal(empty("[data-zone]").attr("data-zone"),"0");
+  assert.equal(empty("[role=img]>span").length,0);
+  const layout = [[5,4,330,520,false],[2,2,510,550,false],[0,2,0,1000,true]];
+  assert.equal(firstFurnishedZone(layout),2);
+  const saved = cover(layout);
+  assert.equal(saved("[data-zone]").attr("data-zone"),"2");
+  assert.equal(saved("[role=img]").attr("aria-label"),"왕의 정원, 아기 양, 등불");
+  assert.equal(saved("[role=img] > span").length,2);
+  assert.equal(saved("[data-zone][role=img]").attr("class"),"lawn");
+  assert.match(saved("[role=img]>span").last().attr("style"), /left:0%;top:100%/);
+  assert.equal(saved("[data-piece],[data-frame],button").length,0);
+  assert.equal(firstFurnishedZone([...layout,[1,0,430,610,false]]),0);
+});
+
+test("only the linked owner receives a private profile cover, independently of staff privileges", async () => {
+  const me = {id:id(1),email:"fixture@example.test",role:"admin"};
+  const PrivateProfileCover = () => null;
+  async function render(status, authUserId=me.id, enabled=true, lab=false) {
+    const member = {id:id(11),authUserId,email:me.email,status};
+    const ready = {status:"ready",members:[member],user:me};
+    const load = appModuleLoader({
+      globals:{process:{env:{ROLE_LAB_ENABLED:String(lab)}}},
+      mocks:{
+        "@/components/language-provider":{}, "@/components/page-help-button":{},
+        "@/components/app-page-gate":{AppPageGate:()=>null},
+        "@/components/account-withdrawal":{AccountWithdrawalPanel:()=>null},
+        "@/components/clay/room-cover":{PrivateProfileCover},
+        "@/components/member-detail":{MemberDetailPageContent:()=>null},
+        "@/lib/account-withdrawal":{withdrawalRequestSchema:{nullable:()=>({safeParse:()=>({success:true})})}},
+        "@/lib/app-page-data":{getAppPageData:async()=>ready},
+        "@/lib/supabase/member-space":{spaceEnabled:enabled},
+        "@/lib/supabase/request-auth":{getRequestAuth:async()=>({supabase:{rpc:async()=>({data:null})}})},
+      },
+    });
+    const gate = await load("src/app/profile/page.tsx").default({searchParams:Promise.resolve({})});
+    return gate.props.children(ready).props.roomCover;
+  }
+  for(const status of ["active","care"]) {
+    const cover = await render(status);
+    assert.equal(cover.type,PrivateProfileCover);
+    assert.deepEqual(structuredClone(cover.props.actor),{account:me.id,member:id(11)});
+  }
+  for(const params of [["new"],["inactive"],["active",null],["active",id(2)],["active",me.id,false],["active",me.id,true,true]]) {
+    assert.equal(await render(...params),null);
   }
 });

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { loadTsModule } from "./load-ts-module.mjs";
 import { readFileSync } from "node:fs";
-const { bulletinEventDates, bulletinCalendarRows, calendarDays, calendarMonth, pacificCalendarToday } = loadTsModule("../src/lib/bulletin-calendar.ts");
+const { bulletinCalendarKeyboardDate, bulletinEventDates, bulletinCalendarRows, calendarDays, calendarMonth, pacificCalendarToday } = loadTsModule("../src/lib/bulletin-calendar.ts");
 const row = (body, id = "manual") => ({ id, title: "모임", body, url: "", image: "", person: "", standing: false });
 const dates = text => Array.from(bulletinEventDates(row(text), "2026-12-06", "2026-12-01"));
 const { mergeAnnouncementCalendar } = loadTsModule("../src/lib/bulletin-announcements.ts");
@@ -121,4 +121,18 @@ test("December announcement fixture maps dinner, baptism and retreat dates", () 
   const dawnDates = dates(rows.find(item => item.title === "연말 특별 새벽기도").body);
   assert.equal(dawnDates.length, 12);
   assert.ok(!dawnDates.includes("2026-12-13"));
+});
+
+
+test("public bulletin calendar keyboard navigation crosses month and year boundaries in UTC", () => {
+  assert.equal(bulletinCalendarKeyboardDate("2026-12-31", "ArrowRight"), "2027-01-01");
+  assert.equal(bulletinCalendarKeyboardDate("2027-01-01", "ArrowLeft"), "2026-12-31");
+  assert.equal(bulletinCalendarKeyboardDate("2028-03-01", "ArrowUp"), "2028-02-23");
+  assert.equal(bulletinCalendarKeyboardDate("2028-02-28", "ArrowRight"), "2028-02-29");
+  assert.equal(bulletinCalendarKeyboardDate("2027-01-01", "ArrowDown"), "2027-01-08");
+  assert.equal(bulletinCalendarKeyboardDate("2027-01-01", "Home"), "2026-12-27");
+  assert.equal(bulletinCalendarKeyboardDate("2027-01-01", "End"), "2027-01-02");
+  assert.equal(bulletinCalendarKeyboardDate("2027-01-01", "Tab"), null);
+  assert.equal(bulletinCalendarKeyboardDate("2027-01-01", "Enter"), null);
+  assert.equal(bulletinCalendarKeyboardDate("invalid", "ArrowLeft"), null);
 });

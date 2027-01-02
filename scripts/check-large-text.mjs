@@ -95,7 +95,9 @@ export async function checkLargeText(page, base) {
   await open("sermons&state=long");
   await check('li[class*="_entry"] [class*="_details"]', { minWidth: 210 });
   await open("/worship/preview?team=service&task=adSlides&view=editor&first=1&pending=1");
-  await page.locator("main details").evaluateAll(items => items.forEach(item => { item.open = true; }));
+  // The loading shell also has a main. Wait for the board to hydrate before opening the song list.
+  await page.locator('main h1 button[aria-controls="page-help"]:enabled').waitFor({ timeout: 5000 });
+  await page.locator("#worship-song-files details > summary").click({ timeout: 5000 });
   await check('#worship-song-files li > span > strong', { lines: 2 });
   await open("bulletin-december");
   await check(".web-bulletin-worship-links strong", { lines: 2 });

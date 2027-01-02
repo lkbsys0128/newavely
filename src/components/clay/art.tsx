@@ -28,6 +28,14 @@ export function Figure({ id, placed = false }: { id: number; placed?: boolean })
   }} />;
 }
 
+export function GiftFrame({ id }: { id: number }) {
+  const { kind, box: [, , width, height] } = gifts[id];
+  const frame = kind === 1 ? "arch" : kind === 2 ? "oval" : kind === 3 ? "leaf"
+    : width > height * 1.18 ? "wide" : kind === 5 ? "gable"
+    : height > width * 1.15 ? "tall" : "medallion";
+  return <span className={css.frame} data-frame={frame} aria-hidden="true"><Figure id={id} /></span>;
+}
+
 export function nameOf(id: number, en: boolean) {
   return en ? gifts[id].en : gifts[id].name;
 }
