@@ -78,7 +78,8 @@ export async function checkAnnouncementContrast(page, theme) {
 }
 
 async function checkNewcomerContrast(page, theme) {
-  const sample = page.locator(".new-family-status:visible").filter({ hasText: /수료\/등록|Registered/ }).first();
+  // P13 separates course completion from member linkage; the pill text remains stable while its state class changes.
+  const sample = page.locator(".new-family-status:visible").filter({ hasText: /^(수료\/등록|Completed)$/ }).first();
   let previous = "completed";
   for (const hover of [false, true]) {
     if (hover) await sample.hover();
@@ -176,6 +177,9 @@ export async function checkP4Contrast(browser, options) {
 
       await open("/design-preview?view=new-family&state=registered-assignment", ".new-family-status.completed");
       await checkNewcomerContrast(page, theme);
+      await textContrast(visible(".new-family-registration-note").first(), theme + " linked newcomer");
+      await open("/design-preview?view=new-family&state=completed-unlinked", ".new-family-registration-note");
+      await textContrast(visible(".new-family-registration-note").first(), theme + " unlinked newcomer");
 
       await open("/design-preview?view=member-home", "main h1");
       await checkAnnouncementContrast(page, theme);
