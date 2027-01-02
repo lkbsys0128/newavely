@@ -806,7 +806,7 @@ export const worshipEn: Record<keyof typeof worshipKo, string> = {
   wwTeams: "Ministry teams", wwTeamPages: "Team pages", wwSwitchTeam: "Switch teams",
   wwWeeklyPrep: "This week’s worship prep", wwOverview: "Worship prep dashboard", wwTeamPrepLink: "{team} prep",
   wwPriority: "Needs attention", wwCommonResources: "Shared worship materials", wwTeamTasks: "This week’s tasks", wwTeamResources: "Team shortcuts",
-  wwPriorityEmpty: "Nothing needs review.", wwAdsWaiting: "Waiting for announcements", wwTaskDetails: "Preparation item",
+  wwPriorityEmpty: "Nothing needs review.", wwAdsWaiting: "Waiting for announcements", wwTaskDetails: "Preparation tasks",
   wwDashboardInfo: "Sunday worship preparation", wwBackToBoard: "All progress",
   wwProgressTitle: "Worship prep progress", wwNextTask: "Do next", wwOpenTask: "View details",
   wwReviewAdsAction: "Review announcements", wwNextAdsHint: "Start slides and the host script now. Review them after approval.",
