@@ -81,3 +81,5 @@
 .importFields, .importFields label { display: grid; gap: 8px; min-width: 0; }
 .importFields input, .importFields textarea { max-width: 100%; min-width: 0; }
 .importFields button { justify-self: start; }
+.listening { display: flex; flex-wrap: wrap; gap: 0 16px; font-size: .875rem; }
+.listening a { display: inline-flex; align-items: center; padding: 8px 0; min-height: 44px; color: var(--interaction-ink); overflow-wrap: anywhere; }

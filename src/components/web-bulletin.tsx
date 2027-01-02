@@ -16,7 +16,8 @@ import { bulletinTabFromHash, bulletinTabHash } from "@/lib/bulletin-tabs";
 import { ChevronLeft, ChevronRight, ChevronDown, ListOrdered, Megaphone, BookOpen, CalendarCheck, CalendarDays, Users, ExternalLink, Globe, SquarePlay, Camera, Network, HandHeart } from "lucide-react";
 import type { PublicLink } from "@/lib/public-links";
 import { bulletinLinks, bulletinLinkKind } from "@/lib/bulletin-links";
-import { isPrayerRow, isScriptureRow, isWorshipPraiseRow, bulletinEnglishSermonUrl, bulletinNextPrayerPerson, bulletinReaderSections, formatBulletinTime, safeBulletinUrl, type BulletinContent } from "@/lib/bulletin-content";
+import { linkedSongs, type PraiseTrack } from "@/lib/praise-playlist";
+import { isResponseSongRow, isPrayerRow, isScriptureRow, isWorshipPraiseRow, bulletinEnglishSermonUrl, bulletinNextPrayerPerson, bulletinReaderSections, formatBulletinTime, safeBulletinUrl, type BulletinContent } from "@/lib/bulletin-content";
 import { parseBibleLink } from "@/lib/bible-links";
 import { LanguageToggle, useLanguage } from "./language-provider";
 import { BulletinCalendar } from "./bulletin-calendar";
@@ -30,7 +31,7 @@ import book from "./bulletin-booklet.module.css";
 import { WaveLine } from "./wave-line";
 import { TabTransition } from "./tab-transition";
 
-export function WebBulletinDocument({ initialPanelOnly = false, deferInactive = false, publishedEnglishSermon = false, sermonPreview = false, canEditPrayer, viewer, today, mainTitle = false, shareAction, sharePublished = false, management, title, date, content, links = [], linksError = "", editorialPreview = false }: { initialPanelOnly?: boolean; deferInactive?: boolean; publishedEnglishSermon?: boolean; sermonPreview?: boolean; canEditPrayer?: boolean; mainTitle?: boolean; shareAction?: React.ReactNode; sharePublished?: boolean; management?: React.ReactNode; viewer?: import("@/lib/member-space").Viewer; today?: string; title: string; date: string; content: BulletinContent; links?: PublicLink[]; linksError?: string; editorialPreview?: boolean }) {
+export function WebBulletinDocument({ praiseTracks, initialPanelOnly = false, deferInactive = false, publishedEnglishSermon = false, sermonPreview = false, canEditPrayer, viewer, today, mainTitle = false, shareAction, sharePublished = false, management, title, date, content, links = [], linksError = "", editorialPreview = false }: { praiseTracks?: PraiseTrack[]; initialPanelOnly?: boolean; deferInactive?: boolean; publishedEnglishSermon?: boolean; sermonPreview?: boolean; canEditPrayer?: boolean; mainTitle?: boolean; shareAction?: React.ReactNode; sharePublished?: boolean; management?: React.ReactNode; viewer?: import("@/lib/member-space").Viewer; today?: string; title: string; date: string; content: BulletinContent; links?: PublicLink[]; linksError?: string; editorialPreview?: boolean }) {
   const Title = mainTitle ? "h1" : "h2";
   const { t, locale } = useLanguage();
   const sections = bulletinReaderSections(content);
@@ -193,7 +194,7 @@ export function WebBulletinDocument({ initialPanelOnly = false, deferInactive = 
           ? t("bulletinReadBible")
           : bibleLink?.label ?? t(source.title === "English Sermon" ? "bulletinEnglish" : "bulletinAnnouncementDetails"));
         const questions = viewer ? applications.find(item => item.row === source)?.questions : undefined;
-        const tracks = publishedWeek && worshipRow ? bulletinSongs(source) : [];
+        const tracks = publishedWeek && worshipRow ? linkedSongs(bulletinSongs(source), praiseTracks, isResponseSongRow(source)) : [];
         const prompt = publishedWeek && applications[0]?.row === source;
         const body = tracks.length ? <BulletinSongList row={row} songs={tracks} />
           : !row.body ? null : section.title === "말씀노트" && source.title === "묵상하기"
@@ -231,6 +232,9 @@ export function WebBulletinDocument({ initialPanelOnly = false, deferInactive = 
               <h4><span className="web-bulletin-praise-title">{rowTitle}<ChevronDown size={18} aria-hidden /></span>{person}</h4>
             </summary>
             {contentBlock}
+            {publishedWeek && typeof viewer === "object" && <Link className={weekStyles.playlist} prefetch={false} href={"/praise?date=" + date}>
+              {t("praiseTitle")} <ChevronRight size={16} aria-hidden />
+            </Link>}
           </details>;
         }
         return <div data-week-songs={tracks.length > 0 || undefined} data-week-question={prompt || undefined}

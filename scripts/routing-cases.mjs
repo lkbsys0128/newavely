@@ -11,6 +11,7 @@ export const publicPages = {
   "/guide": "#guide-title",
   "/links": "#link-list",
   "/prayer": "#prayer-program",
+  "/praise?date=2027-01-03": "main .google-sign-in-note",
   "/prayer-request": "main h1",
   "/privacy": "#privacy-title",
   "/role-lab": "main h1",

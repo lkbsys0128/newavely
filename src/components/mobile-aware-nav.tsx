@@ -29,6 +29,7 @@ const navIcons: Record<string, LucideIcon> = {
   "/prayer": HandHeart,
   "/prayer-request": Mail,
   "/bulletin": Newspaper,
+  "/praise": Music2,
   "/sermons": BookOpenText,
   "/links": Link2,
   "/guide": CircleHelp,

@@ -103,6 +103,7 @@ export const meetingActions = [
 
 // OAuth uses the existing callback URL. Only local, fixed contexts are accepted.
 export function spaceReturnPath(value?: string) {
+  if (value && /^\/praise\?date=20\d{2}-\d{2}-\d{2}$/.test(value)) return value;
   if (value === "/space/rotations" || value === "/space/rotations?kind=qt" || value === "/space/rotations?kind=prayer") return value;
   if (value === "/prayer#notes" || value === noteArchivePath("reflection") || value === noteArchivePath("sermon")) return value;
   return value &&
