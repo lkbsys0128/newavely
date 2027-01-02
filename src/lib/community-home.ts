@@ -31,7 +31,7 @@ export type HomeBulletin = {
   recommendation: RecommendationSource | null;
 };
 
-export type HomeEvent = { id: string; date: string; title: LocalizedTitle; time: string; allDay: boolean; location?: LocalizedTitle };
+export type HomeEvent = { isSundayWorship?: boolean; id: string; date: string; title: LocalizedTitle; time: string; allDay: boolean; location?: LocalizedTitle };
 export type HomeAnnouncement = {
   id: string;
   title: LocalizedTitle;
@@ -145,7 +145,7 @@ export function homeCommunityNotes(messages: MemberStatusMessage[] | null, today
   }).sort((a, b) => b.time - a.time).map(item => item.message);
 }
 
-export function homeUpcomingEvents(events: CalendarSourceEvent[], bulletin: BulletinCalendarSource | null, today: string): HomeEvent[] {
+export function homeUpcomingEvents(events: CalendarSourceEvent[], bulletin: BulletinCalendarSource | null, today: string, limit = 3): HomeEvent[] {
   const through = homeCalendarThrough(today);
   const upcoming: HomeEvent[] = [];
   for (const offset of [0, 1, 2]) {
@@ -156,8 +156,9 @@ export function homeUpcomingEvents(events: CalendarSourceEvent[], bulletin: Bull
       upcoming.push({
         id: event.id, date: event.eventDate, title: { ko: event.title, en: event.englishTitle ?? event.title },
         time: event.time, allDay: event.allDay, location: event.location,
+        ...(event.isSundayWorship ? { isSundayWorship: true } : {}),
       });
-      if (upcoming.length === 3) return upcoming;
+      if (upcoming.length >= limit) return upcoming;
     }
   }
   return upcoming;
