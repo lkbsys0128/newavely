@@ -75,7 +75,10 @@ test("home checks registration before notes and never reuses viewer results", as
       getHomeCalendarEvents: async () => { calendar++; return []; },
       getMemberStatusMessages: async client => {
         notes++;
-        return [{message:client.id}];
+        return [
+          {message:"old", updatedAt:"2000-01-01T12:00:00Z"},
+          {message:client.id, updatedAt:new Date().toISOString()},
+        ];
       },
     },
   };
@@ -91,6 +94,7 @@ test("home checks registration before notes and never reuses viewer results", as
   assert.deepEqual([notes, calendar, birthdays], [2, 2, 2]);
   for (const [index, expected] of ["first","second"].entries()) {
     assert.deepEqual(Object.keys(results[index]).sort(), ["birthdays","calendarEvents","memberStatusMessages","status","today"]);
+    assert.equal(results[index].memberStatusMessages.length,1);
     assert.equal(results[index].memberStatusMessages[0].message,expected);
   }
 });

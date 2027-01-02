@@ -53,6 +53,7 @@ function fields(task?:Task):Update {
 
 type BoardProps = {
   initial: Week;
+  tips?: React.ReactNode;
   roster?: Slot[] | null;
   prayer?: { initial: PrayerAssignment | null; canPublish: boolean };
   current: string;
@@ -80,7 +81,7 @@ function taskFields(week: Week, key: Step) {
   return value;
 }
 
-export function WorshipBoard({ initial, current, roster, prayer, team, task, musicPlan, songExports, previewSongs,
+export function WorshipBoard({ initial, current, tips, roster, prayer, team, task, musicPlan, songExports, previewSongs,
   preview, previewParams, scriptSample, permittedTeams, canDiagnose = false, slidePreview = false, canSyncBulletin = false, canOpenAds = false }: BoardProps) {
   const { locale, t } = useLanguage();
   const [savedTask, setSavedTask] = useState<Step>();
@@ -528,6 +529,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
         else setWeek(current => ({ ...current, tasks: { ...current.tasks, music } }));
       }} />}
     {hostPage && <section className={`${css.panel} ${css.hostPage}`}>
+      {isCurrent && tips}
       {editor && isCurrent && open==="script" && <div className={css.scriptSourceBar}>
         <span role="status">{newAds ? t("wwSheetChanged") : adsConfirmed(week) ? t("wwApproved") : t(week.canImport ? "mcParallel" : "mcDraftOnly")}</span>
         <button type="button" className={css.hostAction} disabled={busy || !scriptClean} onClick={()=>change()}>

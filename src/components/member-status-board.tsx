@@ -11,10 +11,10 @@ import styles from "./community-home.module.css";
 
 export function MemberStatusBoard({ messages, recent = false, readOnly = false }: { messages: MemberStatusMessage[] | null; recent?: boolean; readOnly?: boolean }) {
   const { t, locale } = useLanguage();
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(false);
   const id = recent ? "dashboard-recent-notes" : "member-status-board";
   const headingId = `${id}-title`;
-  const title = <>{recent && <MessageCircle size={19} aria-hidden />}{t("memberNotesTitle")}</>;
+  const title = <>{recent && <MessageCircle size={19} aria-hidden />}{t(recent ? "communityHomeNotes" : "memberNotesTitle")}</>;
   if (!messages?.length) {
     return (
       <section className="member-status-board empty" id={id} aria-labelledby={headingId} lang={locale}>

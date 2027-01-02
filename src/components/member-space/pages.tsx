@@ -99,7 +99,6 @@ export function SpacePage({
               session={session} />
           ) : (
             <Archive actor={actor} recent>
-              <CollectionHeading title={t("mxRecords")} />
               <nav className="mx-record-links" aria-label={t("mxRecords")}>
                 <Link className="mx-record-lead" href={noteArchivePath()} prefetch={false}>
                   <NotebookTabs size={24} aria-hidden />

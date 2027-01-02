@@ -1,4 +1,4 @@
-import { checkSermonHelp } from "./check-sermon-help.mjs";
+import { checkMobileHelp } from "./check-mobile-help.mjs";
 import { checkColdPhoto, checkMediaLoading } from "./check-media-loading.mjs";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
@@ -743,6 +743,24 @@ async function checkSlideDrag(page) {
   await page.waitForURL(base+"/worship/preview/announcements");
 }
 
+async function checkSampleSlideArchive(page) {
+  await visit(page, "/worship/preview/announcements?view=sample-studio", "#approved-slides");
+  const studio = page.locator("#approved-slides");
+  const launch = studio.getByRole("button", { name: /^(슬라이드 보관함|Slide archive)$/ });
+  const archive = studio.getByRole("dialog", { name: /^(슬라이드 보관함|Slide archive)$/ });
+  const title = studio.getByRole("textbox", { name: /화면 제목|Slide title/ });
+  const before = await title.inputValue();
+  await launch.click();
+  await archive.getByText(/겨울 환영 포스터|Winter welcome poster/).waitFor();
+  await archive.getByRole("combobox", { name: /보관함 선택|Archive source/ }).selectOption("sample-team");
+  await archive.getByText(/지난주 팀 시안|Last week's team design/).click();
+  await archive.getByRole("button", { name: /디자인 적용|Apply design/ }).click();
+  await archive.waitFor({ state: "hidden" });
+  assert.equal(await title.inputValue(), before);
+  assert.equal(await studio.getByRole("button", { name: /AI 제안 받기|Get AI suggestion/ }).count(), 0);
+  await studio.getByRole("button", { name: /^(한 단계 취소|Undo)$/ }).click();
+}
+
 async function checkBirthdayDraft(page) {
   const path = "/worship/preview/announcements?role=editor&date=";
   const form = page.locator("#ads-item-form");
@@ -1294,21 +1312,23 @@ async function checkAttendanceHomeWidget(page) {
 
 async function checkHomeLists(page) {
   const path = "/design-preview?view=member-home";
-  for (const [id, limit, total] of [["home-events", 1, 3], ["dashboard-recent-notes-list", 3, 5]]) {
+  for (const [id, initial, toggled] of [["home-events", 3, 1], ["dashboard-recent-notes-list", 3, 5]]) {
     const title = page.locator(`button[aria-controls="${id}"]`);
     const rows = page.locator(`#${id} > :visible`);
     assert.equal(await title.count(), 1);
     assert.ok(await title.evaluate(el => el.offsetHeight >= 52 && el.offsetWidth === el.parentElement.clientWidth));
-    assert.equal(await title.getAttribute("aria-expanded"), "true");
-    assert.equal(await rows.count(), total);
+    const initiallyExpanded = initial > toggled;
+    assert.equal(await title.getAttribute("aria-expanded"), String(initiallyExpanded));
+    assert.equal(await rows.count(), initial);
+    const extra = page.locator(`#${id} > :nth-child(${Math.max(initial, toggled)})`);
     await title.click({ position: { x: 6, y: 6 } });
-    await page.locator(`#${id} > :nth-child(${limit + 1})`).waitFor({ state: "hidden" });
-    assert.equal(await rows.count(), limit);
-    assert.equal(await title.getAttribute("aria-expanded"), "false");
+    await extra.waitFor({ state: initiallyExpanded ? "hidden" : "visible" });
+    assert.equal(await rows.count(), toggled);
+    assert.equal(await title.getAttribute("aria-expanded"), String(!initiallyExpanded));
     await title.press("Space");
-    await page.locator(`#${id} > :nth-child(${total})`).waitFor();
-    assert.equal(await rows.count(), total);
-    assert.equal(await title.getAttribute("aria-expanded"), "true");
+    await extra.waitFor({ state: initiallyExpanded ? "visible" : "hidden" });
+    assert.equal(await rows.count(), initial);
+    assert.equal(await title.getAttribute("aria-expanded"), String(initiallyExpanded));
     assert.equal(page.url(), base + path);
   }
   const birthdays = page.locator("#home-birthday-days > li");
@@ -1600,7 +1620,7 @@ async function checkGuestLandscapeHelp(page) {
 await withRoutingServer(async () => {
   const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE, args: ["--no-sandbox", "--disable-dev-shm-usage"] } : { channel: "chrome" });
   try {
-    await checkSermonHelp(browser);
+    await checkMobileHelp(browser);
     await checkCompactFilters(browser);
     await checkP3CompactTargets(browser);
     await checkP9MobileLayout(browser);
@@ -1640,6 +1660,7 @@ await withRoutingServer(async () => {
         await checkAnnouncementOrder(page);
         await checkBirthdayDraft(page);
         await checkSlideDrag(page);
+        await checkSampleSlideArchive(page);
         await checkPlannerRates(page);
         await checkAttendanceDeleteVisibility(page);
         await checkAttendanceByMember(page);

@@ -6,10 +6,12 @@
 .collection[data-theme-gift="star"] { --wrap: #aea2fd; --bow: #483783; --sky: #43376b; --glow: #b6a6e2; }
 .collection[data-quick-gift="true"] { margin: 0; }
 .collection > strong { font-size: var(--ui-meta-size); }
-.shelf { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 5px; margin: 8px 0; }
+.shelf { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin: 8px 0; }
 .collection .shelf button {
-  display: grid; justify-items: center; gap: 3px; min-height: 64px; min-width: 0;
-  font-size: .8125rem; padding: 6px 0; color: var(--secondary-ink);
+  flex: 1 0 3.375em; min-width: max-content; max-width: 6em;
+  display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 64px;
+  font-size: .8125rem; padding: 6px var(--compact-label-inset); color: var(--secondary-ink);
+  white-space: nowrap; font-variant-numeric: tabular-nums;
   line-height: 1.35; background: var(--surface); border: 1px solid var(--line);
 }
 .collection .shelf button:disabled { opacity: 1; }

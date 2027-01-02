@@ -499,8 +499,7 @@ details.mx-prayer-records {
 :root .prayer-worship-list .prayer-worship-row[data-sharing="true"] {
   display: block;
   --sharing-offset: 61px;
-  --sharing-number-width: max(24px, 1.125rem);
-  --sharing-indent: calc(var(--sharing-number-width) + 10px);
+  --sharing-indent: calc(var(--program-number-width) + var(--program-gap));
   scroll-margin-block-start: var(--sharing-offset);
 }
 @media (max-width: 760px) {
@@ -511,9 +510,9 @@ details.mx-prayer-records {
 }
 .prayer-sharing-bar {
   display: grid;
-  grid-template-columns: var(--sharing-number-width) minmax(0, 1fr) auto;
+  grid-template-columns: var(--program-number-width) minmax(0, 1fr) auto;
   align-items: center;
-  column-gap: 10px;
+  column-gap: var(--program-gap);
 }
 .prayer-sharing-bar[data-open="true"] {
   position: sticky;
@@ -526,7 +525,7 @@ details.mx-prayer-records {
 .prayer-sharing-bar .prayer-sharing-tools { display: flex; grid-area: 1 / 3; }
 .prayer-sharing-tools:empty, .prayer-sharing-intro:empty { display: none; }
 .prayer-sharing-intro { padding-inline-start: var(--sharing-indent); }
-.prayer-sharing-bar[data-open="true"] + .prayer-sharing-intro:not(:empty) { padding-block-start: 16px; }
+.prayer-sharing-bar[data-open="true"] + .prayer-sharing-intro:not(:empty) { padding-block-start: var(--divider-inset); }
 .prayer-sharing-intro > p { margin: 0; overflow-wrap: anywhere; }
 .prayer-sharing-tools button {
   display: inline-flex; align-items: center; justify-content: center; gap: 4px;
@@ -571,7 +570,7 @@ details.mx-prayer-records {
 .prayer-sharing-toggle[aria-expanded="true"] > svg { transform: rotate(180deg); }
 .prayer-sharing-panel:not([hidden]) {
   grid-column: 1 / -1;
-  padding-block: 16px 8px;
+  padding-block: var(--divider-inset) 8px;
   padding-inline-start: var(--sharing-indent);
 }
 .prayer-sharing-panel > p:only-child { margin: 0; }

@@ -8,7 +8,7 @@ import { classifyDataLoadError, type DataLoadErrorCode } from "@/lib/data-load-e
 import { indexAttendance } from "@/lib/attendance-index";
 import { measureServerWork } from "@/lib/server-performance";
 import { pacificCalendarToday } from "@/lib/bulletin-calendar";
-import { homeCalendarThrough } from "@/lib/community-home";
+import { homeCalendarThrough, homeCommunityNotes } from "@/lib/community-home";
 import type { CalendarSourceEvent } from "@/lib/community-calendar";
 import type { DashboardBirthdayList } from "@/components/dashboard-birthdays";
 import { buildDailyAttendanceTotals, buildDailyGroupAttendance, type DailyAttendanceTotal, type DailyGroupAttendancePoint } from "@/lib/attendance-trend";
@@ -991,7 +991,7 @@ async function loadAppPageData(options: AppPageDataOptions, mode?: "home" | "ope
     if (mode === "home") {
       const today = pacificCalendarToday();
       const [memberStatusMessages, calendarEvents, birthdays] = await Promise.all([
-        readHomeSection(() => getMemberStatusMessages(supabase)),
+        readHomeSection(async () => homeCommunityNotes(await getMemberStatusMessages(supabase), today)),
         readHomeSection(() => getHomeCalendarEvents(supabase, today, homeCalendarThrough(today))),
         readHomeSection(async () => {
           const { data, error } = await measureServerWork("query.dashboard-birthdays", () => supabase.rpc("get_dashboard_birthdays"));

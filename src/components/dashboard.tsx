@@ -1,5 +1,6 @@
 "use client";
 
+import { ListEmptyState } from "@/components/list-empty-state";
 import { actionNotice } from "@/lib/interface-messages";
 import { registeredNewFamilyAssignmentState } from "@/lib/new-family-assignment";
 
@@ -2423,6 +2424,9 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [], g
         </ActionOptions>
       </section>
 
+      {query.trim() && !pageApplicants.length && (
+        <ListEmptyState inline message={t(newFamilyApplicants.length ? "newFamilyNoMatches" : "newFamilyEmpty")} />
+      )}
       <div className="new-family-stage-hint" id="new-family-stage-hint" lang={locale}>
         <ArrowLeftRight size={16} aria-hidden="true" />
         {t("newFamilyStageHint")}
@@ -2470,11 +2474,12 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [], g
           ) : null}
         </div>
         {latestSync && <p className="meta p1-new-family-sync">{t("uiFamilySync")} · {formatShortDateTime(latestSync, locale)}</p>}
-        {pageApplicants.length === 0 ? (
+        {pageApplicants.length === 0 && !query.trim() && (
           <div className="empty-table-state">
             <strong>{t(newFamilyApplicants.length === 0 ? "newFamilyEmpty" : "newFamilyNoMatches")}</strong>
           </div>
-        ) : (
+        )}
+        {pageApplicants.length > 0 && (
           <div className="table-wrap">
             <table className="member-list-table new-family-table" aria-label={t("viewApplications")}>
               <thead>
@@ -3188,6 +3193,8 @@ export function AttendanceManager({
     attendanceFilter === "all" || statuses.some(({ status, event }) => attendanceFilter === "unrecorded"
       ? unrecorded(member, event) && expectsAttendance(member, event.eventDate)
       : status === attendanceFilter && (status !== "absent" || (!unrecorded(member,event) && expectsAttendance(member, event.eventDate)))));
+  const noRosterMatches = Boolean(attendanceSearchQuery.trim()) &&
+    (attendanceOverviewEvents.length ? !filteredOverviewRows.length : !attendanceMembers.length);
   const memberDate = attendanceMemberModal?.memberDate;
   const modalEvents = memberDate ? attendanceEvents.filter(event => event.eventDate === memberDate &&
     (event.title === "주일 예배" || event.title === "순모임")) : attendanceCheckEvents;
@@ -3652,6 +3659,8 @@ export function AttendanceManager({
                 </StaffDeleteGate>
               )}
           </div>
+          {selectableDates.length > 0 && !filteredEventDateOptions.length &&
+            <ListEmptyState inline message={t("uiNoDates")} />}
         </details>}
         {!isWelcomeAttendanceOnly && hasExplicitAttendanceSelection && (
           <div className={`attendance-check-toolbar ${attendanceCss.rosterSearch}`} lang={locale}>
@@ -3669,6 +3678,7 @@ export function AttendanceManager({
         )}
         {!isWelcomeAttendanceOnly && hasExplicitAttendanceSelection ? (
           <div className="attendance-check-controls">
+            {noRosterMatches && <ListEmptyState inline message={t("atRosterEmpty")} />}
             <div className="segmented">
               {(["all", "unrecorded", "present", "absent", "excused"] as const).map((filter) => (
                 <button
@@ -3692,7 +3702,7 @@ export function AttendanceManager({
             <span>{t("uiEventStart")}</span>
           </article>
         ) : null}
-        {selectableDates.length > 0 && filteredEventDateOptions.length === 0 ? (
+        {!sessionMenuOpen && selectableDates.length > 0 && filteredEventDateOptions.length === 0 ? (
           <article className="empty-table-state attendance-empty-state">
             <strong>{t("uiNoDates")}</strong>
             <span>{t("uiDifferentDate")}</span>
@@ -3766,7 +3776,7 @@ export function AttendanceManager({
                   </div>
                 </div>
               ))}
-              {filteredOverviewRows.length === 0 ? (
+              {!noRosterMatches && filteredOverviewRows.length === 0 ? (
                 <div className="snapshot-empty-row">
                   {t("atRosterEmpty")}
                 </div>
@@ -3793,7 +3803,7 @@ export function AttendanceManager({
               />
             );
           })}
-          {attendanceMembers.length === 0 ? (
+          {!noRosterMatches && attendanceMembers.length === 0 ? (
             <article className="empty-table-state attendance-empty-state">
               <strong>{t("uiNoVisibleMembers")}</strong>
               <span>{t("uiAdjustSearch")}</span>
