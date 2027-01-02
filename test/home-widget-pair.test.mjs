@@ -29,7 +29,7 @@ const renderHome = ({ enabled = true, edition = { date: "2027-01-03", title: { k
   const { CommunityHome } = loadModule("src/components/community-home.tsx");
   return load(renderToStaticMarkup(React.createElement(CommunityHome, {
     today: "2027-01-01", edition, editionState: edition ? "ready" : "empty",
-    widgets: { memberId: "test", teams: [] }, events: [], announcements: [], notes: [], birthdays: null, showCommunity: false,
+    widgets: { memberId: "test", teams: [], workShortcuts: { items: [], prioritized: false } }, events: [], announcements: [], notes: [], birthdays: null, showCommunity: false,
   })));
 };
 

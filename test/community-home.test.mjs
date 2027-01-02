@@ -200,9 +200,10 @@ test("member home puts linked news directly below the bulletin and before events
   } });
   const { translate } = getModule("src/lib/i18n.ts");
   const { CommunityHome } = getModule("src/components/community-home.tsx");
+  const { getHomeShortcuts, getVisibleNavItems } = getModule("src/lib/navigation.ts");
   const title = { ko: "겨울 수련회", en: "Winter retreat" };
   const render = (props = {}) => load(renderToStaticMarkup(createElement(CommunityHome, {
-    widgets: { memberId: "demo", teams: [] }, today: "2026-12-25",
+    widgets: { memberId: "demo", teams: [], workShortcuts: getHomeShortcuts("member", getVisibleNavItems("member", [], true)) }, today: "2026-12-25",
     edition: { date: "2026-12-27", title: { ko: "빛", en: "Light" } }, editionState: "ready",
     notes: [], birthdays: { month: 12, members: [] }, events: [], showCommunity: true,
     announcements: [
@@ -233,6 +234,17 @@ test("member home puts linked news directly below the bulletin and before events
   const order = home('main a[href="/bulletin"], main a[href="/bulletin#news"], #home-agenda-title, #dashboard-birthdays-title, main a[href="/prayer"]')
     .map((_, el) => home(el).attr("id") || home(el).attr("href")).get();
   assert.deepEqual(order, ["/bulletin", "/bulletin#news", "home-agenda-title", "dashboard-birthdays-title", "/prayer"]);
+  const welcome = render({ widgets: { memberId: "demo", teams: [],
+    workShortcuts: getHomeShortcuts("welcome", getVisibleNavItems("welcome", [], true),
+      { canCheck: false, canManageExtraCounts: true }) } });
+  const shortcutNav = welcome('nav[aria-label="' + translate("ko", "navQuickLinks") + '"]');
+  assert.deepEqual(shortcutNav.find("a").map((_, el) => welcome(el).attr("href")).get(),
+    ["/new-family", "/attendance?focus=extras", "/operations/overview"]);
+  assert.equal(shortcutNav.find('a[href="/attendance?focus=extras"]').text(), translate("ko", "atExtra"));
+  assert.equal(welcome('nav[aria-label="' + translate("ko", "navQuickLinks") + '"]').length, 1);
+  assert.deepEqual(welcome('main a[href="/bulletin#news"], main a[href="/new-family"], #home-agenda-title')
+    .map((_, el) => welcome(el).attr("id") || welcome(el).attr("href")).get(),
+    ["/bulletin#news", "/new-family", "home-agenda-title"]);
   assert.equal(home("#dashboard-recent-notes").length, 0);
   assert.match(render({ notes: null })("#dashboard-recent-notes").text(), /잠시 후 다시 확인/);
   const event = { id: "one", date: "2026-12-27", title, time: "14:00" };

@@ -8,8 +8,9 @@ import {
   House, LayoutDashboard, Link2, Mail, MessageSquareText, Mic, Music2, Network, Newspaper, Presentation, ScrollText,
   ShieldCheck, UserRoundPlus, UsersRound, type LucideIcon,
 } from "lucide-react";
-import { getActiveNavHref, groupNavItems, visibleWorshipTeams, type NavItem } from "@/lib/navigation";
+import { getActiveNavHref, getRoleNavGroups, groupNavItems, visibleWorshipTeams, type NavItem } from "@/lib/navigation";
 import { useLanguage } from "@/components/language-provider";
+import type { Role } from "@/lib/rbac";
 import { navMessageKeys } from "@/lib/i18n";
 import { labels } from "@/lib/weekly-worship";
 import { cueHref, ministryTeamHref, tasksForWorshipView, worshipTaskView, worshipHref, worshipTeamHomeHref, worshipTeamForPath, worshipTeams, type WorshipTeam } from "@/lib/worship-workspaces";
@@ -41,7 +42,7 @@ const teamIcons: Record<WorshipTeam, LucideIcon> = {
   music: Music2, service: Presentation, welcome: HandHeart, groups: UsersRound, admin: ClipboardList,
 };
 
-type NavProps = { items: readonly NavItem[]; onNavigate: () => void };
+type NavProps = { items: readonly NavItem[]; onNavigate: () => void; role?: Role | null };
 
 export function MobileAwareNav(props: NavProps) {
   return <Suspense fallback={<NavigationList {...props} />}>
@@ -119,7 +120,7 @@ function MinistryDisclosure({ className, icon: Icon, label, active, children }: 
   );
 }
 
-function NavigationList({ items, onNavigate, date, task }: NavProps & { date?: string; task?: string }) {
+function NavigationList({ items, onNavigate, date, task, role }: NavProps & { date?: string; task?: string }) {
   const pathname = usePathname();
   const { t, locale } = useLanguage();
   const activeHref = getActiveNavHref(pathname, items);
@@ -140,7 +141,7 @@ function NavigationList({ items, onNavigate, date, task }: NavProps & { date?: s
   const inMinistryTeam = !activeTeam && spaceTeams.some(team => pathname === ministryTeamHref(team));
   const worshipDay = activeHref === "/worship" || inMinistryTeam || activeHref === "/sermons" ? date : undefined;
   const overviewDay = sharedOnly ? undefined : dutyOnly && !duties.some(d => d.day === worshipDay) ? duties[0]?.day : worshipDay;
-  const sections = groupNavItems(items);
+  const sections = getRoleNavGroups(items, role);
   const navigation = useRef<HTMLElement>(null);
   useEffect(() => revealCurrentNav(navigation.current), [pathname, date, task]);
 
