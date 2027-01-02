@@ -2,6 +2,7 @@ import { LocalizedText } from "@/components/language-provider";
 import { TitleHelp } from "@/components/page-help-button";
 import { AppPageGate } from "@/components/app-page-gate";
 import { AccountWithdrawalPanel } from "@/components/account-withdrawal";
+import { PrivateProfileCover } from "@/components/clay/room-cover";
 import { MemberDetailPageContent } from "@/components/member-detail";
 import { getAppPageData } from "@/lib/app-page-data";
 import { withdrawalRequestSchema } from "@/lib/account-withdrawal";
@@ -64,7 +65,9 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             withdrawalPanel={member.authUserId === readyData.user.id ? withdrawalPanel : null}
             personalProfile
             personalAttendanceEnabled={spaceEnabled}
-            roomEnabled={roomEnabled}
+            roomCover={roomEnabled && member.authUserId === readyData.user.id &&
+              (member.status === "active" || member.status === "care") ?
+              <PrivateProfileCover actor={{account:readyData.user.id, member:member.id}} /> : null}
             backHref={null}
             showLinkRequest={member.status === "new"}
           />

@@ -8,6 +8,7 @@ import { CalendarCheck, ChevronDown, ChevronRight, IdCard, Pencil, ShieldCheck }
 import { updateMember, updateMemberCustomFields, type ActionState } from "@/app/actions";
 import type { Member } from "@/lib/types";
 import { useLanguage } from "./language-provider";
+import { ProfileIdentity } from "./profile-identity";
 import { ProfileAvatarEditor } from "./member-avatar";
 import { MemberStatusComposer } from "./member-status-composer";
 import { PageView, PageViews } from "./page-views";
@@ -59,12 +60,12 @@ function ProfileFields({ children, save, summary }: {
   </>;
 }
 
-export function MemberSelfProfile({ member, loginEmail, canManageRecord, personalAttendanceEnabled, roomEnabled, ministries, message, withdrawalPanel, additionalFields, children }: {
+export function MemberSelfProfile({ member, loginEmail, canManageRecord, personalAttendanceEnabled, roomCover, ministries, message, withdrawalPanel, additionalFields, children }: {
   member: Member;
   loginEmail: string;
   canManageRecord: boolean;
   personalAttendanceEnabled?: boolean;
-  roomEnabled?: boolean;
+  roomCover?: ReactNode;
   ministries: string[];
   message: string;
   withdrawalPanel?: ReactNode;
@@ -83,11 +84,12 @@ export function MemberSelfProfile({ member, loginEmail, canManageRecord, persona
   ];
   return (
     <div className="editor-workspace profile-workspace self-profile" lang={locale} data-editor-active="true">
-      <header className="self-profile-identity">
-        <ProfileAvatarEditor value={member.customFields.profile_avatar} />
-        <h1><MemberName id={member.id} name={member.displayName} /><TitleHelp /></h1>
-        <p>{[member.groupName, ...ministries].filter(Boolean).join(" · ")}</p>
-      </header>
+      <ProfileIdentity
+        avatar={<ProfileAvatarEditor value={member.customFields.profile_avatar} />}
+        cover={roomCover}
+        name={<><MemberName id={member.id} name={member.displayName} /><TitleHelp /></>}
+        affiliation={[member.groupName, ...ministries].filter(Boolean).join(" · ")}
+      />
       <PageViews defaultView="basic-info" views={[
         { id: "basic-info", label: "profile", aliases: ["custom-fields"] },
         { id: "today-message", label: "viewUpdates" },
@@ -107,10 +109,6 @@ export function MemberSelfProfile({ member, loginEmail, canManageRecord, persona
               <input name="id" type="hidden" value={member.id} />
               {additionalFields}
             </ProfileFields>}
-            {personalAttendanceEnabled && roomEnabled &&
-              <Link href="/profile?room=garden" prefetch={false} className="self-profile-attendance">
-                {locale === "ko" ? "마이룸 · 성경 선물" : "My room · Bible gifts"}<ChevronRight size={17} aria-hidden />
-              </Link>}
             {personalAttendanceEnabled && <Link href="/space/attendance" className="self-profile-attendance" prefetch={false}><CalendarCheck size={18} aria-hidden />{t("uiProfileAttendance")}<ChevronRight size={17} aria-hidden /></Link>}
           </section>
         </PageView>

@@ -76,8 +76,9 @@
 .detail h2 { margin-inline: 10px; }
 .detail .primary { margin-top: 5px; }
 .art { display: block; background-repeat: no-repeat; pointer-events: none; }
-.stage, .lawn { position: relative; isolation: isolate; overflow: hidden; user-select: none; }
+.stage, .lawn { position: relative; isolation: isolate; user-select: none; }
 .stage {
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -98,24 +99,69 @@
 }
 .stage::after { top: 61%; background: url("/newave/clay/lawn.webp") center/cover; transform: rotate(4deg); }
 .room > .stage { border-radius: 18px; min-height: 230px; }
-.stage > span, .grid button > span { display: flex; align-items: center; justify-content: center; aspect-ratio: 1; }
+.stage > span, .frame { display: flex; align-items: center; justify-content: center; aspect-ratio: 1; }
 .stage > span { width: min(42%, 180px); filter: drop-shadow(0 5px 3px #4f310a55); }
 .stage > span:first-child:not(:only-child) { width: min(30%, 138px); margin-top: 6%; }
 .hero .stage > span { width: min(80%, 165px); }
 .grid { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 8px; }
-.room .grid button:not(.demo *) { position: relative; flex-direction: column; padding: 9px 5px; min-width: 0; }
-.grid button > span { width: min(100%,74px); }
+/* The whole button remains tappable. Only its backdrop follows the frame. */
+.room .grid button:not(.demo *), .room .grid button:not(.demo *):is(:hover,:active):not(:disabled) {
+  position: relative;
+  justify-content: start;
+  flex-direction: column;
+  min-width: 0;
+  padding: 6px 2px;
+  border: none;
+  background: transparent;
+}
+.room .grid button[aria-pressed=true]:not(.demo *) { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.frame { position: relative; isolation: isolate; width: min(100%,92px); flex-shrink: 0; }
+.frame::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 2%;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--tint) 48%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--surface) 65%, transparent);
+}
+.frame[data-frame=arch] { --tint: #aed3ec; }
+.frame[data-frame=arch]::before { inset: 0 7%; border-radius: 55% 55% 16% 16% / 45% 45% 14% 14%; }
+.frame[data-frame=oval] { --tint: #f8d4b6; }
+.frame[data-frame=oval]::before { inset: 14% 0 5%; }
+.frame[data-frame=leaf] { --tint: #bbdca4; }
+.frame[data-frame=leaf]::before { inset: 4%; border-radius: 58% 16% 55% 18%; }
+.frame[data-frame=gable] { --tint: #f6d47f; }
+.frame[data-frame=gable]::before { inset: 1% 4% 3%; border-radius: 50% 50% 12% 12% / 26% 26% 12% 12%; }
+.frame[data-frame=tall] { --tint: #edc493; }
+.frame[data-frame=tall]::before { inset: 0 15%; border-radius: 50% / 35%; }
+.frame[data-frame=wide] { --tint: #a9dcd7; }
+.frame[data-frame=wide]::before { inset: 21% 0 11%; border-radius: 21% / 32%; }
+.frame[data-frame=medallion] { --tint: #dac5e8; }
+.frame .art { transform: scale(.84); filter: drop-shadow(0 3px 2px #48260322); }
+.grid button:is(:hover,:focus-visible) .frame::before { border-color: var(--interaction-border); }
+.grid button[aria-pressed=true] .frame::before { outline: 2px solid var(--interaction-ink); outline-offset: 1px; }
 .grid svg { position: absolute; right: 3px; top: 3px; color: var(--interaction-solid-ink); background: var(--interaction-solid); border-radius: 50%; }
 .reading { display: grid; gap: 12px; line-height: 1.65; }
 .reading p:last-child { background: var(--surface); padding: 16px; border-radius: 12px; }
-.lawn { width: 100%; aspect-ratio: 3/2; border-radius: 18px; background: url("/newave/clay/lawn.webp") center/cover; }
-.lawn::before { content: ""; position: absolute; inset: 0; pointer-events: none; }
-.lawn[data-zone="1"]::before { background: linear-gradient(140deg,#ffd385ad,#f8dd9b60); }
-.lawn[data-zone="2"]::before { background: linear-gradient(#63b58077,#86a58d60); }
-.lawn[data-zone="3"]::before { background: linear-gradient(150deg,#ffe28288 45%,#61bdc5b5 67%,#48aadd); }
-.lawn[data-zone="4"]::before { background: linear-gradient(110deg,#88c88c88,#fdc28777); }
-.lawn > span, .coverScene > span { display: block; position: absolute; filter: drop-shadow(0 2px 2px #48300666); }
-.lawn > span { touch-action: none; cursor: grab; }
+/* Editor, profile and card share the same crop. Clip shadows and selection
+   highlights with the artwork, including at the rounded corners. */
+.lawn {
+  --wash: linear-gradient(transparent, transparent);
+  width: 100%;
+  aspect-ratio: 3/2;
+  border-radius: 18px;
+  overflow: hidden;
+  overflow: clip;
+  background: var(--wash), url("/newave/clay/lawn.webp") center/cover;
+}
+.lawn[data-zone="1"] { --wash: linear-gradient(140deg,#ffd385ad,#f8dd9b60); }
+.lawn[data-zone="2"] { --wash: linear-gradient(#63b58077,#86a58d60); }
+.lawn[data-zone="3"] { --wash: linear-gradient(150deg,#ffe28288 45%,#61bdc5b5 67%,#48aadd); }
+.lawn[data-zone="4"] { --wash: linear-gradient(110deg,#88c88c88,#fdc28777); }
+.lawn > span { display: block; position: absolute; filter: drop-shadow(0 2px 2px #48300666); }
+.lawn > [data-piece] { touch-action: none; cursor: grab; }
 .lawn > span[data-selected=true] { z-index: 2; filter: drop-shadow(0 2px 1px white) drop-shadow(0 -2px 1px white); }
 .lawn[data-active=true] { touch-action: none; cursor: crosshair; }
 .tools {
@@ -155,9 +201,24 @@
   border-radius: 0;
   pointer-events: none;
 }
-.coverScene { position: relative; aspect-ratio: 3/2; margin-inline: auto; }
-/* Scale the 3:2 scene as a unit without moving the saved pieces. */
-.coverScene[data-inset=true] { width: calc(100% - var(--portrait) * .6 - 6px); }
+.sampleAvatar { display: inline-flex; padding: 4px; vertical-align: top; }
+.profileCover, .waitCover { width: 100%; min-width: 0; position: relative; }
+.profileCover > .lawn { pointer-events: none; }
+.waitCover {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 3/2;
+  background: var(--surface);
+  border-radius: 18px;
+}
+.waitCover button {
+  min-height: 44px;
+  padding: 8px 12px;
+  color: var(--interaction-ink);
+  background: var(--interaction-selected);
+  border-radius: 12px;
+  cursor: pointer;
+}
 .workbench .coverCard header {
   position: relative;
   grid-template-columns: var(--portrait) minmax(0,1fr) 44px;
