@@ -62,7 +62,11 @@ export async function submitSermonPair(input: unknown): Promise<Result> {
       if (digest(current.data.data) === fingerprint) sermon = current.data as Sermon;
     }
     if (sermon && last?.completed === fingerprint && draft?.sermonSource?.id === sermon.id &&
-        draft.sermonSource.version === sermon.version) return {};
+        draft.sermonSource.version === sermon.version) {
+      // An interrupted PDF upload can resume without another generation or write.
+      return { saved: { id: sermon.id, version: sermon.version, updated_at: sermon.updated_at,
+        state: sermon.state, date: day, title: data.title, preacher: data.preacher } };
+    }
     // One pair uses two provider calls. Bound attempts across all submitters for this Sunday.
     if (attempts.length >= 6) return { error: "bulletinAiRateLimit" };
     if (!sermon) {
