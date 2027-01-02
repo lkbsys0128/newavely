@@ -1,4 +1,9 @@
+import { checkPageReturn } from "./check-page-return.mjs";
+import { checkRecordsReturn } from "./check-records-return.mjs";
 import { checkMobileHelp } from "./check-mobile-help.mjs";
+import { checkMobilePngProof } from "./check-mobile-png-proof.mjs";
+import { checkMobilePngUpload } from "./check-mobile-png-upload.mjs";
+import { mobileViewports } from "./mobile-viewports.mjs";
 import { checkColdPhoto, checkMediaLoading } from "./check-media-loading.mjs";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
@@ -28,8 +33,21 @@ async function visit(page, path, selector, destination = path) {
   assert.equal(await page.locator(".next-error-h1, main .error-message[role=alert]").count(), 0, path);
 }
 
+async function atBulletin(page, hash, selector) {
+  await page.waitForURL(url => url.origin === base &&
+    (url.pathname === "/bulletin" || url.pathname === "/bulletin/public") && url.hash === hash);
+  await page.locator(selector).first().waitFor();
+}
+
 async function checkDestinations(page) {
-  for (const [path, selector] of Object.entries(publicPages)) await visit(page, path, selector);
+  for (const [path, selector] of Object.entries(publicPages)) {
+    if (path === "/bulletin") {
+      // The dev fixture can render the live route without executing middleware.
+      // The separate public route is still visited directly below.
+      assert.equal((await page.goto(base + path)).status(), 200);
+      await atBulletin(page, "", selector);
+    } else await visit(page, path, selector);
+  }
   for (const path of spacePages) await visit(page, path, "main .mx-login");
   for (const path of gatedPages) await visit(page, path, guest);
   for (const [path, destination] of Object.entries(redirects)) await visit(page, path, guest, destination);
@@ -60,7 +78,7 @@ async function checkReader(page, mobile) {
   await visit(page, "/", guest);
   // Streamed markup may include a hidden copy. Still require exactly one visible shortcut.
   await page.locator('.mx-guest-shortcuts a[href="/bulletin#news"]:visible').click();
-  await at(page, "/bulletin#news", tabs + ':nth-child(2)[aria-pressed=true]');
+  await atBulletin(page, "#news", tabs + ':nth-child(2)[aria-pressed=true]');
   const views = page.getByRole("group", { name: mobile ? "광고 보기 방식" : "News view" }).getByRole("button");
   await views.first().waitFor();
   assert.deepEqual(await views.allTextContents(), mobile ? ["포스터", "목록"] : ["Posters", "List"]);
@@ -83,7 +101,7 @@ async function checkReader(page, mobile) {
   await page.goBack();
   await at(page, "/", guest);
   await page.locator('.mx-guest-shortcuts a[href="/bulletin#calendar"]:visible').click();
-  await at(page, "/bulletin#calendar", tabs + ':nth-child(4)[aria-pressed=true]');
+  await atBulletin(page, "#calendar", tabs + ':nth-child(4)[aria-pressed=true]');
 
   await visit(page, bulletin + "#notes", dialog + " .mx-login");
   assert.equal(await page.locator(".mx-group-prayers").count(), 0);
@@ -135,6 +153,18 @@ async function checkReader(page, mobile) {
   await visit(page, "/prayer#notes", dialog + " .mx-login");
   await page.locator(dialog + " header button").click();
   await at(page, "/prayer#prayer-program", ".mx-reflection-trigger[aria-expanded=false]");
+  // A direct link has no opener. Subsequent opens must return to the trigger.
+  const reflection = page.locator(".mx-reflection-trigger");
+  for (const action of ["Escape", "close", "back"]) {
+    await reflection.focus();
+    await page.keyboard.press("Enter");
+    await at(page, "/prayer#notes", dialog);
+    if (action === "back") await page.goBack();
+    else if (action === "close") await page.locator(dialog + " header button").click();
+    else await page.keyboard.press("Escape");
+    await at(page, "/prayer#prayer-program", ".mx-reflection-trigger[aria-expanded=false]");
+    await page.locator(".mx-reflection-trigger:focus").waitFor();
+  }
 }
 
 async function checkDock(page) {
@@ -143,7 +173,8 @@ async function checkDock(page) {
   await page.addStyleTag({ content: "nextjs-portal { display: none !important }" });
   for (const [path, selector] of [["/bulletin", tabs], ["/community", ".mx-login"], ["/space", ".mx-login"], ["/", guest]]) {
     await page.locator('.mx-bottom a[href="' + path + '"]').click();
-    await at(page, path, selector);
+    if (path === "/bulletin") await atBulletin(page, "", selector);
+    else await at(page, path, selector);
     const current = page.locator('.mx-bottom [aria-current="page"]');
     assert.equal(await current.getAttribute("href"), path);
   }
@@ -467,6 +498,40 @@ async function checkCompactFilters(browser) {
     const archived = page.locator('[data-stage="archived"][aria-pressed="true"]');
     await archived.waitFor();
     assert.ok(await archived.evaluate(el => el.getBoundingClientRect().right <= el.parentElement.getBoundingClientRect().right + 1));
+
+    // P13: a course stage is not evidence that the member was actually registered.
+    await visit(page, "/design-preview?view=new-family&state=completed-unlinked", ".new-family-registration-note");
+    assert.equal(await page.locator(".new-family-registration-note").innerText(), "Member not linked");
+    await page.locator("button.new-family-open-applicant").click();
+    const unlinked = page.locator(".new-family-management-modal");
+    await unlinked.waitFor();
+    assert.ok(await unlinked.getByText("Completed · Member not linked", { exact: true }).isVisible());
+    assert.ok(await unlinked.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    await unlinked.locator(".editor-close-button").click();
+
+    await visit(page, "/design-preview?view=new-family&state=registered-assigned", ".new-family-registration-note");
+    assert.equal(await page.locator(".new-family-registration-note").innerText(), "Member linked");
+    await page.locator("button.new-family-open-applicant").click();
+    const linked = page.locator(".new-family-management-modal");
+    await linked.waitFor();
+    assert.ok(await linked.getByText(/^Assigned: /).isVisible());
+    assert.equal(await linked.getByRole("button", { name: "Register member" }).count(), 0);
+    await linked.locator(".editor-close-button").click();
+
+    await visit(page, "/design-preview?view=members&state=inactive-status", "#member-filters");
+    const memberFilters = page.locator("#member-filters");
+    await memberFilters.locator(".member-extra-filters summary").click();
+    const memberStatus = memberFilters.getByRole("combobox", { name: "Member status" });
+    const includeInactive = memberFilters.locator(".roster-inactive-filter input");
+    const inactiveRow = page.locator("#member-list tbody tr").filter({ hasText: "비활성 가상 멤버" });
+    assert.equal(await inactiveRow.count(), 0);
+    await memberStatus.selectOption("inactive");
+    assert.equal(await includeInactive.isChecked(), true);
+    await inactiveRow.waitFor();
+    await includeInactive.uncheck();
+    assert.equal(await memberStatus.inputValue(), "all");
+    await inactiveRow.waitFor({ state: "detached" });
+    assert.equal(await includeInactive.isChecked(), false);
 
     await visit(page, "/worship/preview/announcements?view=studio", "#approved-slides");
     const trigger = page.getByRole("button", { name: /^Select announcement/ });
@@ -1032,6 +1097,39 @@ async function checkRotation(page) {
           await reachable(save, size);
           assert.equal(await field.inputValue(), "Rotation draft");
         }
+        if (view === "new-family") {
+          const status = content.locator('select[name="status"]');
+          const group = content.locator('select[name="expectedGroup"]');
+          await status.selectOption("contacted");
+          const [picked] = await group.selectOption({ index: 1 });
+          let writes = 0;
+          const track = request => { if (request.method() === "POST") writes++; };
+          page.on("request", track);
+          try {
+            await page.context().setOffline(true);
+            await save.click();
+            await content.getByRole("alert").filter({ hasText: /연결이 끊겼습니다|offline/i }).waitFor();
+          } finally {
+            await page.context().setOffline(false);
+            page.off("request", track);
+          }
+          assert.equal(writes, 0, "Offline saves must not send a request");
+          const prompts = [];
+          page.once("dialog", prompt => { prompts.push(prompt.type()); return prompt.dismiss(); });
+          await close.click();
+          assert.deepEqual(prompts, ["confirm"]);
+          assert.ok(await content.isVisible());
+          assert.equal(await field.inputValue(), "Rotation draft");
+          assert.equal(await status.inputValue(), "contacted");
+          assert.equal(await group.inputValue(), picked);
+          page.once("dialog", prompt => prompt.accept());
+          await close.click();
+          await content.waitFor({ state: "hidden" });
+          await page.locator(trigger).first().click();
+          await content.waitFor();
+          assert.notEqual(await field.inputValue(), "Rotation draft");
+          assert.equal(await content.getByRole("alert").count(), 0, "Discarded drafts must not leave stale errors");
+        }
       }
       await close.click();
       await content.waitFor({ state: "hidden" });
@@ -1279,10 +1377,21 @@ async function checkMemberNotes(page, mobile) {
 async function checkAttendanceHomeWidget(page) {
   const path = "/design-preview?view=member-home";
   const card = page.locator('main nav:has(a[href="/attendance#attendance-stats"])');
+  const shortcuts = page.locator('main nav[aria-label="바로가기"], main nav[aria-label="Quick links"]');
+  const checkShortcuts = async expected => {
+    assert.deepEqual(await shortcuts.locator("a").evaluateAll(links => links.map(link => link.getAttribute("href"))), expected);
+    assert.equal(await shortcuts.count(), 1);
+    assert.ok(await shortcuts.locator("a").evaluateAll(links => links.every(link => {
+      const rect = link.getBoundingClientRect();
+      return rect.height >= 44 && rect.width >= 44 && link.scrollWidth <= link.clientWidth + 1;
+    })));
+    assert.ok(await shortcuts.evaluate(el => el.getBoundingClientRect().top < document.querySelector("#home-agenda-title").getBoundingClientRect().top));
+  };
   const edit = page.locator('button[aria-controls="home-options"]');
   const toggle = page.locator("#home-options button").filter({ hasText: /^(출석|Attendance)$/ });
   await visit(page, path + "&state=attendance", 'main nav a[href="/attendance#attendance-members"]');
   assert.equal(await card.locator("a").count(), 4);
+  await checkShortcuts(["/attendance#attendance-checklist", "/groups", "/members"]);
   assert.ok(await card.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
   await edit.click();
   assert.equal(await toggle.getAttribute("aria-pressed"), "true");
@@ -1304,6 +1413,7 @@ async function checkAttendanceHomeWidget(page) {
   await visit(page, path + "&state=attendance-welcome", 'main nav a[href="/attendance#attendance-stats"]');
   assert.equal(await card.locator('a[href="/attendance#attendance-members"]').count(), 0);
   assert.equal(await card.locator('a[href="/attendance?focus=extras"]').count(), 1);
+  await checkShortcuts(["/new-family", "/attendance?focus=extras", "/operations/overview"]);
   await visit(page, path, 'button[aria-controls="home-options"]');
   assert.equal(await card.count(), 0);
   await edit.click();
@@ -1342,6 +1452,52 @@ async function checkHomeLists(page) {
   assert.equal(await expand.getAttribute("aria-expanded"), "false");
 }
 
+async function checkUpcomingDay(page, lang) {
+  const path = "/design-preview?view=member-home";
+  const href = "/calendar?date=2027-01-03#calendar-selected-date";
+  const link = page.locator(`#home-events a[href="${href}"]`);
+  await link.waitFor();
+  assert.match(await link.innerText(), lang === "ko" ? /소그룹실/ : /Small group room/);
+  assert.ok(await link.evaluate(el => el.offsetHeight >= 44 && el.offsetWidth === el.parentElement.clientWidth));
+  await link.press("Enter");
+  // A real navigation still goes through the calendar's existing sign-in gate.
+  await at(page, href, guest);
+  await page.goBack();
+  await at(page, path, `#home-events a[href="${href}"]`);
+  await visit(page, "/design-preview?view=calendar&state=member&date=2027-01-03#calendar-selected-date",
+    '#calendar-selected-date time[datetime="2027-01-03"]');
+  assert.equal(await page.locator('#calendar-month button[data-tab-swipe][aria-pressed=true]').innerText(), "3");
+
+  const previous = page.viewportSize();
+  const api = base + "/api/member-space";
+  const reply = route => route.fulfill({ json: { state: "closed", items: [], groupMembers: [] } });
+  await page.route(api, reply);
+  try {
+    await page.context().addCookies([{ url: base, name: "newavely-text-size", value: "largest" }]);
+    await page.setViewportSize({ width: 320, height: 568 });
+    for (const [url, selector, count] of [
+      [path, "#home-events li > a", 3],
+      ["/design-preview?view=member-space&edit=community", ".mx-agenda li > a", 2],
+    ]) {
+      await visit(page, url, selector);
+      await page.evaluate(() => document.fonts.ready);
+      const links = page.locator(selector);
+      assert.equal(await links.count(), count);
+      assert.ok(await links.evaluateAll(rows => rows.every(row => {
+        const box = row.getBoundingClientRect();
+        const date = row.querySelector("time").dateTime;
+        return row.getAttribute("href") === "/calendar?date=" + date + "#calendar-selected-date" &&
+          box.width >= 44 && box.height >= 44 && box.left >= 0 && box.right <= innerWidth + 1 &&
+          row.scrollWidth <= row.clientWidth + 1;
+      })), "Each agenda row must fit and lead to its own day at 200% text");
+    }
+  } finally {
+    await page.unroute(api, reply);
+    await page.context().addCookies([{ url: base, name: "newavely-text-size", value: "default" }]);
+    await page.setViewportSize(previous);
+  }
+}
+
 async function checkBrandMark(logo) {
   const mark = await logo.evaluate(async el => {
     // Reduced motion still applies a 1ms transition on theme changes.
@@ -1370,7 +1526,13 @@ async function checkSeasonalBrand(page) {
   assert.ok(installed.some(value => value.endsWith("/pwa/newavely-v2-apple-180.png")));
   for (const [date, file] of [
     ["2027-12-25", "chapel.svg"], ["2027-12-31", "dawn.webp"],
-    ["2028-04-16", "garden.svg"], ["2028-04-23", null],
+    ["2028-01-31", "dawn.webp"], ["2028-02-01", "february.svg"],
+    ["2028-02-29", "february.svg"], ["2028-03-15", "march.svg"],
+    ["2028-04-16", "garden.svg"], ["2028-04-23", "april.svg"],
+    ["2028-05-15", "may.svg"], ["2028-06-15", "june.svg"],
+    ["2028-07-15", "july.svg"], ["2028-08-15", "august.svg"],
+    ["2028-09-15", "september.svg"], ["2028-10-15", "october.svg"],
+    ["2028-11-15", "november.svg"],
   ]) {
     // Simulate a suspended app returning after a boundary without a navigation.
     await page.clock.setFixedTime(new Date(date + "T12:00:00Z"));
@@ -1378,10 +1540,39 @@ async function checkSeasonalBrand(page) {
     await page.locator('header h1 time[datetime="' + date + '"]').waitFor();
     await checkBrandMark(page.locator(".brand-header .newave-logo:visible"));
     const banner = page.locator("main header [data-member] > div");
-    const art = await banner.evaluate(el => getComputedStyle(el).backgroundImage);
-    if (file) assert.ok(art.includes(file), art);
-    else assert.equal(art, "none");
+    const art = await banner.evaluate(el => {
+      const active = [...el.querySelectorAll("[data-month]")].find(child => child.getClientRects().length);
+      return active ? getComputedStyle(active, "::before").backgroundImage : getComputedStyle(el).backgroundImage;
+    });
+    assert.ok(art.includes(file), date + " " + art);
+    assert.equal(await banner.locator(":scope > div > span:visible").count(), 1, date);
     assert.deepEqual(await metadata(), installed);
+  }
+}
+
+async function checkJanuaryClearance(page, theme) {
+  const original = page.viewportSize();
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    await page.clock.setFixedTime(new Date("2027-01-15T20:00:00Z"));
+    await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+    await page.locator('html[data-theme="' + theme + '"] header time[datetime="2027-01-15"]').waitFor();
+    await page.locator(".christmas-foreground").waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [780, 800]) {
+      await page.setViewportSize({ width, height: 360 });
+      await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { left: 24, right: 24, bottom: 20 } });
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      const gap = await page.locator("main header [data-member] > div > div > span:visible").evaluate(reference => {
+        const shore = document.querySelector(".christmas-foreground").getBoundingClientRect();
+        return shore.top - reference.getBoundingClientRect().bottom;
+      });
+      assert.ok(gap >= 12, theme + " " + width + "px January clearance: " + gap);
+    }
+  } finally {
+    await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: {} });
+    await cdp.detach();
+    await page.setViewportSize(original);
   }
 }
 
@@ -1398,6 +1589,8 @@ async function checkHomeGreeting(page, mobile) {
   const path = "/design-preview?view=member-home";
   const today = 'header h1 time[datetime="' + date + '"]';
   await visit(page, path, today);
+  const visibleDate = page.locator(today + ' span[aria-hidden="true"]:visible');
+  const fullDate = mobile ? "2026년 12월 31일 목요일" : "Friday, January 1, 2027";
   const check = async theme => {
     const scene = theme === "light" ? "dawn" : "eve";
     await at(page, path, 'html[data-theme="' + theme + '"] ' + today);
@@ -1409,7 +1602,8 @@ async function checkHomeGreeting(page, mobile) {
     assert.match(await verse.innerText(), theme === "light" ? /이사야|Isaiah/ : /사무엘상|1 Samuel/);
     const art = await banner.locator(":scope > div").evaluate(el => getComputedStyle(el).backgroundImage);
     assert.ok(art.includes("/new-year/" + scene + ".webp"), art);
-    assert.deepEqual(await page.locator(today + " span:visible").allTextContents(),
+    assert.equal(await page.getByRole("heading", { level: 1, name: fullDate, exact: true }).count(), 1);
+    assert.deepEqual(await visibleDate.allTextContents(),
       mobile ? ["12월 31일", "목요일"] : ["Jan 1", "Friday"]);
   };
   await check(initial);
@@ -1425,6 +1619,11 @@ async function checkHomeGreeting(page, mobile) {
   }
   await page.reload();
   await check(other);
+  if (mobile) {
+    await checkJanuaryClearance(page, other);
+    await page.clock.setFixedTime(new Date(date + "T12:00:00Z"));
+    await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+  }
   const reopened = await page.context().newPage();
   try {
     await visit(reopened, path, 'html[data-theme="' + other + '"] ' + today);
@@ -1436,13 +1635,14 @@ async function checkHomeGreeting(page, mobile) {
   } finally {
     await reopened.close();
   }
+  if (mobile) await checkJanuaryClearance(page, initial);
   await checkSeasonalBrand(page);
   await page.clock.setFixedTime(new Date(date + "T12:00:00Z"));
   await page.evaluate(() => localStorage.setItem("newavely-seasonal-personal-v1", "off"));
   await page.reload();
   await at(page, path, 'html[data-new-year="none"] ' + today);
   await checkBrandMark(logo);
-  assert.deepEqual(await page.locator(today + " span:visible").allTextContents(),
+  assert.deepEqual(await visibleDate.allTextContents(),
     mobile ? ["12.31", "목요일"] : ["01.01", "Friday"]);
 }
 
@@ -1620,15 +1820,19 @@ async function checkGuestLandscapeHelp(page) {
 await withRoutingServer(async () => {
   const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE, args: ["--no-sandbox", "--disable-dev-shm-usage"] } : { channel: "chrome" });
   try {
+    await checkMobilePngUpload(browser);
+    await checkMobilePngProof(browser);
     await checkMobileHelp(browser);
+    await checkRecordsReturn(browser);
+    await checkPageReturn(browser);
     await checkCompactFilters(browser);
     await checkP3CompactTargets(browser);
     await checkP9MobileLayout(browser);
     await checkProfileNames(browser);
     await checkLegacyPwa(browser);
-    for (const [width, lang] of [[390, "ko"], [1280, "en"]]) {
-      const mobile = width === 390;
-      const context = await browser.newContext({ viewport: { width, height: 844 }, reducedMotion: "reduce", serviceWorkers: "block" });
+    for (const [viewport, lang] of [[mobileViewports.standard, "ko"], [{ width: 1280, height: 844 }, "en"]]) {
+      const mobile = viewport === mobileViewports.standard;
+      const context = await browser.newContext({ viewport, reducedMotion: "reduce", serviceWorkers: "block" });
       const page = await context.newPage();
       context.setDefaultTimeout(15000);
       context.setDefaultNavigationTimeout(45000);
@@ -1683,14 +1887,15 @@ await withRoutingServer(async () => {
         }
         await checkHomeGreeting(page, mobile);
         await checkHomeLists(page);
+        await checkUpcomingDay(page, lang);
         await checkAttendanceHomeWidget(page);
         await checkGuestLandscapeHelp(page);
         await checkCompactHome(page);
         if (mobile) await checkCompactEnglish(page);
         assert.deepEqual(errors, []);
-        console.log("Routing passed:", width, lang);
+        console.log("Routing passed:", viewport, lang);
       } catch (error) {
-        console.error("Routing failed:", width, lang, page.url(), errors);
+        console.error("Routing failed:", viewport, lang, page.url(), errors);
         throw error;
       } finally {
         await context.close();

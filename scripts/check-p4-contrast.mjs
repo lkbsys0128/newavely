@@ -1,10 +1,10 @@
+import { mobileViewports } from "./mobile-viewports.mjs";
 import assert from "node:assert/strict";
 
-// Evaluate the actual computed foreground and solid surface of targeted controls.
-// The existing axe audit still reports image/pseudo-element cases for manual review.
-async function colors(locator) {
+// Use a rendered background sample for photos and pseudo-elements.
+async function colors(locator, background) {
   await locator.waitFor({ state: "visible" });
-  return locator.evaluate(el => {
+  return locator.evaluate(async (el, png) => {
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 1;
     const paint = canvas.getContext("2d", { willReadFrequently: true });
@@ -34,7 +34,16 @@ async function colors(locator) {
       const x = luminance(a), y = luminance(b);
       return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
     };
-    const style = getComputedStyle(el), bg = surface(el), outside = surface(el.parentElement);
+    const style = getComputedStyle(el), outside = surface(el.parentElement);
+    let bg = surface(el);
+    if (png) {
+      const image = new Image();
+      image.src = "data:image/png;base64," + png;
+      await image.decode();
+      // The top of the text box is the lightest point of the banner fade.
+      paint.drawImage(image, Math.floor(image.width / 2), 1, 1, 1, 0, 0, 1, 1);
+      bg = Array.from(paint.getImageData(0, 0, 1, 1).data).slice(0, 3);
+    }
     const border = color(style.borderTopColor), outline = color(style.outlineColor);
     return {
       text: ratio(over(color(style.color), bg), bg),
@@ -45,7 +54,43 @@ async function colors(locator) {
       outlineWidth: parseFloat(style.outlineWidth), outlineStyle: style.outlineStyle,
       focusVisible: el.matches(":focus-visible"), insideFocus: el.matches(":focus-within"),
     };
+  }, background);
+}
+
+export async function checkAnnouncementContrast(page, theme) {
+  const lead = page.locator('main [class*="weekly-wave"][class*="__lead"]').first();
+  await lead.waitFor();
+  // A white photo exercises the worst case even when the seasonal artwork changes.
+  await lead.locator("img").evaluate(img => {
+    img.style.visibility = "hidden";
+    img.parentElement.style.background = "white";
   });
+  for (const size of ["default", "larger", "largest"]) {
+    await page.evaluate(value => { document.documentElement.dataset.textSize = value; }, size);
+    for (const selector of ["time", "strong"]) {
+      const text = lead.locator(selector);
+      await text.evaluate(el => { el.style.webkitTextFillColor = "transparent"; });
+      const png = await text.screenshot({ animations: "disabled" });
+      const result = await colors(text, png.toString("base64"));
+      assert.ok(result.text >= 4.5, `${theme} banner ${size} ${selector}: ${result.text.toFixed(2)}:1`);
+    }
+  }
+}
+
+async function checkNewcomerContrast(page, theme) {
+  // P13 separates course completion from member linkage; the pill text remains stable while its state class changes.
+  const sample = page.locator(".new-family-status:visible").filter({ hasText: /^(수료\/등록|Completed)$/ }).first();
+  let previous = "completed";
+  for (const hover of [false, true]) {
+    if (hover) await sample.hover();
+    else await page.mouse.move(0, 0);
+    // Keep the real table row and its hover surface, varying only the status.
+    for (const state of ["completed", "contacted", "week_1", "week_2", "week_3", "new", "archived"]) {
+      assert.ok(await sample.evaluate((el, [from, to]) => el.classList.replace(from, to), [previous, state]));
+      previous = state;
+      await textContrast(sample, `${theme} newcomer ${state} hover=${hover}`);
+    }
+  }
 }
 
 async function textContrast(locator, description, min = 4.5) {
@@ -71,7 +116,7 @@ async function focusContrast(page, locator, description, wrapper = locator) {
 async function contrastPage(browser, options, theme, forcedColors = "none") {
   const { base, themeKeys, localOnly } = options;
   const context = await browser.newContext({
-    viewport: { width: theme === "dark" ? 320 : 390, height: 800 },
+    viewport: theme === "dark" ? mobileViewports.compact : mobileViewports.standard,
     colorScheme: theme, forcedColors, reducedMotion: "reduce", serviceWorkers: "block",
   });
   const locale = theme === "dark" ? "en" : "ko";
@@ -130,6 +175,15 @@ export async function checkP4Contrast(browser, options) {
       await open("/design-preview?view=new-family", "[data-stage][aria-pressed=true]");
       await textContrast(visible("[data-stage][aria-pressed=true]").first(), theme + " selected newcomer stage");
 
+      await open("/design-preview?view=new-family&state=registered-assignment", ".new-family-status.completed");
+      await checkNewcomerContrast(page, theme);
+      await textContrast(visible(".new-family-registration-note").first(), theme + " linked newcomer");
+      await open("/design-preview?view=new-family&state=completed-unlinked", ".new-family-registration-note");
+      await textContrast(visible(".new-family-registration-note").first(), theme + " unlinked newcomer");
+
+      await open("/design-preview?view=member-home", "main h1");
+      await checkAnnouncementContrast(page, theme);
+
       const feedbackFilter = '[class*="feedback-workspace"][class$="filters"] button[aria-pressed=true]';
       await open("/design-preview?view=feedback", feedbackFilter);
       await textContrast(visible(feedbackFilter).first(), theme + " selected feedback filter");
@@ -177,7 +231,7 @@ export async function checkP4Contrast(browser, options) {
 
   // The dark selector has higher specificity than the standard select style.
   // In forced-colors mode the native arrow must supersede the painted SVG.
-  const { context, page, open, visible } = await contrastPage(browser, options, "dark", "active");
+  const { context, open, visible } = await contrastPage(browser, options, "dark", "active");
   try {
     await open("/design-preview?view=members&state=participation", "#member-filters .member-extra-filters > summary");
     await visible("#member-filters .member-extra-filters > summary").click();

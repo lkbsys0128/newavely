@@ -1,4 +1,8 @@
+import { checkPageReturn } from "./check-page-return.mjs";
+import { checkRecordsReturn } from "./check-records-return.mjs";
 import { checkMobileHelp } from "./check-mobile-help.mjs";
+import { checkMobilePngProof } from "./check-mobile-png-proof.mjs";
+import { checkMobilePngUpload } from "./check-mobile-png-upload.mjs";
 import assert from "node:assert/strict";
 import { webkit } from "playwright-core";
 import { base, withRoutingServer } from "./routing-server.mjs";
@@ -95,7 +99,11 @@ async function checkTemplateReturn(page, ready) {
 await withRoutingServer(async () => {
   const browser = await webkit.launch();
   try {
+    await checkMobilePngUpload(browser);
+    await checkMobilePngProof(browser);
     await checkMobileHelp(browser);
+    await checkRecordsReturn(browser);
+    await checkPageReturn(browser);
     const context = await browser.newContext({
       viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
       locale: "ko-KR", serviceWorkers: "block",

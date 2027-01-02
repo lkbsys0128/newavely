@@ -200,9 +200,10 @@ test("member home puts linked news directly below the bulletin and before events
   } });
   const { translate } = getModule("src/lib/i18n.ts");
   const { CommunityHome } = getModule("src/components/community-home.tsx");
+  const { getHomeShortcuts, getVisibleNavItems } = getModule("src/lib/navigation.ts");
   const title = { ko: "겨울 수련회", en: "Winter retreat" };
   const render = (props = {}) => load(renderToStaticMarkup(createElement(CommunityHome, {
-    widgets: { memberId: "demo", teams: [] }, today: "2026-12-25",
+    widgets: { memberId: "demo", teams: [], workShortcuts: getHomeShortcuts("member", getVisibleNavItems("member", [], true)) }, today: "2026-12-25",
     edition: { date: "2026-12-27", title: { ko: "빛", en: "Light" } }, editionState: "ready",
     notes: [], birthdays: { month: 12, members: [] }, events: [], showCommunity: true,
     announcements: [
@@ -211,9 +212,10 @@ test("member home puts linked news directly below the bulletin and before events
     ], ...props,
   })));
   const home = render();
-  const dateParts = $ => $("h1 time span").map((_, el) => $(el).text()).get();
+  const dateParts = $ => $('h1 time span[aria-hidden="true"]').map((_, el) => $(el).text()).get();
   assert.deepEqual(dateParts(home), ["12.25", "12월 25일", "금요일"]);
-  assert.equal(home("h1 time").attr("aria-label"), "2026년 12월 25일 금요일");
+  assert.equal(home("h1 time[aria-label]").length, 0);
+  assert.equal(home("h1 time .visually-hidden").text(), "2026년 12월 25일 금요일");
   assert.equal(home('header button[aria-controls="home-options"]').attr("aria-label"), translate("ko", "homeCustomize"));
   const newYear = render({ today: "2027-01-01" });
   assert.equal(newYear('a[href="/bulletin"]').attr("data-month"), "12");
@@ -221,7 +223,9 @@ test("member home puts linked news directly below the bulletin and before events
   assert.equal(january('a[href="/bulletin"]').attr("data-month"), "01");
   assert.equal(newYear("header time").length, 1);
   assert.deepEqual(dateParts(newYear), ["01.01", "1월 1일", "금요일"]);
-  assert.deepEqual(newYear("h1").nextAll().find("span").map((_, el) => newYear(el).text()).get(),
+  const dateRow = newYear("h1").parent();
+  assert.equal(dateRow.nextAll("[data-month]").find("span").length, 10);
+  assert.deepEqual(dateRow.nextAll(":not([data-month])").find("span").map((_, el) => newYear(el).text()).get(),
     ["누가복음 2장 11절", "마태복음 28장 6절", "사무엘상 7장 12절", "이사야 43장 19절"]);
   assert.equal(newYear("h1 time").attr("datetime"), "2027-01-01");
   assert.equal(home('a[href="/bulletin"] time').attr("datetime"), "2026-12-27");
@@ -233,6 +237,17 @@ test("member home puts linked news directly below the bulletin and before events
   const order = home('main a[href="/bulletin"], main a[href="/bulletin#news"], #home-agenda-title, #dashboard-birthdays-title, main a[href="/prayer"]')
     .map((_, el) => home(el).attr("id") || home(el).attr("href")).get();
   assert.deepEqual(order, ["/bulletin", "/bulletin#news", "home-agenda-title", "dashboard-birthdays-title", "/prayer"]);
+  const welcome = render({ widgets: { memberId: "demo", teams: [],
+    workShortcuts: getHomeShortcuts("welcome", getVisibleNavItems("welcome", [], true),
+      { canCheck: false, canManageExtraCounts: true }) } });
+  const shortcutNav = welcome('nav[aria-label="' + translate("ko", "navQuickLinks") + '"]');
+  assert.deepEqual(shortcutNav.find("a").map((_, el) => welcome(el).attr("href")).get(),
+    ["/new-family", "/attendance?focus=extras", "/operations/overview"]);
+  assert.equal(shortcutNav.find('a[href="/attendance?focus=extras"]').text(), translate("ko", "atExtra"));
+  assert.equal(welcome('nav[aria-label="' + translate("ko", "navQuickLinks") + '"]').length, 1);
+  assert.deepEqual(welcome('main a[href="/bulletin#news"], main a[href="/new-family"], #home-agenda-title')
+    .map((_, el) => welcome(el).attr("id") || welcome(el).attr("href")).get(),
+    ["/bulletin#news", "/new-family", "home-agenda-title"]);
   assert.equal(home("#dashboard-recent-notes").length, 0);
   assert.match(render({ notes: null })("#dashboard-recent-notes").text(), /잠시 후 다시 확인/);
   const event = { id: "one", date: "2026-12-27", title, time: "14:00" };
@@ -241,6 +256,24 @@ test("member home puts linked news directly below the bulletin and before events
   assert.equal(short("#home-events small").text(), "오후 2시");
   assert.equal(short('#home-agenda-title button, #dashboard-recent-notes button:not([data-profile-name][aria-haspopup=dialog]), button[aria-controls="home-events"]').length, 0);
   assert.equal(short('a[href="/calendar"]').length, 1);
+  const dayLink = short("#home-events li > a");
+  assert.equal(dayLink.attr("href"), "/calendar?date=2026-12-27#calendar-selected-date");
+  assert.equal(dayLink.find("time").attr("datetime"), event.date);
+  assert.match(dayLink.text(), /캘린더에서 이 날짜의 일정 보기/);
+  assert.equal(dayLink.find("small").text(), "오후 2시");
+  assert.equal(dayLink.find("a,button").length, 0);
+  const room = { ko: "소그룹실", en: "Small group room" };
+  const nextYear = { ...event, id: "private-id", date: "2027-01-03", location: room };
+  const agenda = render({ events: [nextYear, { ...nextYear, id: "other", time: "", allDay: true }] });
+  assert.deepEqual(agenda("#home-events a").map((_, el) => agenda(el).attr("href")).get(),
+    Array(2).fill("/calendar?date=2027-01-03#calendar-selected-date"));
+  assert.deepEqual(agenda("#home-events small").map((_, el) => agenda(el).text()).get(), ["오후 2시 · 소그룹실", "종일 · 소그룹실"]);
+  for (const events of [[], null]) {
+    const blank = render({ events });
+    assert.equal(blank("#home-events a").length, 0);
+    assert.equal(blank('a[href="/calendar"]').length, 1);
+    assert.match(blank("main").text(), events ? /다가오는 일정이 없습니다/ : /잠시 후 다시 확인/);
+  }
   assert.equal(short('time[aria-current="date"]').length, 0);
   const current = render({
     today: event.date, events: [event, { ...event, id: "tomorrow", date: "2026-12-28" }],
@@ -276,12 +309,15 @@ test("member home puts linked news directly below the bulletin and before events
   assert.equal(render({ notes })("#dashboard-recent-notes-title").text(), "Community notes");
   const en = render({ announcements: [{ id: "a", title, theme:"trip", status: "today", deadline: "2026-12-25" }] });
   assert.equal(render({ events: [event] })("#home-events small").text(), "2 PM");
+  const venue = render({ events: [{ ...nextYear, time: "" }] });
+  assert.equal(venue("#home-events small").text(), "Small group room");
+  assert.match(venue("#home-events a").text(), /View this day in the calendar/);
   const nextMonth = render({ today: "2027-01-27", events: [event],
     birthdays: { month: 12, members: [{ name: "Fixture", day: 27 }] } });
   assert.equal(nextMonth('time[aria-current="date"]').length, 0);
   assert.match(render({ today: event.date, events: [event] })("#home-events time").text(), /Today/);
   assert.deepEqual(dateParts(en), ["12.25", "Dec 25", "Friday"]);
-  assert.equal(en("h1 time").attr("aria-label"), "Friday, December 25, 2026");
+  assert.equal(en("h1 time .visually-hidden").text(), "Friday, December 25, 2026");
   assert.equal(en('a[href^="/bulletin#news?"] time').text(), "Due today");
   assert.equal(en('a[href="/bulletin"] h2').text(), "Light");
   const empty = render({ edition: null, editionState: "empty", announcements: [] });
@@ -480,7 +516,10 @@ test("the existing content editors invalidate the shared home after writes", () 
     assert.match(body, /revalidateAppData\(\)/, action);
   }
   const bulletin = read("../src/app/bulletin/actions.ts");
-  assert.match(bulletin, /updateTag\(bulletinEditionTag\);\s*revalidatePath\("\/"\)/);
+  assert.match(bulletin, /revalidatePublicBulletin\(\);\s*revalidatePath\("\/"\)/);
+  const invalidation = read("../src/lib/supabase/revalidate-public-bulletin.ts");
+  assert.match(invalidation, /updateTag\(bulletinEditionTag\)/);
+  assert.match(invalidation, /revalidatePath\(publicBulletinPath\)/);
 });
 
 test("the birthday section shows only names and month-day dates in both languages", () => {
@@ -547,6 +586,8 @@ test("community check-in is separate from the disclosure and has no action once 
     ["/community?kind=group", "/community?kind=prayer", "/calendar", "/links"]);
   assert.match(open(".mx-agenda").text(), /기도회.*오후 7시 30분.*본당/);
   assert.equal(open(".mx-agenda li").length, 3);
+  assert.deepEqual(open(".mx-agenda li > a").map((_, el) => open(el).attr("href")).get(),
+    ["2026-12-30", "2027-01-01", "2027-01-02"].map(date => "/calendar?date=" + date + "#calendar-selected-date"));
   assert.equal(open(".mx-agenda").next(".p2-community-resources").length, 1);
   state = "confirmed";
   locale = "en";

@@ -31,6 +31,18 @@ test("sermon library highlights the newest service once and keeps draft and read
   assert.equal(list[0].id, "one");
 });
 
+test("earlier sermons and search expose one localized date alongside the compact display", () => {
+  for (const locale of ["ko", "en"]) {
+    const render = library(locale);
+    for (const $ of [render(), render({ query: "12.13" })]) {
+      const date = $('li time[datetime="2026-12-13"]');
+      assert.equal(date.attr("aria-label"), undefined);
+      assert.deepEqual(date.children('[aria-hidden="true"]').map((_, el) => $(el).text()).get(), ["12.13", "2026"]);
+      assert.equal(date.children(".visually-hidden").text(), locale === "ko" ? "2026년 12월 13일" : "December 13, 2026");
+    }
+  }
+});
+
 test("registered preacher lookups preserve the credit and never nest a second button or link guest credits", () => {
   const $ = library("ko")({ list: [...list, { ...list[0], id: "external", preacher: "김예시 목사 (외부 초청)" }] });
   assert.equal($("[data-profile-name]").length, 1);

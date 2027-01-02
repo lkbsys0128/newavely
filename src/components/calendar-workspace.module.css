@@ -232,6 +232,15 @@
   line-height: 1.3;
 }
 
+.dayAgenda h3:target {
+  scroll-margin-block-start: 80px;
+}
+
+.dayAgenda h3:focus-visible {
+  outline: 2px solid var(--interaction-border);
+  outline-offset: 2px;
+}
+
 .dayAgenda h3 time {
   display: flex;
   flex-wrap: wrap;
@@ -414,15 +423,41 @@ summary.eventHeading:hover {
   border-top: 1px solid var(--line);
 }
 
+.agendaDay .dayLink {
+  display: grid;
+  min-height: 52px;
+  padding: 4px 2px;
+  place-items: center;
+  border-radius: var(--radius-control);
+  color: var(--interaction-ink);
+  text-decoration: none;
+}
+
+.agendaDay .dayLink:hover {
+  background: var(--interaction-hover);
+}
+
+.agendaDay .dayLink:active {
+  background: var(--interaction-selected);
+}
+
+.agendaDay .dayLink:focus-visible {
+  outline: 2px solid var(--interaction-border);
+  outline-offset: 2px;
+}
+
 .agendaDay time {
   display: grid;
-  gap: 1px;
-  padding-top: 8px;
+  justify-items: center;
+  gap: 4px;
   font-variant-numeric: tabular-nums;
 }
 
 .agendaDay time strong {
   font-size: 1.25rem;
+  text-decoration: underline;
+  text-underline-offset: .14em;
+  text-decoration-thickness: 1px;
 }
 
 .editor {
@@ -455,5 +490,16 @@ summary.eventHeading:hover {
 
   .markers {
     bottom: 5px;
+  }
+}
+
+@media (max-width: 600px) {
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .event {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: 8px;
+  }
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .event > div:last-child:not(.eventHeading) {
+    justify-self: end;
+    flex-wrap: wrap;
   }
 }

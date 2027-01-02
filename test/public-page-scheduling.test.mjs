@@ -40,10 +40,18 @@ test("anonymous and unlinked viewers use only latest public content, without his
   for (const identity of [{ user: false }, { member: false }]) for (const route of ["bulletin", "prayer"]) {
     const fixture = publicPageFixture(identity);
     const result = await fixture.render(route, { date: "2026-11-29", id: "older", page: "5", new: "1", edit: "1" });
+    if (route === "bulletin" && identity.user === false) {
+      assert.equal(result.publicReader.date, publishedBulletin.event_date);
+      assert.equal(result.publicReader.title, publishedBulletin.title);
+      for (const key of ["history", "canEdit", "access", "syncDate", "reviewDate"])
+        assert.equal(Object.hasOwn(result.publicReader, key), false);
+      assert.ok(!fixture.calls.some(call => ["auth", "get_bulletin_history", "member"].includes(call.name)));
+      continue;
+    }
     assert.equal(result.error, "");
     assert.equal(result.canEdit, false);
     assert.equal(result.history.length, 0);
-    assert.equal(result.bulletin ?? result.meeting, route === "bulletin" ? publishedBulletin : latestMeeting);
+    assert.deepEqual({ ...(result.bulletin ?? result.meeting) }, route === "bulletin" ? publishedBulletin : latestMeeting);
     assert.ok(!fixture.calls.some(call => ["get_bulletin_history", "history", "selected"].includes(call.name)));
     if (identity.user === false) assert.ok(!fixture.calls.some(call => call.name === "member"));
     if (route === "prayer") {
@@ -79,11 +87,10 @@ test("bulletin independent reads overlap but history waits for verified admin me
 test("bulletin link failures stay isolated and image signing waits for the selected bulletin", async () => {
   for (const failure of [async () => ({ data: null, error: new Error("links unavailable") }), async () => { throw new Error("network"); }]) {
     const fixture = publicPageFixture({ user: false, overrides: { get_public_important_links: failure } });
-    const result = await fixture.render("bulletin");
-    assert.equal(result.error, "");
+    const { publicReader: result } = await fixture.render("bulletin");
     assert.ok(result.linksError);
     assert.equal(result.links.length, 0);
-    assert.equal(result.bulletin, publishedBulletin);
+    assert.equal(result.title, publishedBulletin.title);
   }
   const selected = { ...olderBulletin, image_path: "synthetic/older.png" };
   const fixture = publicPageFixture({ role: "admin", overrides: { get_bulletin_history: async () => ({ data: [selected], error: null }) } });
@@ -237,7 +244,7 @@ test("returned database errors disable editing and do not fall back to broader d
   }
 });
 
-test("new renders read the latest publication instead of sharing an anonymous cache", async () => {
+test("the reader uses the latest publication when the public read refreshes", async () => {
   for (const route of ["bulletin", "prayer"]) {
     let data = route === "bulletin" ? publishedBulletin : latestMeeting;
     const operation = route === "bulletin" ? "get_public_bulletin" : "get_latest_prayer_meeting";
@@ -245,8 +252,8 @@ test("new renders read the latest publication instead of sharing an anonymous ca
     const first = await fixture.render(route);
     data = { ...data, event_date: "2026-12-13" };
     const second = await fixture.render(route);
-    assert.equal((first.bulletin ?? first.meeting).event_date, "2026-12-06");
-    assert.equal((second.bulletin ?? second.meeting).event_date, "2026-12-13");
+    assert.equal(first.publicReader?.date ?? first.meeting.event_date, "2026-12-06");
+    assert.equal(second.publicReader?.date ?? second.meeting.event_date, "2026-12-13");
     assert.equal(fixture.calls.filter(call => call.name === operation).length, 2);
   }
 });
@@ -264,4 +271,36 @@ test("only the selected 2027 draft gets new staff defaults, never its public sna
   assert.equal(result.bulletin.draft_content.sections[0].rows[0].title, "청년 리더 · 순장");
   assert.equal(issue.draft_content.sections[0].rows[0].title, "팀장");
   assert.doesNotMatch(JSON.stringify(result.history), /청년 리더|기존 담당자/);
+});
+test("anonymous bulletin cache discards draft fields and rejects unpublished results", async () => {
+  const candidate = { title: "Public", event_date: "2026-12-06", image_path: "", version: 3,
+    content: { sections: [], englishSermon: { title: "Translation", text: "Full translation" } },
+    published: true, draft_title: "Private", draft_content: { sections: [] } };
+  const fixture = publicPageFixture({ user: false, overrides: {
+    get_public_bulletin: () => ({ data: candidate, error: null }),
+  } });
+  const published = await fixture.render("bulletin");
+  assert.equal(published.publicReader.title, "Public");
+  assert.equal(published.publicReader.draft_content, undefined);
+  assert.equal(published.publicReader.draft_title, undefined);
+  assert.equal(published.publicReader.englishSermon, true);
+  assert.equal(published.publicReader.content.englishSermon, undefined);
+  assert.equal(candidate.content.englishSermon.text, "Full translation");
+  assert.equal(fixture.calls.some(call => call.name === "get_bulletin_history"), false);
+  candidate.published = false;
+  const denied = await fixture.render("bulletin");
+  assert.equal(denied.bulletin, null);
+  assert.ok(denied.error);
+});
+
+test("a published image still uses the legacy signer without resolving a guest session", async () => {
+  const fixture = publicPageFixture({ user: false, overrides: {
+    get_public_bulletin: async () => ({ data: { ...publishedBulletin, content: null, image_path: "synthetic/current.png" }, error: null }),
+  } });
+  const result = await fixture.render("bulletin");
+  assert.equal(result.error, "");
+  assert.equal(result.canEdit, false);
+  assert.equal(result.imageUrl, "https://example.com/synthetic-signed-image");
+  assert.ok(!fixture.calls.some(call => call.name === "auth"));
+  assert.deepEqual(fixture.calls.at(-1), { name: "signed", bucket: "bulletins", path: "synthetic/current.png", ttl: 3600 });
 });

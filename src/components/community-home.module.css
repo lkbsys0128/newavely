@@ -50,7 +50,14 @@
   margin-block-end: -4px;
 }
 
+.dateRow {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
 .home .heading h1 {
+  min-width: 0;
   display: flex;
   align-items: center;
   min-height: 44px;
@@ -62,7 +69,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.home .heading h1 > button {
+.home .heading .dateRow > button {
   position: absolute;
   inset-inline-end: 0;
 }
@@ -84,7 +91,7 @@
 }
 
 @media screen {
-  :global(html:is([data-season="christmas"], [data-season="easter"])) .home .heading {
+  :global(html:is([data-season="christmas"], [data-season="easter"], [data-season="monthly"])) .home .heading {
     .numeric { display: none; }
     .localized { display: inline; }
     h1 {
@@ -93,6 +100,8 @@
       font-weight: 400;
       line-height: 1.35;
       letter-spacing: -.015em;
+    }
+    .dateRow {
       margin: 0 88px min(2.25cqw, 12px) 0;
       anchor-name: --home-date;
       > button { color: var(--ink); }
@@ -112,7 +121,7 @@
     .settings > button span { display: none; }
     .settings > button:is(:hover, [aria-expanded="true"]) { background: var(--interaction-hover); }
     @media (max-width: 520px) {
-      h1 > button { inset-inline-end: var(--mobile-gutter); }
+      .dateRow > button { inset-inline-end: var(--mobile-gutter); }
       .settings > button { top: calc(6.8vw - 20px); }
     }
     @supports (top: anchor(--home-date center)) {
@@ -527,17 +536,11 @@
 .fullSchedule:hover { text-decoration: underline; }
 .agenda :is(.eventList, .empty) { grid-area: 2 / 1 / 3 / -1; }
 .eventList { list-style: none; margin: 0; padding: 0; }
-.eventList li {
-  display: grid;
-  grid-template-columns: 5rem minmax(0, 1fr);
-  gap: 14px;
-  align-items: center;
-  padding-block: 16px;
-  border-top: 1px solid var(--widget-line);
-}
+.eventList li { border-top: 1px solid var(--widget-line); }
 
-.eventDate, .eventText { display: grid; gap: 2px; line-height: 1.45; }
 .eventDate {
+  display: grid;
+  gap: 2px;
   justify-items: center;
   border-radius: 10px;
   padding: 6px 4px;
@@ -546,14 +549,13 @@
   font-size: var(--ui-meta-size);
   font-variant-numeric: tabular-nums;
 }
-.eventDate span, .eventText small, .empty {
+.eventDate span, .empty {
   color: var(--muted);
   font-size: var(--ui-meta-size);
 }
 .eventDate[aria-current] { background: var(--interaction-solid); color: var(--interaction-solid-ink); }
 .eventDate[aria-current] span { color: inherit; }
-.eventText { font-size: 1rem; overflow-wrap: anywhere; word-break: keep-all; }
-.eventText strong, .eventDate strong { font-weight: var(--font-weight-ui); }
+.eventDate strong { font-weight: var(--font-weight-ui); }
 .empty { margin: 0; padding-block: 16px; border-top: 1px solid var(--widget-line); }
 
 @container (max-width: 18.5rem) {
@@ -564,20 +566,14 @@
   .agenda .sectionHeading { font-size: 1rem; }
   .sectionHeading > span, .agenda .expandTitle { gap: 5px; min-height: 52px; }
   .sectionHeading svg { width: 16px; }
-  .eventList li {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 4px;
-  }
+}
+
+@container (max-width: 17rem) {
   .eventDate { display: flex; flex: 1 1 auto; align-items: baseline; gap: 4px; }
   .eventList .eventDate { padding: 0; color: var(--accent); background: transparent; }
   .eventDate:not([aria-current]) span { position: absolute; clip-path: inset(50%); }
   .eventDate[aria-current] strong { position: absolute; clip-path: inset(50%); }
   .eventDate[aria-current] span { font-weight: var(--font-weight-ui); }
-  .eventText { display: contents; font-size: var(--ui-text-size); }
-  .eventText strong { flex-basis: 100%; order: 1; }
-  .eventText small { font-size: .8125rem; }
 }
 
 .notes { padding-inline: var(--widget-inset); }
@@ -661,9 +657,20 @@
   }
 }
 
+/* At narrow widths or enlarged text, keep the same reading order in a single column. */
+@container (max-width: 19rem) {
+  .home .shortcuts { grid-auto-flow: row; padding: 0 12px; }
+  .shortcuts a { flex-direction: row; justify-content: flex-start; text-align: start; gap: 8px; }
+  .shortcuts a + a::before { inset: 0 0 auto; border: 0; border-top: 1px solid var(--line); }
+}
+
+:global(html:is([data-text-size="larger"], [data-text-size="largest"])) .home .shortcuts { grid-auto-flow: row; padding: 0 12px; }
+:global(html:is([data-text-size="larger"], [data-text-size="largest"])) .shortcuts a { flex-direction: row; justify-content: flex-start; text-align: start; gap: 8px; }
+:global(html:is([data-text-size="larger"], [data-text-size="largest"])) .shortcuts a + a::before { inset: 0 0 auto; border: 0; border-top: 1px solid var(--line); }
+
 @media (max-width: 374px) {
   .home .shortcuts:lang(en) { grid-auto-flow: row; padding: 0 12px; }
-  .shortcuts:lang(en) a { flex-direction: row; justify-content: flex-start; gap: 8px; }
+  .shortcuts:lang(en) a { flex-direction: row; justify-content: flex-start; text-align: start; gap: 8px; }
   .shortcuts:lang(en) a + a::before { inset: 0 0 auto; border: 0; border-top: 1px solid var(--line); }
   .home .heading h1 { font-size: 1.375rem; }
   .settings > button span { display: none; }
@@ -708,14 +715,20 @@
     grid-template-columns: minmax(0, 1fr) 44px;
     align-items: start;
     row-gap: 8px;
-    h1 { margin: 0; grid-column: 1; font-size: 1.625rem; }
-    h1 > button { inset-inline-end: 0; inset-block-start: 0; }
+    .dateRow { margin: 0; grid-column: 1; }
+    h1 { font-size: 1.625rem; }
+    .dateRow > button { inset-inline-end: 0; inset-block-start: 0; }
     .settings > button {
       position: static; grid-column: 1 / -1; justify-self: start;
       width: auto; margin: 0; padding: 8px 12px;
     }
     .settings > button span { display: inline; }
     .settings section { grid-column: 1 / -1; }
+  }
+  /* The seasonal banner spans both grid columns, including the help slot. */
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"]):is([data-season="christmas"], [data-season="easter"], [data-season="monthly"])) .home .heading {
+    .dateRow { margin-inline-end: 52px; }
+    h1 { font-size: 1rem; }
   }
   :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .overviewPair[data-home-pair="true"],
   :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .dates[data-pair="true"] {

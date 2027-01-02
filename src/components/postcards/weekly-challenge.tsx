@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { usePageDisclosure } from "@/lib/page-return";
 import { useEffect, useState } from "react";
 import { Check, ChevronDown, LockKeyhole, Sprout, Trash2 } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
@@ -14,6 +16,7 @@ import styles from "./daily-postcard.module.css";
 
 export type Entry = { day: string; topic: string; body: string; id: string };
 type Props = {
+  roomEnabled?: boolean;
   today: string;
   choice: Seed;
   choose: (seed: Seed) => void;
@@ -38,15 +41,15 @@ function ReadWeek(props: Props & { actor: Actor }) {
   return result.data ? <Board {...props} initial={result.data} /> : <Status {...result} />;
 }
 
-function Board({ actor, choice, choose, moment, finish, celebrate, onMark, initial, today, update, entries, remove, version }: Props & { initial: Week }) {
+function Board({ actor, roomEnabled, choice, choose, moment, finish, celebrate, onMark, initial, today, update, entries, remove, version }: Props & { initial: Week }) {
   const { locale, t } = useLanguage();
   const [week, setWeek] = useState(initial);
   useEffect(() => { if (actor) update(initial); }, [actor, initial, update]);
   const [justFinished, setJustFinished] = useState<Props["moment"]>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
-  const [archive, setArchive] = useState(false);
-  const [garden, setGarden] = useState(false);
+  const [archive, setArchive] = usePageDisclosure("archive", false);
+  const [garden, setGarden] = usePageDisclosure("garden", false);
   const days = postcardWeek(today);
   const bit = 1 << days.indexOf(today);
   const completed = !!(week.marks & bit);
@@ -105,6 +108,11 @@ function Board({ actor, choice, choose, moment, finish, celebrate, onMark, initi
       })}
     </ol>;
 
+  const room = actor && roomEnabled && completed && bit !== 1 &&
+    <Link className={styles.roomLink} prefetch={false} href="/profile?room=gifts">
+      {locale === "ko" ? "마이룸 선물 고르기" : "Choose a gift for my room"}
+    </Link>;
+
   const picker = !week.seed && <SeedPicker choice={choice} choose={choose} busy={busy} />;
   if (moment) return <section className={styles.moment} data-quick-step>
     <div aria-live="polite" aria-atomic="true">
@@ -112,6 +120,7 @@ function Board({ actor, choice, choose, moment, finish, celebrate, onMark, initi
       <p>{completed && celebrate ? justFinished === moment ? moment[2] : t("momentReturn") : moment[0]}</p>
     </div>
     {picker}
+    {room}
     {completed && calendar}
     {week.seed && <GiftBoxes quick seed={week.seed} current={week.stage} {...gifts} />}
     {completed && week.seed && <NextClue current={week.stage} seed={week.seed} />}
@@ -139,6 +148,7 @@ function Board({ actor, choice, choose, moment, finish, celebrate, onMark, initi
         onClick={toggle}>{t(completed ? "challengeUndo" : "challengeMark")}</button>
     </div>
     {error && <small role="alert">{t("challengeError")}</small>}
+    {room}
     {week.seed && <GrowthTimeline current={week.stage} seed={week.seed} gifts={gifts} />}
     <button type="button" className={styles.expand} data-garden aria-expanded={garden} onClick={() => setGarden(!garden)}>
       <Sprout size={20} aria-hidden /><span>{t("edenTitle")} · {t("edenCount").replace("{n}", String(week.garden))}<small>{t(full ? "edenEarned" : "momentGarden")}</small></span>

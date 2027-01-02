@@ -85,3 +85,20 @@
 .songDetails[open] summary svg { transform: rotate(180deg); }
 .songDetails summary:hover { background: var(--interaction-hover); }
 .songDetails summary:focus-visible { outline: 2px solid var(--interaction-border); outline-offset: 2px; }
+
+@media (max-width: 600px) {
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .songs > li {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: var(--divider-inset);
+  }
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .songs > li > small {
+    max-width: none;
+    padding-inline: 12px;
+    text-align: start;
+  }
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .songs button.download {
+    grid-area: auto;
+    justify-self: end;
+    margin-inline-end: 0;
+  }
+}

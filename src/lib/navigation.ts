@@ -103,3 +103,68 @@ export function getActiveNavHref(pathname: string, items: readonly NavItem[]) {
   }
   return bestMatch;
 }
+
+/** Rank only destinations that the existing permission-filtered navigation exposes.
+ * Work priorities are role defaults, never permission grants or tracking of visits. */
+const workflowMessages = {
+  "/worship": "wwWeeklyPrep",
+  "/operations/overview": "operationsOverview",
+  "/attendance": "attendance",
+  "/groups": "navGroupsManage",
+  "/members": "members",
+  "/new-family": "newcomers",
+  "/pastoral": "pastoralTitle",
+  "/sermons": "sermons",
+  "/prayer": "prayer",
+  "/calendar": "calendar",
+  "/community": "mxCommunity",
+  "/links": "mxLinks",
+} as const satisfies Record<string, MessageKey>;
+type WorkflowPath = keyof typeof workflowMessages;
+const workPriorities = {
+  owner: ["/worship", "/operations/overview", "/members", "/attendance", "/groups", "/new-family", "/pastoral", "/sermons"],
+  admin: ["/worship", "/operations/overview", "/members", "/attendance", "/groups", "/new-family", "/sermons", "/pastoral"],
+  leader: ["/attendance", "/groups", "/worship", "/members", "/operations/overview", "/new-family", "/pastoral", "/sermons"],
+  staff: ["/attendance", "/groups", "/members", "/worship", "/new-family", "/operations/overview", "/pastoral", "/sermons"],
+  assistant: ["/attendance", "/worship", "/new-family", "/pastoral", "/sermons", "/operations/overview"],
+  welcome: ["/new-family", "/attendance", "/worship", "/pastoral", "/sermons", "/operations/overview"],
+  member: ["/new-family", "/attendance", "/worship", "/pastoral", "/sermons"],
+} as const satisfies Record<Role, readonly WorkflowPath[]>;
+const commonShortcuts = ["/prayer", "/community", "/links"] as const;
+
+export type HomeShortcut = { destination: WorkflowPath; href: string; messageKey: MessageKey };
+
+export function getHomeShortcuts(role: Role | null, items: readonly NavItem[],
+  attendance: { canCheck: boolean; canManageExtraCounts: boolean } | null = null,
+): { items: HomeShortcut[]; prioritized: boolean } {
+  if (!role) return { items: [], prioritized: false };
+  const visible = new Set(items.map(item => item.href));
+  const work = workPriorities[role].filter(path => visible.has(path));
+  // Preserve the community reading shortcuts for members without an operational role/grant.
+  const paths = [...new Set<WorkflowPath>([...work, ...commonShortcuts])].filter(path => visible.has(path)).slice(0, 3);
+  return {
+    prioritized: work.length > 0,
+    items: paths.map(destination => {
+      if (destination === "/attendance" && attendance?.canCheck)
+        return { destination, href: "/attendance#attendance-checklist", messageKey: "viewAttendance" };
+      if (destination === "/attendance" && attendance?.canManageExtraCounts)
+        return { destination, href: "/attendance?focus=extras", messageKey: "atExtra" };
+      return { destination, href: destination, messageKey: workflowMessages[destination] };
+    }),
+  };
+}
+
+/** Keep the public quick links and their order stable; move existing work sections
+ * and links forward without duplicating them or changing breadcrumb grouping. */
+export function getRoleNavGroups(items: readonly NavItem[], role: Role | null = null) {
+  const sections = groupNavItems(items);
+  if (!role) return sections;
+  const ranks = new Map<string, number>(workPriorities[role].map((path, index) => [path, index]));
+  const rank = (item: NavItem) => ranks.get(item.href) ?? Number.MAX_SAFE_INTEGER;
+  const sectionRank = (section: (typeof sections)[number]) =>
+    section.id === "quick" ? -1 : Math.min(...section.items.map(rank));
+  return sections.sort((a, b) => sectionRank(a) - sectionRank(b)).map(section => ({
+    ...section,
+    items: section.id === "quick" ? section.items : [...section.items].sort((a, b) => rank(a) - rank(b)),
+  }));
+}

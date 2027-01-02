@@ -1,8 +1,8 @@
 "use server";
 import { readIndividualAccess } from "@/lib/supabase/individual-access";
 
-import { revalidatePath, updateTag } from "next/cache";
-import { bulletinEditionTag } from "@/lib/supabase/cached-public-read";
+import { revalidatePath } from "next/cache";
+import { revalidatePublicBulletin } from "../../lib/supabase/revalidate-public-bulletin";
 import { createClient } from "@/lib/supabase/server";
 import { bulletinBucket, bulletinImageType, bulletinMaxBytes, canManageBulletin, validBulletinDate } from "@/lib/bulletin";
 import { emptyBulletinContent, validBulletinContent } from "@/lib/bulletin-content";
@@ -24,7 +24,7 @@ export async function deleteBulletin(input: { date: string; version: number }): 
     if (error || !canManageBulletin(member)) return { ok: false, error: "forbidden" };
     const result = await supabase.rpc("delete_bulletin", { p_date: input.date, p_version: input.version });
     if (result.error) return { ok: false, error: result.error.code === "40001" ? "conflict" : result.error.code === "42501" ? "forbidden" : "failed" };
-    updateTag(bulletinEditionTag);
+    revalidatePublicBulletin();
     revalidatePath("/");
     revalidatePath("/bulletin");
     revalidatePath("/calendar");
@@ -103,7 +103,7 @@ export async function saveWebBulletin(input: { title: string; date: string; cont
     if (result.error) return { ok: false, message: result.error.code === "P0001" ? result.error.message : "저장하지 못했습니다. 연결 및 DB 설정을 확인해주세요." };
     revalidatePath("/bulletin");
     if (input.publish) {
-      updateTag(bulletinEditionTag);
+      revalidatePublicBulletin();
       revalidatePath("/");
       revalidatePath("/calendar");
     }
@@ -138,7 +138,7 @@ export async function publishBulletin(form: FormData): Promise<{ ok: boolean; me
       await supabase.storage.from(bulletinBucket).remove([path]);
       return { ok: false, message: saved.error.code === "P0001" ? saved.error.message : "주보를 저장하지 못했습니다." };
     }
-    updateTag(bulletinEditionTag);
+    revalidatePublicBulletin();
     revalidatePath("/");
     revalidatePath("/bulletin");
     revalidatePath("/calendar");

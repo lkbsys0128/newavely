@@ -17,6 +17,7 @@ import { WorshipBoard } from "../worship-board";
 import { SharedWorshipDashboard } from "../shared-worship-dashboard";
 import { worshipTaskProgress } from "@/lib/worship-progress";
 import { cueItemIds } from "@/lib/worship-cue";
+import { weeklyCueRoles } from "@/lib/worship-cue-personal";
 import { CueSheet } from "../cue/cue-sheet";
 import { emptyWorshipSong, type WorshipMusicPlan } from "@/lib/worship-music";
 import { splitWorshipFlow, worshipPartTone } from "@/lib/worship-song-flow";
@@ -192,8 +193,14 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
     const missing = params.draft==="1";
     const mine = params.mine === "host" ? ["정유진"] : params.mine === "prayer" ? ["이하람"]
       : params.mine === "guest" ? ["김은서"] : [];
+    const demo = typeof params.mine === "string" && ["host","music","slides","multi","lead","prayer","guest"].includes(params.mine) ? params.mine : "";
+    const roles = weeklyCueRoles(day, [
+      ...(demo === "host" ? [{day:current, task:"script" as const}] : []),
+      ...(["slides","multi","lead"].includes(demo) ? [{day:current, task:"adSlides" as const}] : []),
+    ], day === current && (demo === "music" || demo === "multi"));
     return <main className="main-content"><PreviewContext worship /><CueSheet canEditPrayer={week.canBulletin} key={day} myNames={mine}
-      preview={{...previewParams, ...(mine.length && {mine:params.mine!}), ...(params.assignee==="1" && {assignee:"1"})}} initial={{
+      roster={{roles,lead:demo === "lead",preferenceKey:"preview-"+(demo || "open")}}
+      preview={{...previewParams, ...(demo && {mine:demo}), ...(params.assignee==="1" && {assignee:"1"})}} initial={{
       day, current, early:false, team:scoped, time:"14:00", draft:missing,
       cueSettings: { version:0, editable:week.editor, edits:params.assignee==="1" ? {
         layout: [...cueItemIds.slice(0,3), {

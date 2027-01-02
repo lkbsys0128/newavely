@@ -2,7 +2,9 @@
 
 import { ListEmptyState } from "@/components/list-empty-state";
 import { actionNotice } from "@/lib/interface-messages";
-import { registeredNewFamilyAssignmentState } from "@/lib/new-family-assignment";
+import { useRecoverableFormAction, type RecoveryState } from "@/components/use-recoverable-form-action";
+import { useUnsavedDraftGuard } from "@/components/use-unsaved-draft-guard";
+import { newFamilyRegistrationLabel, registeredNewFamilyAssignmentState } from "@/lib/new-family-assignment";
 
 
 import { useListReturn } from "@/lib/list-return";
@@ -25,6 +27,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { ActionOptions, IconAction } from "@/components/action-tools";
 import { MemberProfilePeek } from "@/components/member-avatar";
 import { mergeCommunityCalendarEvents, type BulletinCalendarSource } from "@/lib/community-calendar";
+import { validBulletinDate } from "@/lib/bulletin";
 import { pacificCalendarToday } from "@/lib/bulletin-calendar";
 import { formatClockTime } from "@/lib/clock-time";
 import {
@@ -101,6 +104,7 @@ import type {
 } from "@/lib/types";
 import {
   defaultMemberFilters,
+  updateMemberRosterFilterState,
   filterMembers,
   findPotentialDuplicateMembers,
   isMergedPlaceholderMember,
@@ -808,12 +812,36 @@ const calendarEventTypeLabels: Record<CalendarEvent["eventType"], MessageKey> = 
   notice: "calendarNoticeKind",
 };
 
+function useCalendarSelection(today: string) {
+  const params = useSearchParams();
+  const dates = params?.getAll("date") ?? [];
+  const linkedDate = dates.length === 1 && validBulletinDate(dates[0]) ? dates[0] : today;
+  // Move keyboard focus immediately. On Back/Forward the new URL takes precedence.
+  const [pending, setPending] = useState<{ source: typeof params; date: string }>();
+  const selected = pending?.source === params ? pending.date : linkedDate;
+
+  function select(date: string) {
+    if (!validBulletinDate(date)) return;
+    setPending({ source: params, date });
+    const url = new URL(window.location.href);
+    url.searchParams.set("date", date);
+    if (url.href === window.location.href) return;
+    try {
+      window.history.replaceState(null, "", url);
+    } catch {
+      // WebKit can throttle repeated history writes. Keep the calendar usable.
+    }
+  }
+
+  return [selected, select] as const;
+}
+
 export function CalendarPageContent({
   delegated = false, user, members, groups, attendanceEvents = [], calendarEvents = [],
-  globalStats, bulletinCalendar = null, bulletinCalendarUnavailable = false, today = pacificCalendarToday(), selectedDate = today,
-}: AppDataProps & { delegated?: boolean; today?: string; selectedDate?: string }) {
+  globalStats, bulletinCalendar = null, bulletinCalendarUnavailable = false, today = pacificCalendarToday(),
+}: AppDataProps & { delegated?: boolean; today?: string }) {
   const { t, locale } = useLanguage();
-  const [selectedCalendarDateKey, setSelectedCalendarDateKey] = useState(selectedDate);
+  const [selectedCalendarDateKey, selectCalendarDate] = useCalendarSelection(today);
   const visibleMonth = calendarDate(selectedCalendarDateKey.slice(0, 7) + "-01");
   const monthYear = visibleMonth.getFullYear();
   const monthIndex = visibleMonth.getMonth();
@@ -918,11 +946,8 @@ export function CalendarPageContent({
   const nextEventDate = [...eventsByDate.keys()].find((date) => date > selectedCalendarDateKey);
 
   function moveMonth(offset: number) {
-    setSelectedCalendarDateKey((current) => {
-      const date = calendarDate(current);
-      const firstDate = calendarDateKey(new Date(date.getFullYear(), date.getMonth() + offset, 1));
-      return today.slice(0, 7) === firstDate.slice(0, 7) ? today : firstDate;
-    });
+    const firstDate = calendarDateKey(new Date(monthYear, monthIndex + offset, 1));
+    selectCalendarDate(today.slice(0, 7) === firstDate.slice(0, 7) ? today : firstDate);
   }
 
   function renderCalendarActions(item: CalendarEventItem) {
@@ -943,7 +968,7 @@ export function CalendarPageContent({
     </div>;
   }
 
-  const monthHeading = <CalendarMonthHeading month={visibleMonth} onMove={moveMonth} onToday={() => setSelectedCalendarDateKey(today)} />;
+  const monthHeading = <CalendarMonthHeading month={visibleMonth} onMove={moveMonth} onToday={() => selectCalendarDate(today)} />;
 
   return (
     <div className={calendarStyles.workspace} lang={locale}>
@@ -967,10 +992,10 @@ export function CalendarPageContent({
           <section className={calendarStyles.monthLayout} id="calendar-month" aria-label={t("viewMonth")}>
             <div className={calendarStyles.monthSheet}>
               {monthHeading}
-              <CalendarMonthDates days={calendarDays} selected={selectedCalendarDateKey} events={eventsByDate} onSelect={setSelectedCalendarDateKey} />
+              <CalendarMonthDates days={calendarDays} selected={selectedCalendarDateKey} events={eventsByDate} onSelect={selectCalendarDate} />
             </div>
             <CalendarDayAgenda dateKey={selectedCalendarDateKey} items={selectedEvents} nextDate={nextEventDate}
-              onSelect={setSelectedCalendarDateKey} renderActions={renderCalendarActions} />
+              onSelect={selectCalendarDate} renderActions={renderCalendarActions} />
           </section>
         </PageView>
         <PageView view="calendar-list" activeOnly>
@@ -1069,7 +1094,7 @@ function ManagementDialog({ children, backdrop, panel, id, labelledBy, onDismiss
   }, []);
 
   return <dialog ref={ref} className={`management-overlay ${backdrop}`} aria-labelledby={labelledBy}
-    onCancel={onDismiss} onClick={event => {
+    onCancel={event => { event.preventDefault(); onDismiss(); }} onClick={event => {
       if (event.target === event.currentTarget) onDismiss();
     }}>
     <section id={id} className={panel}>{children}</section>
@@ -1080,12 +1105,14 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
   const [memberDeleteOpen, setMemberDeleteOpen] = useState(false);
   const deleteMemberForm = useRef<HTMLFormElement>(null);
   const { restored, remember } = useListReturn<{ filters: MemberFilters; showInactive: boolean }>(user.id + ":" + user.role, "members");
-  const [filters, setFilters] = useState<MemberFilters>(restored?.filters ?? defaultMemberFilters);
+  const [rosterFilters, setRosterFilters] = useState(() => updateMemberRosterFilterState(
+    { filters: restored?.filters ?? defaultMemberFilters, showInactive: restored?.showInactive ?? false }, { filters: {} },
+  ));
+  const { filters, showInactive } = rosterFilters;
   const [createKind, setCreateKind] = useState<AccountKind>("member");
   const [editKind, setEditKind] = useState<AccountKind | null>(null);
   const [selectedMemberId, setSelectedMemberId] = useState("");
   const [memberDetailMessageMemberId, setMemberDetailMessageMemberId] = useState<string | null>(null);
-  const [showInactive, setShowInactive] = useState(restored?.showInactive ?? false);
   const [dismissedExportState, setDismissedExportState] = useState<ActionState | null>(null);
   const [createMemberState, createMemberAction, isCreatingMember] = useActionState(createMember, initialActionState);
   const [updateMemberState, updateMemberAction, isUpdatingMember] = useActionState(updateMember, initialActionState);
@@ -1140,7 +1167,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
   const otherAccounts = filteredMembers.length - peopleCount;
   const activeDetailFilterCount = [filters.groupId, filters.role, filters.status, filters.account, filters.participation ?? "all"].filter(value => value !== "all").length;
   const hasActiveFilters =
-    filters.query !== "" ||
+    showInactive || filters.query !== "" ||
     filters.groupId !== "all" ||
     filters.role !== "all" ||
     filters.status !== "all" ||
@@ -1152,7 +1179,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
   const closeSheetLinkModal = () => setDismissedExportState(exportMembersState);
 
   function updateFilters(nextFilters: Partial<MemberFilters>) {
-    setFilters((current) => ({ ...current, ...nextFilters }));
+    setRosterFilters(current => updateMemberRosterFilterState(current, { filters: nextFilters }));
   }
 
   function openMemberDetail(memberId: string) {
@@ -1287,7 +1314,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
             {!canManageRoles ? <input name="role" type="hidden" value="member" /> : null}
           </label>
           <label>
-            {t("uiStatus")}
+            {t("memberRosterStatus")}
             <select name="status" disabled={!canManageMembers}>
               <option value="active">{t("uiActive")}</option>
               <option value="new">{t("uiNewcomer")}</option>
@@ -1347,7 +1374,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
             </select>
           </label>
           <label>
-            {t("uiStatus")}
+            {t("memberRosterStatus")}
             <select value={filters.status} onChange={(event) => updateFilters({ status: event.target.value as MemberFilters["status"] })}>
               <option value="all">{t("viewMemberAll")}</option>
               {Object.entries(statusLabels).map(([status, label]) => (
@@ -1358,7 +1385,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
             </select>
           </label>
           <label>
-            {t("uiAccount")}
+            {t("memberRosterAccount")}
             <select value={filters.account} onChange={(event) => updateFilters({ account: event.target.value as MemberFilters["account"] })}>
               <option value="all">{t("viewMemberAll")}</option>
               <option value="connected">{t("uiLinked")}</option>
@@ -1375,7 +1402,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
           <button
             className="secondary-button"
             disabled={!hasActiveFilters}
-            onClick={() => setFilters(defaultMemberFilters)}
+            onClick={() => setRosterFilters(current => updateMemberRosterFilterState(current, { reset: true }))}
             type="button"
           >
             {t("uiResetFilters")}
@@ -1383,7 +1410,10 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
         </div>
         </details>
         <div className="p2-roster-actions" lang={locale}>
-          <label className="toggle-field roster-inactive-filter"><input type="checkbox" checked={showInactive} onChange={(event) => setShowInactive(event.target.checked)} />{t("memberIncludeInactive")}</label>
+          <label className="toggle-field roster-inactive-filter"><input type="checkbox" checked={showInactive} onChange={(event) => {
+            const showInactive = event.target.checked;
+            setRosterFilters(current => updateMemberRosterFilterState(current, { showInactive }));
+          }} />{t("memberIncludeInactive")}</label>
           {canManageRoles && <MemberBulkEdit members={filteredMembers} groups={groups} />}
         </div>
       </section>
@@ -1398,15 +1428,15 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
           </span></h2>
         </div>
         {emptyMessage ?? (
-          <div className="table-wrap">
+          <div className="table-wrap" data-return-scroll="members">
             <table className="member-list-table">
               <thead>
                 <tr>
                   <th>{t("uiName")}</th>
                   <th className="member-directory-group">{t("uiGroup")}</th>
                   {!isSoonjang ? <th>{t("uiRole")}</th> : null}
-                  {!isSoonjang ? <th>{t("uiStatus")}</th> : null}
-                  {!isSoonjang ? <th>{t("uiAccount")}</th> : null}
+                  {!isSoonjang ? <th>{t("memberRosterStatus")}</th> : null}
+                  {!isSoonjang ? <th>{t("memberRosterAccount")}</th> : null}
                   {!isSoonjang ? <th className="member-directory-contact">{t("uiPhone")}</th> : null}
                   <th>{t("uiDetails")}</th>
                 </tr>
@@ -1474,7 +1504,10 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
           <ManagementDialog id="member-detail" panel="panel member-detail-modal open" backdrop="member-detail-backdrop"
             labelledBy="member-detail-title" onDismiss={closeMemberDetail}>
             <div className="panel-heading">
-              <h2 id="member-detail-title">{t("uiMemberDetail")}</h2>
+              <div>
+                <h2 id="member-detail-title">{selectedMember.displayName}</h2>
+                {!isSoonjang && <p className="meta">{t("memberRosterStatus")}: {memberCategory(statusLabels[selectedMember.status], t)} · {t("memberRosterAccount")}: {selectedMember.authUserId ? t("uiLinked") : t("uiUnlinked")}</p>}
+              </div>
               <EditorCloseButton onClick={closeMemberDetail} />
             </div>
             <div className="member-detail-ministry-summary">
@@ -1543,7 +1576,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
                 {!canManageSelectedMemberRole ? <input name="role" type="hidden" value={selectedMember.role} /> : null}
               </label>
               <label>
-                {t("uiStatus")}
+                {t("memberRosterStatus")}
                 <select name="status" defaultValue={selectedMember.status} disabled={!canManageSelectedMember}>
                   <option value="active">{t("uiActive")}</option>
                   <option value="new">{t("uiNewcomer")}</option>
@@ -2222,10 +2255,15 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [], g
   const [sortBy, setSortBy] = useState<NewFamilySort>("latest");
   const [page, setPage] = useState(0);
   const [selectedApplicantId, setSelectedApplicantId] = useState<string | null>(null);
-  const [statusDraft, setStatusDraft] = useState<{ source: string; value: NewFamilyApplicant["status"] }>({ source: "", value: "new" });
+  const [statusDraft, setStatusDraft] = useState<{ source: string; value: NewFamilyApplicant["status"]; group: string; memo: string }>({ source: "", value: "new", group: "", memo: "" });
+  const [groupDraft, setGroupDraft] = useState({ source: "", value: "" });
   const [syncState, syncAction, isSyncing] = useActionState(syncNewFamilyApplicants, initialActionState);
-  const [updateState, updateAction, isUpdating] = useActionState(updateNewFamilyApplicant, initialActionState);
-  const [convertState, convertAction, isConverting] = useActionState(convertNewFamilyApplicantToMember, initialActionState);
+  const update = useRecoverableFormAction(updateNewFamilyApplicant, en);
+  const updateAction = update.action;
+  const convert = useRecoverableFormAction(convertNewFamilyApplicantToMember, en);
+  const assign = useRecoverableFormAction(assignRegisteredNewFamilyGroup, en);
+  const isUpdating = update.pending;
+  const isConverting = convert.pending;
   const normalizedQuery = query.trim().toLowerCase();
   const visibleApplicants = [...newFamilyApplicants]
     .filter((applicant) => {
@@ -2263,11 +2301,13 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [], g
   }
   const selectedApplicant = visibleApplicants.find((applicant) => applicant.id === selectedApplicantId) ?? null;
   const selectedSubmittedDate = selectedApplicant ? getNewFamilySubmittedDateLabel(selectedApplicant, locale) : "";
-  const statusDraftSource = selectedApplicant ? `${selectedApplicant.id}:${selectedApplicant.status}` : "";
-  const selectedStatusDraft = statusDraft.source === statusDraftSource ? statusDraft.value : selectedApplicant?.status ?? "new";
-  if (statusDraft.source !== statusDraftSource) {
-    setStatusDraft({ source: statusDraftSource, value: selectedStatusDraft });
-  }
+  const statusDraftSource = selectedApplicant ? JSON.stringify([selectedApplicant.id, selectedApplicant.status, selectedApplicant.expectedGroup, selectedApplicant.memo]) : "";
+  const selectedDraft = statusDraft.source === statusDraftSource ? statusDraft : {
+    source: statusDraftSource, value: selectedApplicant?.status ?? "new" as const,
+    group: selectedApplicant?.expectedGroup ?? "", memo: selectedApplicant?.memo ?? "",
+  };
+  const selectedStatusDraft = selectedDraft.value;
+  if (statusDraft.source !== statusDraftSource) setStatusDraft(selectedDraft);
   const statusCounts = newFamilyStatusOrder.reduce(
     (counts, status) => ({
       ...counts,
@@ -2300,7 +2340,24 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [], g
     groups.some((group) => normalizeNewFamilyGroupName(group.name) === normalizeNewFamilyGroupName(selectedManualExpectedGroup));
   const defaultConvertGroupId =
     groups.find((group) => normalizeNewFamilyGroupName(group.name) === normalizeNewFamilyGroupName(selectedExpectedGroup))?.id ?? "";
-  const shouldGuideToMemberCreation = selectedApplicant && selectedStatusDraft === "completed" && !selectedApplicant.convertedMemberId;
+  const shouldGuideToMemberCreation = canManageNewFamily && selectedApplicant && selectedStatusDraft === "completed" && !selectedApplicant.convertedMemberId;
+  const groupDraftSource = selectedApplicant ? `${selectedApplicant.id}:${defaultConvertGroupId}:${selectedApplicant.convertedMemberId ?? ""}:${selectedApplicant.registeredMember?.groupId ?? ""}` : "";
+  const chosenGroup = groupDraft.source === groupDraftSource ? groupDraft.value : defaultConvertGroupId;
+  if (groupDraft.source !== groupDraftSource) setGroupDraft({ source: groupDraftSource, value: chosenGroup });
+  const chooseGroup = (value: string) => setGroupDraft({ source: groupDraftSource, value });
+  const editingDirty = Boolean(selectedApplicant && (selectedDraft.value !== selectedApplicant.status ||
+    selectedDraft.group !== selectedApplicant.expectedGroup || selectedDraft.memo !== selectedApplicant.memo ||
+    ((!selectedApplicant.convertedMemberId || registeredNewFamilyAssignmentState(selectedApplicant) === "eligible") && chosenGroup !== defaultConvertGroupId)));
+  const writing = isUpdating || isConverting || assign.pending;
+  useUnsavedDraftGuard(editingDirty || writing, t("uiLeave"));
+  function closeApplicant() {
+    if (writing) return;
+    if (editingDirty && !window.confirm(t("uiLeave"))) return;
+    update.clearFeedback();
+    convert.clearFeedback();
+    assign.clearFeedback();
+    setSelectedApplicantId(null);
+  }
 
   if (!canReadNewFamily) {
     return (
@@ -2431,7 +2488,7 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [], g
         <ArrowLeftRight size={16} aria-hidden="true" />
         {t("newFamilyStageHint")}
       </div>
-      <section ref={stages} className="panel new-family-stage-panel" aria-label={t("newFamilyStage")}
+      <section ref={stages} data-return-scroll="family-stages" className="panel new-family-stage-panel" aria-label={t("newFamilyStage")}
         aria-describedby="new-family-stage-hint" data-no-tab-swipe lang={locale}>
         <button
           data-stage="all"
@@ -2506,6 +2563,7 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [], g
                         <div className="member-name-cell">
                           <strong title={applicant.name}>{applicant.name}</strong>
                           {shortDate || group ? <small className="new-family-mobile-meta">{[shortDate, group].filter(Boolean).join(" · ")}</small> : null}
+                          {(applicant.status === "completed" || applicant.convertedMemberId) ? <small className="new-family-registration-note">{t(newFamilyRegistrationLabel(applicant))}</small> : null}
                         </div>
                       </td>
                       <td className="new-family-status-cell">
@@ -2539,26 +2597,27 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [], g
       </PageViews>
       {selectedApplicant ? (
         <ManagementDialog backdrop="confirm-modal-backdrop" panel="confirm-modal new-family-management-modal"
-          labelledBy="new-family-modal-title" onDismiss={() => setSelectedApplicantId(null)}>
+          labelledBy="new-family-modal-title" onDismiss={closeApplicant}>
           <div className="panel-heading">
             <div>
               <p className="eyebrow">{t("newFamilyManagement")}</p>
               <h2 id="new-family-modal-title">{selectedApplicant.name}</h2>
+              <p className="meta">{t(newFamilyStatusLabels[selectedApplicant.status])} · {t(newFamilyRegistrationLabel(selectedApplicant))}</p>
               {selectedSubmittedDate ? <p className="meta">{selectedSubmittedDate}</p> : null}
             </div>
-            <EditorCloseButton onClick={() => setSelectedApplicantId(null)} />
+            <EditorCloseButton onClick={closeApplicant} disabled={writing} />
           </div>
 
           <NewFamilyApplicantDetails applicant={selectedApplicant} expectedGroup={selectedExpectedGroup} />
 
-          <EditableForm busy={isUpdating} action={updateAction} className="new-family-side-form" key={`update-${selectedApplicant.id}`}>
+          <EditableForm busy={writing} action={updateAction} onSubmit={update.onSubmit} canEdit={canManageNewFamily} className="new-family-side-form" key={`update-${selectedApplicant.id}`}>
             <input name="id" type="hidden" value={selectedApplicant.id} />
             <label>
               {t("newFamilyStatus")}
               <select
                 name="status"
                 value={selectedStatusDraft}
-                onChange={(event) => setStatusDraft({ source: statusDraftSource, value: event.target.value as NewFamilyApplicant["status"] })}
+                onChange={(event) => setStatusDraft({ ...selectedDraft, value: event.target.value as NewFamilyApplicant["status"] })}
               >
                 {newFamilyStatusOrder.map((status) => (
                   <option key={status} value={status}>
@@ -2569,7 +2628,7 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [], g
             </label>
             <label>
               {t("newFamilyGroup")}
-              <select name="expectedGroup" defaultValue={selectedApplicant.expectedGroup}>
+              <select name="expectedGroup" value={selectedDraft.group} onChange={event => setStatusDraft({ ...selectedDraft, group: event.target.value })}>
                 <option value="">
                   {selectedExpectedGroup ? `${en ? "From sheet" : "시트 값 사용"} (${selectedExpectedGroup})` : (en ? "Not provided" : "미입력")}
                 </option>
@@ -2585,18 +2644,19 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [], g
             </label>
             <label>
               {t("newFamilyNote")}
-              <textarea name="memo" defaultValue={selectedApplicant.memo} placeholder={en ? "Contact and graduation notes" : "연락/수료 진행 메모"} rows={4} />
+              <textarea name="memo" value={selectedDraft.memo} onChange={event => setStatusDraft({ ...selectedDraft, memo: event.target.value })} placeholder={en ? "Contact and graduation notes" : "연락/수료 진행 메모"} rows={4} />
             </label>
             {shouldGuideToMemberCreation ? (
-              <div className="inline-help-panel success">
+              <div className="inline-help-panel">
                 <strong>{en ? "Add to the member roster to complete registration" : "수료/등록은 멤버 로스터 등록으로 완료됩니다"}</strong>
                 <span>{en ? "Check the details below. Adding this person to the roster also marks them as registered." : "아래 정보를 확인하고 멤버로 등록하면 새가족 상태도 자동으로 수료/등록 처리됩니다."}</span>
               </div>
             ) : null}
-            <button className="secondary-button" type="submit" disabled={isUpdating || Boolean(shouldGuideToMemberCreation)}>
-              {shouldGuideToMemberCreation ? (en ? "Register below" : "아래에서 멤버로 등록") : (en ? "Save status" : "상태 저장")}
-            </button>
+            {canManageNewFamily && <button className="secondary-button" type="submit" disabled={isUpdating || Boolean(shouldGuideToMemberCreation)}>
+              {isUpdating ? t("uiSaving") : shouldGuideToMemberCreation ? (en ? "Register below" : "아래에서 멤버로 등록") : (en ? "Save status" : "상태 저장")}
+            </button>}
           </EditableForm>
+          <NewFamilyRecoveryMessage state={update.state} subject={selectedApplicant.id} pending={isUpdating} en={en}/>
 
           {selectedApplicant.convertedMemberId ? (
             <RegisteredNewFamilyAssignment
@@ -2604,12 +2664,12 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [], g
               applicant={selectedApplicant}
               groups={groups}
               canAssign={canManageNewFamily && hasPermission(user.role, "members:write") && user.role !== "staff"}
-              defaultGroupId={defaultConvertGroupId}
+              chosenGroup={chosenGroup} chooseGroup={chooseGroup} recovery={assign} writing={writing}
               en={en}
             />
-          ) : (
+          ) : canManageNewFamily ? (
           <form
-            action={convertAction}
+            action={convert.action} onSubmit={convert.onSubmit}
             className={`new-family-side-form new-family-conversion-form ${shouldGuideToMemberCreation ? "is-suggested" : ""}`}
             key={`convert-${selectedApplicant.id}-${defaultConvertGroupId}`}
           >
@@ -2622,7 +2682,7 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [], g
             </div>
             <label>
               {en ? "Assign to group" : "등록할 순"}
-              <select name="groupId" defaultValue={defaultConvertGroupId}>
+              <select name="groupId" value={chosenGroup} disabled={writing} onChange={event => chooseGroup(event.target.value)}>
                 <option value="">{en ? "Unassigned" : "미배정"}</option>
                 {groups.map((group) => (
                   <option key={group.id} value={group.id}>
@@ -2632,11 +2692,12 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [], g
               </select>
             </label>
             <p className="meta">{en ? "Members become active when they are first assigned to a group." : "등록할 순을 선택하면 활동 상태로 등록됩니다. 미배정으로 등록하면 첫 순 배정 때 활동으로 전환됩니다."}</p>
-            <button className="primary-button" type="submit" disabled={isConverting}>
-              {en ? "Register member" : "멤버로 등록"}
+            <button className="primary-button" type="submit" disabled={writing}>
+              {isConverting ? t("uiSaving") : en ? "Register member" : "멤버로 등록"}
             </button>
           </form>
-          )}
+          ) : null}
+          <NewFamilyRecoveryMessage state={convert.state} subject={selectedApplicant.id} pending={isConverting} en={en}/>
 
           {Object.entries(selectedApplicant.sourceData).filter(([, value]) => String(value ?? "").trim()).length > 0 ? (
             <details className="new-family-raw">
@@ -2655,40 +2716,43 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [], g
           ) : null}
         </ManagementDialog>
       ) : null}
-      <ActionMessage state={updateState} />
-      <ActionMessage state={convertState} />
+      {!selectedApplicant && update.state.ok && <ActionMessage state={update.state}/>}
+      {!selectedApplicant && convert.state.ok && <ActionMessage state={convert.state}/>}
     </>
   );
 }
 
-function RegisteredNewFamilyAssignment({ applicant, groups, canAssign, defaultGroupId, en }: {
+function RegisteredNewFamilyAssignment({ applicant, groups, canAssign, chosenGroup, chooseGroup, recovery, writing, en }: {
   applicant: NewFamilyApplicant;
   groups: Pick<Group, "id" | "name">[];
   canAssign: boolean;
-  defaultGroupId: string;
+  chosenGroup: string;
+  chooseGroup: (id: string) => void;
+  recovery: ReturnType<typeof useRecoverableFormAction>;
+  writing: boolean;
   en: boolean;
 }) {
-  const [state, assignAction, isAssigning] = useActionState(assignRegisteredNewFamilyGroup, initialActionState);
+  const isAssigning = recovery.pending;
   const assignment = registeredNewFamilyAssignmentState(applicant);
   const assignedGroup = groups.find(group => group.id === applicant.registeredMember?.groupId);
   return (
-    <form action={assignAction} className="new-family-side-form new-family-conversion-form">
+    <form action={recovery.action} onSubmit={recovery.onSubmit} className="new-family-side-form new-family-conversion-form">
       <div className="conversion-preview">
-        <strong>{en ? "Member registered" : "멤버 등록 완료"}</strong>
-        <span>{!canAssign
-          ? (en ? "A roster manager can assign a group." : "멤버 관리 권한이 있는 담당자가 순을 배정할 수 있습니다.")
-          : assignment === "assigned"
-            ? (assignedGroup?.name ?? (en ? "Already assigned to a group" : "이미 순 배정됨"))
-            : assignment === "eligible"
+        <strong>{en ? "Member linked" : "멤버 연결됨"}</strong>
+        <span>{assignment === "assigned"
+          ? (assignedGroup ? (en ? `Assigned: ${assignedGroup.name}` : `배정된 순: ${assignedGroup.name}`) : (en ? "Already assigned to a group" : "이미 순 배정됨"))
+          : assignment === "eligible"
+            ? (canAssign
               ? (en ? "Assign a group to the existing member without registering again." : "다시 등록할 필요 없이 기존 멤버에 순을 배정할 수 있습니다.")
-              : (en ? "Check the linked member in the roster." : "연결된 멤버 정보를 멤버 관리에서 확인해주세요.")}</span>
+              : (en ? "A roster manager can assign a group." : "멤버 관리 권한이 있는 담당자가 순을 배정할 수 있습니다."))
+            : (en ? "Ask a roster manager to check the linked member." : "멤버 관리 담당자에게 연결 정보를 확인해주세요.")}</span>
       </div>
       {canAssign && assignment === "eligible" ? (
         <>
           <input name="id" type="hidden" value={applicant.id} />
           <label>
             {en ? "Choose group" : "배정할 순"}
-            <select name="groupId" required defaultValue={defaultGroupId}>
+            <select name="groupId" required value={chosenGroup} disabled={writing} onChange={event => chooseGroup(event.target.value)}>
               <option value="">{en ? "Select group" : "순 선택"}</option>
               {groups.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}
             </select>
@@ -2696,14 +2760,24 @@ function RegisteredNewFamilyAssignment({ applicant, groups, canAssign, defaultGr
           {applicant.registeredMember?.status === "new" ? (
             <p className="meta">{en ? "The first group assignment activates this member." : "첫 순 배정 시 활동 상태로 전환됩니다."}</p>
           ) : null}
-          <button className="primary-button" type="submit" disabled={isAssigning || groups.length === 0}>
-            {en ? "Assign group" : "순 배정"}
+          <button className="primary-button" type="submit" disabled={writing || groups.length === 0}>
+            {isAssigning ? (en ? "Saving…" : "저장 중…") : en ? "Assign group" : "순 배정"}
           </button>
         </>
       ) : null}
-      <ActionMessage state={state} />
+      <NewFamilyRecoveryMessage state={recovery.state} subject={applicant.id} pending={isAssigning} en={en}/>
     </form>
   );
+}
+
+function NewFamilyRecoveryMessage({state, subject, pending, en}: {state: RecoveryState; subject: string; pending: boolean; en: boolean}) {
+  const {t} = useLanguage();
+  if (pending) return <p className="meta" role="status">{t("uiSaving")}</p>;
+  if (state.subject !== subject || !state.message) return null;
+  return <div className={`action-message ${state.ok ? "success" : "error"}`} role={state.ok ? "status" : "alert"}>
+    {actionNotice(state.message, t)}
+    {!state.ok && <p>{en ? "Your inputs stay here. Check the roster before repeating a registration or assignment if the result is uncertain." : "입력은 이 화면에 유지됩니다. 등록·배정 결과가 불확실하면 다시 시도하기 전에 명단을 확인해 주세요."}</p>}
+  </div>;
 }
 
 function NewFamilyBreakdownCard({
@@ -2780,7 +2854,8 @@ export function AttendanceManager({
   const searchParams = useSearchParams();
   const explicitAttendanceEventId = searchParams.get("eventId");
   const router = useRouter();
-  const [attendanceActionError, setAttendanceActionError] = useState("");
+  const [attendanceActionError, setAttendanceActionError] = useState<Record<string, string>>({});
+  const [attendanceSaved, setAttendanceSaved] = useState(false);
   const [isRefreshingRoster, startRosterRefresh] = useTransition();
   const requestedAttendanceGroupId = searchParams.get("groupId");
   const attendanceVisibleGroups = getAttendanceVisibleGroups(groups);
@@ -3208,9 +3283,13 @@ export function AttendanceManager({
   function saveAttendance(member: Member, events: AttendanceEvent[], nextPresent: boolean, save: () => Promise<void>, preserveReason = true) {
     // Keep the lock until React commits the refreshed server props, not merely the HTTP response.
     if (attendanceLocks.current.has(member.id) || isRefreshingRoster) return;
+    if (navigator.onLine === false) {
+      setAttendanceActionError(errors => ({...errors, [member.id]: `${member.displayName}: ${locale === "en" ? "Offline. Reconnect and mark attendance again." : "연결이 끊겼습니다. 연결 후 다시 체크해 주세요."}`}));
+      return;
+    }
     attendanceLocks.current.add(member.id);
     setPendingAttendanceMembers(new Set(attendanceLocks.current));
-    setAttendanceActionError("");
+    setAttendanceActionError(errors => { const next = {...errors}; delete next[member.id]; return next; });
     startTransition(async () => {
       setLocalMembers((current) => current.map((item) => item.id !== member.id ? item : {
         ...item,
@@ -3221,13 +3300,14 @@ export function AttendanceManager({
       }));
       try {
         await save();
+        setAttendanceSaved(true);
       } catch {
         startTransition(() => {
           setLocalMembers((current) => restoreAttendanceEvents(current, member, events.map((event) => event.id), attendanceEventId));
           // Reconcile even when a write succeeded but a later audit/revalidation failed.
           router.refresh();
         });
-        setAttendanceActionError(`${member.displayName}: ${t("atCheckFailed")}`);
+        setAttendanceActionError(errors => ({...errors, [member.id]: `${member.displayName}: ${t("atCheckFailed")}`}));
       }
     });
   }
@@ -3301,7 +3381,11 @@ export function AttendanceManager({
           <Plus size={16} aria-hidden />{t("viewAddEvent")}
         </a>}
       </header>
-      {attendanceActionError ? <p role="alert" className="attendance-action-error">{attendanceActionError}</p> : null}
+      {Object.keys(attendanceActionError).length > 0 && <div className="attendance-action-error" role="alert">
+        {Object.entries(attendanceActionError).map(([id, message]) => <p key={id}>{message}</p>)}
+      </div>}
+      <div role="status" className="meta">{pendingAttendanceMembers.size > 0 ? t("uiSaving")
+        : attendanceSaved && !Object.keys(attendanceActionError).length ? t("uiSaved") : ""}</div>
       <PageViews defaultView="attendance-checklist" views={[
         { id: "attendance-checklist", label: "viewAttendance" },
         ...(canManageAttendance ? [{ id: "attendance-members", label: "atByMember" as const }] : []),

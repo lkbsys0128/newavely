@@ -58,9 +58,9 @@ export function ScriptWriter({week,previous,preview,sample,busy,setBusy,stale,di
       onOverwrite({...week,tasks:{...week.tasks,script},versions:[script,...history]},generated.issues);
       return;
     }
+    if (navigator.onLine === false) {setMessage("mcWriteOffline");return;}
     running.current=true;
     setBusy(true);
-    setStyleWeeks(0);
     setMessage("mcWriting");
     try {
       const revision=week.tasks.script?.revision ?? 0;
@@ -84,7 +84,10 @@ export function ScriptWriter({week,previous,preview,sample,busy,setBusy,stale,di
       setMessage(undefined);
       if (!confirmed || previous || generated.issues.length || generated.styleWeeks) setProposal({week:generated.week,text:generated.text,host:generated.host,issues:generated.issues,styleWeeks:generated.styleWeeks});
       else apply(generated.week,generated.text,generated.host);
-    } catch {setMessage("mcAiFailed");}
+    } catch {
+      // An overwrite may have reached the server even if its response did not.
+      setMessage(overwrite ? "uiSaveUnconfirmed" : "mcWriteUnverified");
+    }
     finally {running.current=false;setBusy(false);}
   }
 
@@ -112,7 +115,8 @@ export function ScriptWriter({week,previous,preview,sample,busy,setBusy,stale,di
     </details>}
     {preview && <small>{t("mcRegeneratePreview")}</small>}
     <AiSkillGuide kind="host"/>
-    {message && message!=="mcWriting" && <p role="alert" className={css.feedback}>{t(message)}</p>}
+    {message && <p role={message === "mcWriting" || message === "syncNoChanges" ? "status" : "alert"}
+      className={css.feedback}>{t(message)}</p>}
     {proposal && <dialog ref={modal} aria-label={t("mcNewScript")}
       className={css.rewriteDialog+" "+css.scriptProposalDialog}
       onClose={()=>setProposal(undefined)}>

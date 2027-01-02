@@ -98,7 +98,7 @@ export function AttachOriginals({ sermon, disabled, onStored }: {
     } catch { setMessage("pdfOriginalError"); }
     finally { setBusy(false); }
   }
-  return <details className={styles.pdfReview} onToggle={async event => {
+  return <details data-skip-return className={styles.pdfReview} onToggle={async event => {
     if (!event.currentTarget.open || busy || stored) return;
     setMessage(undefined); setBusy(true);
     try { setStored(await existingOriginals(sermon)); }

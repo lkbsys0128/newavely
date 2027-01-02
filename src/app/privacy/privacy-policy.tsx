@@ -78,11 +78,12 @@ export function PrivacyPolicy() {
     timeZone: "UTC",
   }).format(new Date(effectiveDate));
 
+  const [title, suffix] = t("privacyTitle").split(/(?=처리방침$)/);
   return (
     <main className="main-content" lang={locale}>
       <article ref={article} className={styles.policy} aria-labelledby="privacy-title">
         <header className={styles.header}>
-          <h1 id="privacy-title">{t("privacyTitle")}<TitleHelp /></h1>
+          <h1 id="privacy-title"><span>{title}{suffix && <><wbr />{suffix}</>}</span><TitleHelp /></h1>
           <dl className={styles.metadata}>
             <div><dt>{t("privacyOperator")}</dt><dd>{t("privacyOperatorName")}</dd></div>
             <div><dt>{t("privacyContact")}</dt><dd><a href={`mailto:${contactEmail}`}>{contactEmail}</a></dd></div>

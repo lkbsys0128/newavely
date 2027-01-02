@@ -194,3 +194,19 @@
 @media (max-width: 460px) {
   .originalAction, .originalAction button { width: 100%; }
 }
+
+:global(html:is([data-text-size="larger"], [data-text-size="largest"])) .library .entry {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+:global(html:is([data-text-size="larger"], [data-text-size="largest"])) .entry time {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+:global(html:is([data-text-size="larger"], [data-text-size="largest"])) .entry .editSermon { grid-area: 1 / 2; }
+:global(html:is([data-text-size="larger"], [data-text-size="largest"])) .entry :is(.details, .libraryFiles, .noOriginals) {
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}

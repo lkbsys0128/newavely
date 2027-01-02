@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { PreviewContext } from "@/components/preview-context";
 import { useLanguage } from "@/components/language-provider";
-import { render } from "../../announcements/studio-render";
+import { useVideoSlides } from "../../announcements/video-slides";
 import type { Slide } from "../../announcements/slide-design";
 import ui from "../../announcements/announcement-ui.module.css";
 import css from "../../announcements/slide-output.module.css";
@@ -31,12 +31,16 @@ export function VideoDemo() {
   const [result, setResult] = useState<Result>();
   const [metadata, setMetadata] = useState<Metadata>();
   const [error, setError] = useState("");
+  const video = useVideoSlides({ slides, sanctuary: false, codes: qr }, "demo", progress !== null, () => {
+    setResult(undefined); setMetadata(undefined); setError("");
+    if (objectUrl.current) { URL.revokeObjectURL(objectUrl.current); objectUrl.current = null; }
+  });
   useEffect(() => () => {
     active.current?.abort();
     if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
   }, []);
   async function generate() {
-    if (active.current) return;
+    if (active.current || !video.ready) return;
     const controller = new AbortController();
     active.current = controller;
     setProgress(0); setError(""); setResult(undefined); setMetadata(undefined);
@@ -46,10 +50,10 @@ export function VideoDemo() {
     try {
       const { makePreServiceVideo } = await import("../../announcements/pre-service-video");
       const file = await makePreServiceVideo({
-        count: slides.length, signal: controller.signal, progress: setProgress,
+        ...video.options, signal: controller.signal, progress: setProgress,
         drawSlide: async (canvas, i) => {
           renderCount++;
-          const ok = await render(canvas, slides[i], false, qr.current?.querySelector<SVGSVGElement>("svg"));
+          const ok = await video.options.drawSlide(canvas, i);
           if (!ok) throw Error("Preview slide " + (i + 1) + " failed layout");
           return true;
         },
@@ -71,9 +75,10 @@ export function VideoDemo() {
       <h1 id="video-demo-title">{ko ? "예배 전 영상 · Preview 검증" : "Pre-service video · Preview test"}</h1>
       <p>{ko ? "개인정보 없는 예시 광고 6장입니다. 실제 HD 렌더러와 인코더를 사용하며 DB 저장은 하지 않습니다."
         : "Six synthetic announcements. Uses the actual HD renderer and encoder without database writes."}</p>
-      <div hidden ref={qr}><QRCodeSVG value="https://example.com/preview" size={320} level="M" marginSize={4}/></div>
+      <div hidden ref={qr}><span data-qr="1"><QRCodeSVG value="https://example.com/preview" size={320} level="M" marginSize={4}/></span></div>
+      {video.editor}
       <div className={css.actions}>
-        <button type="button" className={ui.action} disabled={progress !== null} onClick={generate}>
+        <button type="button" className={ui.action} disabled={progress !== null || !video.ready} onClick={generate}>
           {ko ? "10분 MP4 생성" : "Generate 10-minute MP4"}
         </button>
         {progress !== null && <button type="button" className={ui.compactAction} onClick={() => active.current?.abort()}>

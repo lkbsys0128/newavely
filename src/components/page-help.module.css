@@ -6,7 +6,7 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-:global(.editorial-shell) h1 > button.inline {
+:global(.editorial-shell) :is(h1 > button, h1 + button).inline {
   display: inline-grid;
   place-items: center;
   flex: none;
@@ -41,12 +41,12 @@
   }
   :global(.self-profile-identity) h1 > button.inline { position: absolute; inset-inline-end: 0; }
 }
-:global(.editorial-shell) h1 > button.inline svg { width: 22px; height: 22px; color: inherit; }
-:global(.editorial-shell) h1 > button.inline:is(:hover, :focus-visible) {
+:global(.editorial-shell) :is(h1 > button, h1 + button).inline svg { width: 22px; height: 22px; color: inherit; }
+:global(.editorial-shell) :is(h1 > button, h1 + button).inline:is(:hover, :focus-visible) {
   background: var(--interaction-hover);
   color: var(--ink);
 }
-:global(.editorial-shell) h1 > button.inline:active { background: var(--interaction-selected); }
+:global(.editorial-shell) :is(h1 > button, h1 + button).inline:active { background: var(--interaction-selected); }
 .inline:disabled { visibility: hidden; }
 .inline:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 :global(dialog) .inline { display: none !important; }

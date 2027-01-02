@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { loadTsModule } from "./load-ts-module.mjs";
 
-const { defaultMemberFilters, filterMembers, findPotentialDuplicateMembers, isMergedPlaceholderMember, isStatsExcludedMember, isTestAccountMember, isAttendanceRosterMember } =
+const { defaultMemberFilters, updateMemberRosterFilterState, filterMembers, findPotentialDuplicateMembers, isMergedPlaceholderMember, isStatsExcludedMember, isTestAccountMember, isAttendanceRosterMember } =
   loadTsModule("../src/lib/member-filters.ts");
 const { getAttendanceVisibleGroups, isAttendanceVisibleGroup } = loadTsModule("../src/lib/group-filters.ts");
 const { isActionableLinkRequest } = loadTsModule("../src/lib/member-link-requests.ts");
@@ -172,4 +172,23 @@ test("the directory can filter operational accounts without counting them as peo
     assert.equal(matches.length, 1);
     assert.equal(matches[0], record);
   }
+});
+
+test("member status filter and inactive visibility remain consistent, including restored state", () => {
+  const initial = { filters: defaultMemberFilters, showInactive: false };
+  const selected = updateMemberRosterFilterState(initial, { filters: { status: "inactive", query: "김" } });
+  assert.equal(selected.showInactive, true);
+  assert.equal(selected.filters.status, "inactive");
+  const hidden = updateMemberRosterFilterState(selected, { showInactive: false });
+  assert.equal(hidden.filters.status, "all");
+  assert.equal(hidden.filters.query, "김");
+  assert.equal(hidden.showInactive, false);
+  assert.equal(updateMemberRosterFilterState({ filters: selected.filters, showInactive: false }, { filters: {} }).showInactive, true);
+  const active = updateMemberRosterFilterState(selected, { filters: { status: "active" } });
+  assert.equal(active.showInactive, true);
+  assert.equal(active.filters.status, "active");
+  const reset = updateMemberRosterFilterState(selected, { reset: true });
+  assert.equal(reset.filters, defaultMemberFilters);
+  assert.equal(reset.showInactive, false);
+  assert.equal(initial.filters.status, "all");
 });

@@ -4,6 +4,7 @@ import { WebBulletinDocument } from "@/components/web-bulletin";
 import { emptyBulletinContent, newBulletinRow } from "@/lib/bulletin-content";
 import { pacificCalendarToday } from "@/lib/bulletin-calendar";
 import { homeAnnouncements, homeUpcomingEvents, projectHomeBulletin } from "@/lib/community-home";
+import { getHomeShortcuts, getVisibleNavItems } from "@/lib/navigation";
 
 // Preview only. Both screens share one synthetic edition and stable row IDs.
 export function HomeDemo({ reader }: { reader: boolean }) {
@@ -29,7 +30,7 @@ export function HomeDemo({ reader }: { reader: boolean }) {
   const title = "뉴웨이브 주일예배";
   if (reader) return <main className="main-content"><PreviewContext worship /><WebBulletinDocument mainTitle title={title} date={day} content={content} /></main>;
   const bulletin = projectHomeBulletin({published:true, event_date:day, title, content});
-  return <CommunityHome previewContext={<PreviewContext worship />} today={today} widgets={{memberId:"weekly-wave-demo",teams:[],attendance:null}}
+  return <CommunityHome previewContext={<PreviewContext worship />} today={today} widgets={{memberId:"weekly-wave-demo",teams:[],attendance:null,workShortcuts:getHomeShortcuts("member",getVisibleNavItems("member",[],true))}}
     edition={bulletin && {date:day,title:bulletin.title}} editionState="ready"
     announcements={homeAnnouncements(bulletin, today)}
     events={homeUpcomingEvents([],bulletin?.calendar ?? null,today)}

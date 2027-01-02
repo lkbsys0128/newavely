@@ -513,3 +513,44 @@ dialog.management-overlay::backdrop { background: transparent; }
   :root .main-content dialog.management-overlay[open] { align-items: end; }
   :root .main-content dialog.management-overlay[open] > section { width: 100%; }
 }
+
+/* At 150–200%, keep each member's identity and actions in the same reading order. */
+:root:is([data-text-size="larger"], [data-text-size="largest"]) #member-list .member-list-table {
+  display: block;
+  min-width: 0;
+}
+:root:is([data-text-size="larger"], [data-text-size="largest"]) #member-list thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+:root:is([data-text-size="larger"], [data-text-size="largest"]) #member-list tbody { display: block; }
+:root:is([data-text-size="larger"], [data-text-size="largest"]) #member-list tbody tr {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding-block: var(--divider-inset);
+  border-bottom: 1px solid var(--line);
+}
+:root:is([data-text-size="larger"], [data-text-size="largest"]) .main-content #member-list .member-list-table td {
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+:root:is([data-text-size="larger"], [data-text-size="largest"]) #member-list td:first-child { flex: 1 0 100%; }
+:root:is([data-text-size="larger"], [data-text-size="largest"]) #member-list td:last-child { margin-inline-start: auto; }
+:root:is([data-text-size="larger"], [data-text-size="largest"]) #member-list .member-name-cell strong {
+  overflow: visible;
+  white-space: normal;
+}
+:root:is([data-text-size="larger"], [data-text-size="largest"]) #member-list .member-name-cell { flex: 1; }
+:root:is([data-text-size="larger"], [data-text-size="largest"]) #member-list :is(.role-pill, .account-pill, .status-pill) {
+  max-width: 100%;
+  white-space: normal;
+}
