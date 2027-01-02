@@ -42,6 +42,7 @@
 .resource-symbol[data-tone="rose"], :is(.mx-record-links, .mx-agenda) [data-tone="rose"] { --tone: var(--tone-rose); }
 .mx :is(.mx-entry, .mx-record-links a, .mx-agenda li)[data-tone="mint"] { --tone: var(--tone-mint); }
 
+.mx-recent-list > [role="status"] { margin: 0; }
 .mx-recent-list + .mx-record-links { margin-top: 20px; }
 .mx-record-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .mx .mx-record-links a {

@@ -1,3 +1,4 @@
+import { checkRecordsReturn } from "./check-records-return.mjs";
 import { checkMobileHelp } from "./check-mobile-help.mjs";
 import assert from "node:assert/strict";
 import { webkit } from "playwright-core";
@@ -96,6 +97,7 @@ await withRoutingServer(async () => {
   const browser = await webkit.launch();
   try {
     await checkMobileHelp(browser);
+    await checkRecordsReturn(browser);
     const context = await browser.newContext({
       viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
       locale: "ko-KR", serviceWorkers: "block",

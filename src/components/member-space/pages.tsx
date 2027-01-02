@@ -11,6 +11,7 @@ import { CollectionHeading } from "../collection-heading";
 import { WaveLine } from "../wave-line";
 import { Gate, Heading } from "./common";
 import { GroupPrayerMoment } from "./group-prayer-moment";
+import { rememberRecords } from "./records-return";
 import { Archive } from "./notes";
 import { PrayerAttendance } from "./prayer-attendance";
 import { SharedPrayerPage } from "./prayer-history";
@@ -100,7 +101,7 @@ export function SpacePage({
               session={session} />
           ) : (
             <Archive actor={actor} recent>
-              <nav className="mx-record-links" aria-label={t("mxRecords")}>
+              <nav className="mx-record-links" onClickCapture={rememberRecords} aria-label={t("mxRecords")}>
                 <Link className="mx-record-lead" href={noteArchivePath()} prefetch={false}>
                   <NotebookTabs size={24} aria-hidden />
                   <strong>{t("mxAllNotes")}</strong>
