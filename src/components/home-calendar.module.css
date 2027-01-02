@@ -1,0 +1,60 @@
+.card {
+  min-width: 0;
+  padding: 0 var(--widget-inset);
+  background: var(--control-face);
+  border: 1px solid var(--widget-line);
+  border-radius: var(--widget-radius);
+  color: var(--ink);
+  container-type: inline-size;
+  font-variant-numeric: tabular-nums;
+}
+.bar, .card h2, .card a, .controls, .card button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.bar { justify-content: space-between; padding-block: 6px; border-bottom: 1px solid var(--widget-line); }
+.card h2 { margin: 0; font-size: var(--widget-heading); font-weight: 650; }
+.card a { color: var(--accent); min-height: 44px; font-size: .875rem; text-decoration: none; }
+.card a:hover { text-decoration: underline; }
+.card svg { flex: none; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding-block: 10px 16px; }
+.controls { gap: 0; }
+.controls strong { text-align: center; flex: 1; font-size: 1rem; }
+.card button {
+  min-width: 0;
+  min-height: 44px;
+  justify-content: center;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.controls button { min-width: 44px; }
+.controls .today { font-size: .875rem; color: var(--accent); padding-inline: 6px; }
+.days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; }
+.days span { color: var(--muted); padding-block: 8px; font-size: .8rem; }
+.days button { position: relative; font-size: .9375rem; }
+.card button:hover { background: var(--interaction-hover); }
+.days button[aria-current] { box-shadow: inset 0 0 0 1px var(--accent); font-weight: 700; }
+.days button[aria-pressed="true"] { background: var(--ink); color: var(--control-face); }
+.days button[data-event]::before {
+  content: "";
+  position: absolute;
+  bottom: 4px;
+  width: 5px;
+  height: 5px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.detail { border-top: 1px solid var(--widget-line); padding-top: 14px; display: grid; gap: 8px; align-content: start; overflow-wrap: anywhere; }
+.detail small, .detail p { font-size: .875rem; color: var(--muted); margin: 0; }
+.detail > small { font-size: .8rem; margin-top: 4px; }
+.event { display: grid; gap: 4px; border-inline-start: 3px solid var(--accent); padding-inline-start: 10px; }
+@container (min-width: 610px) {
+  .layout { grid-template-columns: 1.3fr 1fr; gap: 24px; }
+  .detail { border-top: 0; border-inline-start: 1px solid var(--widget-line); padding-inline-start: 24px; }
+}

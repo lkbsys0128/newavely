@@ -5,6 +5,7 @@ import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { SeasonalGreeting } from "@/components/seasonal-greeting";
 import { YearEndBanner } from "@/components/year-end-banner";
+import { HomeCalendar } from "./home-calendar";
 import { UpcomingEventLink } from "./upcoming-event-link";
 import { useSyncExternalStore, type ReactNode } from "react";
 import { useHomeDayRefresh } from "@/components/use-home-day-refresh";
@@ -41,7 +42,7 @@ function subscribeToSeattleDate(onChange: () => void) {
 }
 
 export function CommunityHome({
-  today: initialDate, edition, editionState, recommendationSource, events, announcements, notes, birthdays, showCommunity, roomEnabled, widgets, prayerReader, challengeActor, challengeProgress, challengeDemo, bulletinHref = "/bulletin", previewContext, yearEndPhotoEnabled = false,
+  today: initialDate, edition, editionState, recommendationSource, events, calendarPartial, announcements, notes, birthdays, showCommunity, roomEnabled, widgets, prayerReader, challengeActor, challengeProgress, challengeDemo, bulletinHref = "/bulletin", previewContext, yearEndPhotoEnabled = false,
 }: {
   widgets: HomeWidgets;
   previewContext?: ReactNode;
@@ -56,6 +57,7 @@ export function CommunityHome({
   edition: Pick<HomeBulletin, "date" | "title"> | null;
   editionState: "ready" | "empty" | "unavailable";
   events: HomeEvent[] | null;
+  calendarPartial?: boolean;
   announcements: HomeAnnouncement[];
   notes: MemberStatusMessage[] | null;
   birthdays: DashboardBirthdayList | null;
@@ -147,6 +149,8 @@ export function CommunityHome({
 
         <MinistryWidgets rotations={settings.activeRotations} teams={activeTeams} attendance={activeAttendance} />
 
+        {visible("calendar", false) && <HomeCalendar key={today} today={today} events={events} partial={calendarPartial || initialDate !== today} />}
+
         {(showAgenda || showBirthdays) && <div className={styles.dates} data-pair={showAgenda && showBirthdays}>
           {showAgenda && <section className={styles.agenda} aria-labelledby="home-agenda-title">
             <h2 id="home-agenda-title" className={styles.sectionHeading}>
@@ -156,7 +160,7 @@ export function CommunityHome({
               </button> : <span>{agendaLabel}</span>}
             </h2>
             {events?.length ? <ul className={styles.eventList} id="home-events" role="list">
-              {(allEvents ? events : events.slice(0, 1)).map(event => {
+              {events.slice(0, allEvents ? 3 : 1).map(event => {
                 const date = new Date(`${event.date}T12:00:00Z`);
                 return <li key={event.id}>
                   <UpcomingEventLink event={event} locale={locale}>
