@@ -111,6 +111,20 @@ async function checkCalendarReturn(page, paint) {
   const day = date => calendar + "&date=" + date + "#calendar-selected-date";
   const agenda = date => page.locator(`#calendar-selected-date time[datetime="${date}"]`);
   const selected = page.locator("#calendar-month button[data-tab-swipe][aria-pressed=true]");
+  // Test the first history entry with a real fragment, before switching tabs in the app.
+  const directList = calendar + "&date=2027-01-03#calendar-list";
+  const directLink = page.locator('#calendar-list a[href="/calendar?date=2027-01-10#calendar-selected-date"]');
+  await page.goto(directList);
+  await directLink.waitFor();
+  await directLink.press("Enter");
+  await agenda("2027-01-10").waitFor();
+  await page.locator("#calendar-selected-date:focus").waitFor();
+  await page.goBack();
+  await directLink.waitFor();
+  await paint();
+  assert.equal(page.url(), directList);
+  assert.ok(await directLink.evaluate(link => document.activeElement === link), "First Back to a direct calendar list");
+
   await page.goto(day("2027-01-03"));
   await page.locator("main h1 button:enabled").first().waitFor();
   const before = await page.evaluate(() => [history.length, performance.timeOrigin]);

@@ -42,10 +42,17 @@ export async function render(canvas: HTMLCanvasElement, slide: Slide, sanctuary:
   const ctx = canvas.getContext("2d");
   if (!ctx) throw Error("canvas");
   if (slide.finished) {
-    const finished = await loadImage(slide.finished);
-    if (finished.naturalWidth !== 1920 || finished.naturalHeight !== 1080) throw Error("dimensions");
-    ctx.drawImage(finished,0,0,canvas.width,canvas.height);
-    return true;
+    const finished = new Image();
+    try {
+      finished.src = slide.finished;
+      await finished.decode();
+      if (finished.naturalWidth !== 1920 || finished.naturalHeight !== 1080) throw Error("dimensions");
+      ctx.drawImage(finished,0,0,canvas.width,canvas.height);
+      return true;
+    } finally {
+      // This one-off decoded slide is not artwork in the shared cache.
+      finished.removeAttribute("src");
+    }
   }
   const alternate = slide.composition && slide.composition !== "print";
   const print = !!alternate || usesPoster(slide, sanctuary);
@@ -87,27 +94,7 @@ export async function photoBackground(file: File) {
   } finally { URL.revokeObjectURL(url); }
 }
 
-// A finished PNG is a whole slide. Preserve its edges and never add text or a second QR.
-export async function importFinished(file: File) {
-  if (file.type !== "image/png" || file.size > 8*1024*1024 || file.size < 24) throw Error("type");
-  const header = new DataView(await file.slice(0,24).arrayBuffer());
-  if (header.getUint32(0) !== 0x89504e47 || header.getUint32(4) !== 0x0d0a1a0a ||
-      header.getUint32(12) !== 0x49484452 || header.getUint32(16)*header.getUint32(20) > 16777216) throw Error("dimensions");
-  const url = URL.createObjectURL(file);
-  try {
-    const image = await loadImage(url);
-    const canvas = document.createElement("canvas");
-    canvas.width = 1920; canvas.height = 1080;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw Error("canvas");
-    const scale = Math.min(1920/image.naturalWidth,1080/image.naturalHeight);
-    const width = image.naturalWidth*scale, height = image.naturalHeight*scale;
-    ctx.fillStyle = "#000000";
-    ctx.fillRect(0,0,1920,1080);
-    ctx.drawImage(image,(1920-width)/2,(1080-height)/2,width,height);
-    return canvas.toDataURL("image/png");
-  } finally { URL.revokeObjectURL(url); }
-}
+export { importFinished } from "./finished-png";
 
 // Find the largest pair of sizes that fits without rewriting or truncating.
 export async function fitCopy(slide:Slide,large:boolean) {

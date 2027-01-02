@@ -16,6 +16,11 @@ export default async function Page({searchParams}:{searchParams:Promise<{date?:s
   const {date,role,view,first,teamOnly}=await searchParams;
   if (view === "sample-studio" && process.env.ROLE_LAB_ENABLED !== "true")
     return <main className="main-content"><LabSlideSample day="2027-01-03" /></main>;
+  if (view === "png-proof") {
+    if (process.env.ROLE_LAB_ENABLED === "true") notFound();
+    const { PngProof } = await import("./png-proof");
+    return <PngProof />;
+  }
   if (view === "video") {
     if (process.env.ROLE_LAB_ENABLED === "true") notFound();
     const { VideoDemo } = await import("./video-demo");
