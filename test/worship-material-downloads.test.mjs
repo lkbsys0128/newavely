@@ -55,6 +55,7 @@ test("embedded song list is a separate disclosure, with ZIP accessible outside i
   const song = read("src/app/worship/worship-song-downloads.tsx");
   assert.match(song, /<details className=\{css.songDetails\}>/);
   assert.match(song, /worshipMaterialIndividualSongs/);
+  assert.match(song, /data-ready=\{source.ready && indices.length > 0\}/);
   assert.ok(song.indexOf("onClick={downloadAll}") < song.indexOf("<details className={css.songDetails}>"));
 });
 
