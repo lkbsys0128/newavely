@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef, useState, type FormEvent } from "react";
+import { startTransition, useActionState, useRef, useState, type FormEvent } from "react";
 import type { ActionState } from "@/app/actions";
 import { recoverFormAction } from "@/lib/recover-form-action";
 
@@ -23,8 +23,13 @@ export function useRecoverableFormAction(save: FormAction, en: boolean) {
     }, emptyFeedback
   );
   function onSubmit(event: FormEvent<HTMLFormElement>) {
-    if (locked.current || pending) { event.preventDefault(); return; }
+    // React resets the form even when the action resolves to { ok: false }.
+    // Dispatch the captured values ourselves so native selects keep the draft.
+    event.preventDefault();
+    if (locked.current || pending) return;
+    const data = new FormData(event.currentTarget);
     locked.current = true;
+    startTransition(() => action(data));
   }
   // Reopening a discarded draft must not announce an old result for the same person.
   return { state: dismissed === state ? emptyFeedback : state, action, pending, onSubmit,
