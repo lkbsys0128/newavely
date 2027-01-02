@@ -17678,3 +17678,48 @@ begin
 end $$;
 revoke all on function public.my_clay_room(uuid,uuid,jsonb) from public, anon, authenticated, service_role;
 grant execute on function public.my_clay_room(uuid,uuid,jsonb) to authenticated;
+
+-- 177_ministry_team_roster.sql
+-- Names only, scoped to the requested ministry. Historical labels may describe
+-- confirmed roster members but must never grant the viewer team access.
+create function public.read_ministry_team_roster(p_team text)
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare
+  actor public.members := app_private.worship_assignment_actor();
+  labels text[];
+begin
+  labels := case p_team
+    when 'music' then array['찬양팀']
+    when 'service' then array['예배운영팀','예배 진행팀']
+    when 'welcome' then array['웰컴팀']
+    when 'groups' then array['순팀']
+    when 'admin' then array['행정팀']
+    else null end;
+  if actor.id is null or labels is null or not (
+    actor.role in ('owner','admin','leader')
+    or coalesce(public.my_individual_permissions(),'{}') && array['ministryLead','sermons','bulletin','publish','sheetSync']
+    or exists(select from app_private.worship_team_assignments a where a.member_id=actor.id and a.team=p_team)
+  ) then raise exception 'forbidden' using errcode='42501'; end if;
+
+  return coalesce((
+    select jsonb_agg(m.name order by m.name,m.id)
+    from public.members m
+    where m.status in ('active','care')
+      and m.custom_fields->>'test_account' is distinct from 'true'
+      and m.custom_fields->>'ministry_account' is distinct from 'true'
+      and coalesce(btrim(m.email),'') not ilike '%@merged.local'
+      and not exists(select from public.deleted_auth_users d where d.auth_user_id=m.auth_user_id)
+      and (
+        exists(select from app_private.worship_team_assignments a where a.member_id=m.id and a.team=p_team)
+        or (exists(select from app_private.worship_shared_roster r where r.member_id=m.id)
+          and exists(select from unnest(
+            case when jsonb_typeof(m.custom_fields->'ministries')='array'
+              then array(select jsonb_array_elements_text(m.custom_fields->'ministries'))
+              else array[m.custom_fields->>'ministries'] end
+            || array[m.custom_fields->>'ministry_1',m.custom_fields->>'ministry_2']
+          ) as label(value) where btrim(label.value)=any(labels)))
+      )
+  ), '[]'::jsonb);
+end $$;
+revoke all on function public.read_ministry_team_roster(text) from public,anon,authenticated,service_role;
+grant execute on function public.read_ministry_team_roster(text) to authenticated;

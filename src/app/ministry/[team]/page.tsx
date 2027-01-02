@@ -10,6 +10,8 @@ import { parseWorshipTeam, tasksForWorshipView, worshipHref, worshipTeams } from
 import { seattleDate } from "@/lib/prayer-meetings";
 import { upcomingSunday } from "@/lib/sermons";
 import { WorshipTeamShortcuts } from "../../worship/worship-overview";
+import { readMinistryTeamRoster } from "@/lib/supabase/ministry-team-roster";
+import { MinistryTeamRoster } from "../../worship/ministry-team-roster";
 import { MusicTeamSpace } from "./music-team-space";
 import css from "../../worship/worship.module.css";
 
@@ -42,6 +44,7 @@ export default async function MinistryTeamPage({ params, searchParams }: {
         <p><LocalizedText id={description} /></p>
       </header>
       <WorshipTeamShortcuts team={team} shortcuts={shortcuts} day={day} />
+      <MinistryTeamRoster names={await readMinistryTeamRoster(team)} />
     </div>
   </main>;
 }

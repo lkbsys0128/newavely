@@ -4,6 +4,7 @@ import { LocalizedText } from "@/components/language-provider";
 import { seattleDate } from "@/lib/prayer-meetings";
 import { upcomingSunday } from "@/lib/sermons";
 import { getRenderNavigation } from "@/lib/supabase/render-navigation";
+import { readMinistryTeamRoster } from "@/lib/supabase/ministry-team-roster";
 import { myWorshipAccess } from "@/lib/supabase/worship-team-access";
 import { isSunday } from "@/lib/weekly-worship";
 import { canOpenWorshipTask, ministryTeamHref, parseWorshipTask, tasksForWorshipView, worshipTeamHomeHref, worshipHref, type WorshipTeam } from "@/lib/worship-workspaces";
@@ -98,16 +99,17 @@ export async function WorshipWorkspace({ params, team }: { params: WorshipParams
   const canEditBulletin = Boolean(day >= current && result.week.canBulletin &&
     (manager || navigation?.access.includes("bulletin")));
   const canSyncBulletin = team === "service" && canEditBulletin;
-  const [prayer, music, songExports, tipSection] = await Promise.all([
+  const [prayer, music, songExports, tipSection, teamRoster] = await Promise.all([
     canEditBulletin && !team ? readPrepPrayer(day) : null,
     team === "music" ? readWorshipMusicPlan(day) : null,
     team === "service" && (!result.week.overviewTeams || result.week.overviewTeams.includes("service"))
       ? readWorshipSongExportList(day) : null,
     tips(),
+    team && !task ? readMinistryTeamRoster(team) : undefined,
   ]);
   return <main className="main-content">
     <WorshipBoard key={`${day}:${team ?? ""}:${task ?? ""}`} initial={result.week} current={current} roster={roster} tips={tipSection}
-      team={team} task={task} musicPlan={music && "plan" in music ? music.plan : undefined} songExports={songExports ?? undefined}
+      team={team} task={task} teamRoster={teamRoster} musicPlan={music && "plan" in music ? music.plan : undefined} songExports={songExports ?? undefined}
       slidePreview={team === "service" && await canUseSlidePreview()}
       prayer={canEditBulletin ? { initial: prayer, canPublish: manager || !!navigation?.access.includes("publish") } : undefined}
       canSyncBulletin={canSyncBulletin} canOpenAds={canOpenAds} permittedTeams={permittedTeams} canDiagnose={!!diagnostics} />
