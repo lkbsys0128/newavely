@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
 import type { Update, Week } from "@/lib/weekly-worship";
@@ -26,6 +26,7 @@ export function WeeklyScript({week,draft,current,preview,reload,edit,compare,ai}
   const confirmed=adsConfirmed(week);
   const ready=current && canPrepareScript(week);
   const [loading,setLoading]=useState(false);
+  const preparing=useRef(false);
   const previous=draft.script ?? "";
   const [result,setResult]=useState<Result>();
   const [attempt,retry]=useState(0);
@@ -47,21 +48,24 @@ export function WeeklyScript({week,draft,current,preview,reload,edit,compare,ai}
     return ()=>{active=false;window.clearTimeout(timer);};
   },[day,digest,source,confirmed,ready,preview,previous,attempt]);
 
+  async function prepareBasic() {
+    if (!source || preparing.current) return;
+    preparing.current=true;
+    setLoading(true);
+    try {
+      setResult(preview ? draftFromAnnouncements(preview,fields,"all",previous,false,!!materials?.managedAds)
+        : await preparePendingScript(day,source,previous));
+    } catch {setResult({error:"wwError"});}
+    finally {preparing.current=false;setLoading(false);}
+  }
+
   if (!ready) return <div className={css.intro}>
     <p role="status">{t(!current?"mcFuture":!week.canImport && adsConfirmed(week)?"mcDraftOnly":previous && materials?.managedAds && !confirmed?"mcWaitReapproval":!canDraftFromSheet(week)?"mcSourceNeed":"mcUnconfirmed")}</p>
     {current && week.canImport && <button type="button" className={css.hostAction} onClick={reload}>{t("wwReload")}</button>}
   </div>;
   if (!confirmed && !result) return <div className={css.intro}>
     {ai}
-    <button type="button" className={css.hostAction} disabled={loading} onClick={async()=>{
-      if (!source || loading) return;
-      setLoading(true);
-      try {
-        setResult(preview ? draftFromAnnouncements(preview,fields,"all",previous,false,!!materials?.managedAds)
-          : await preparePendingScript(day,source,previous));
-      } catch {setResult({error:"wwError"});}
-      finally {setLoading(false);}
-    }}>{loading ? t("mcPreparing") : previous ? (ko?"변경된 광고 비교":"Compare announcements")
+    <button type="button" className={css.hostAction} disabled={loading} onClick={prepareBasic}>{loading ? t("mcPreparing") : previous ? (ko?"변경된 광고 비교":"Compare announcements")
       : t("mcBasicDraft")}</button>
   </div>;
   const reading=preview && confirmed
@@ -70,7 +74,10 @@ export function WeeklyScript({week,draft,current,preview,reload,edit,compare,ai}
   if ("error" in reading || !reading.text) return <div className={css.intro}>
     {ai}
     <p role="alert">{t("error" in reading ? reading.error : "wwScriptError")}</p>
-    <button type="button" className={css.hostAction} onClick={()=>{setResult(undefined);retry(n=>n+1);}}>{t("mcRetry")}</button>
+    <button type="button" className={css.hostAction} disabled={loading} onClick={()=>{
+      if (!confirmed) {void prepareBasic();return;}
+      setResult(undefined);retry(n=>n+1);
+    }}>{loading ? t("mcPreparing") : t("mcRetry")}</button>
     <button type="button" className={css.hostAction} onClick={reload}>{t("wwReload")}</button>
   </div>;
   const changed=!!previous && previous!==reading.text;

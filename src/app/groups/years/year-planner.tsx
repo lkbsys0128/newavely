@@ -100,7 +100,8 @@ export function YearPlanner({ initial, preview, practice, draftOnly = initial.dr
   const [draft, setDraft] = useState(() => !draftOnly && defaultToLive(initial) ? openLivePlan(initial) : prepareDraft(initial));
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<"" | "stale" | "denied" | "blocked" | "error" | "saved" | "live" | "restored" | "revised">("");
+  const inFlight = useRef(false);
+  const [notice, setNotice] = useState<"" | "stale" | "denied" | "blocked" | "error" | "offline" | "saved" | "live" | "restored" | "revised">("");
   const [archive, setArchive] = useState<{ id: string; history: History } | null>(null);
   const [editing, edit] = useState<Assignment | null>(null);
   const [renaming, rename] = useState<string | null>(null);
@@ -161,11 +162,12 @@ export function YearPlanner({ initial, preview, practice, draftOnly = initial.dr
   for (const m of state.members) nameCounts.set(m.name,(nameCounts.get(m.name) ?? 0)+1);
   const selected = editing && people.get(editing.id);
   const dutyLabel = { member: text("순원","Member"), staff: text("순장","Leader"), assistant: text("부순장","Deputy"), hold: text("보류","On hold") };
-  const failure = text("처리하지 못했습니다. 새로고침 후 저장 상태를 확인해 주세요.","Refresh and check the saved state before retrying.");
+  const failure = text("처리 결과를 확인하지 못했습니다. 현재 화면의 편집 내용은 유지됩니다. 다시 시도하기 전에 저장 상태를 확인해 주세요.","The result could not be confirmed. Edits remain on this screen. Check the saved state before retrying.");
   const conflict = text("명단이나 다른 편집자의 초안이 변경됐습니다. 새로고침 후 다시 검토해 주세요.","Roster or draft changed. Refresh to review the latest version.");
   const date = (value: string) => new Date(value).toLocaleString(locale === "ko" ? "ko-KR" : "en-US",
     { timeZone: "America/Los_Angeles", dateStyle: "medium", timeStyle: "short", hour12: true });
   const messages = { "": "", stale: conflict, error: failure,
+    offline: text("인터넷 연결이 끊겼습니다. 편집 내용은 유지됩니다. 연결 후 다시 시도해 주세요.", "You are offline. Your edits remain here. Reconnect and try again."),
     blocked: text("서버의 안전 검사로 변경이 취소됐습니다. 기존 편성과 저장된 초안은 그대로입니다. 관리자에게 알려 주세요.",
       "A server safety check canceled the change. The current groups and saved draft are unchanged. Please contact an administrator."),
     denied: text("전환 권한을 확인해 주세요.","Check your access."),
@@ -191,7 +193,7 @@ export function YearPlanner({ initial, preview, practice, draftOnly = initial.dr
     duty: to === heldKey ? "hold" : !to || row.duty === "hold" ? "member" : row.duty,
   });
 
-  useUnsavedDraftGuard(dirty, t("uiLeave"));
+  useUnsavedDraftGuard(dirty || busy, t("uiLeave"));
 
   function update(next: typeof draft) {
     setDraft(next);
@@ -223,19 +225,27 @@ export function YearPlanner({ initial, preview, practice, draftOnly = initial.dr
   }
   async function showArchive(id: string) {
     if (!id) { setArchive(null); return; }
-    if (draftOnly) return;
+    if (draftOnly || busy || inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
     try {
       const history = practice ? practice.history(id) : preview ?? await loadHistory(id);
       if (history) { setArchive({ id, history }); setNotice(""); }
       else setNotice("error");
-    } catch { setNotice("error"); } finally { setBusy(false); }
+    } catch { setNotice("error"); } finally { inFlight.current = false; setBusy(false); }
   }
   async function submit(action: "save" | "activate" | "restore" | "revise") {
     const restoreRequest = source && reviewing && restoring && !restoreWarning && confirm === String(previous) && !preview
       ? { action: "restore" as const, archive: source.id, revision: state.revision, confirm } : null;
-    if ((draftOnly && action !== "save") || busy || (live && (action === "save" || action === "activate")) || (!live && action === "revise") ||
+    if ((draftOnly && action !== "save") || busy || inFlight.current || (live && (action === "save" || action === "activate")) || (!live && action === "revise") ||
         ((action === "activate" || action === "revise") && (!eligible || confirm !== String(year) || preview))) return;
+    if (!practice && !preview && navigator.onLine === false) {
+      setNotice("offline");
+      setRestoring(false); check(false); setConfirm("");
+      window.scrollTo(0,0);
+      return;
+    }
+    inFlight.current = true;
     setBusy(true);
     setNotice("");
     try {
@@ -267,7 +277,7 @@ export function YearPlanner({ initial, preview, practice, draftOnly = initial.dr
       setNotice(action === "save" ? "saved" : action === "restore" ? "restored" : action === "revise" ? "revised" : "live");
       if (action !== "save") window.scrollTo(0,0);
     } catch { window.scrollTo(0,0); setNotice("error"); }
-    finally { setBusy(false); setRestoring(false); check(false); setConfirm(""); }
+    finally { inFlight.current = false; setBusy(false); setRestoring(false); check(false); setConfirm(""); }
   }
 
   const placed = draft.rows.length - result.missing - result.held;
@@ -359,7 +369,9 @@ export function YearPlanner({ initial, preview, practice, draftOnly = initial.dr
     </div>}
     {draftOnly && <p className={css.fine}>{text("초안 편집·저장만 가능합니다. 최종 확정은 관리자에게 요청해 주세요.", "You can edit and save the draft. An administrator must finalize it.")}</p>}
     {selectedArchive && <small>{date(selectedArchive.date)}</small>}
-    <div role="status">{busy ? text("처리 중…","Working…") : messages[notice]}</div>
+    {["stale","denied","blocked","error","offline"].includes(notice) && !busy
+      ? <p className={css.warning} role="alert">{messages[notice]}</p>
+      : <div role="status">{busy ? text("처리 중…","Working…") : messages[notice]}</div>}
     {source && recovery && (!live || !!archive) && <div className={css.recovery}>
       {reviewing ? <>
         <div>
