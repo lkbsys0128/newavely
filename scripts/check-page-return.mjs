@@ -179,6 +179,16 @@ async function checkCalendarReturn(page, paint) {
   assert.equal(page.url(), calendar + "&date=2026-12-01#calendar-month");
   assert.equal(await selected.innerText(), "1");
 
+  const sections = page.locator(".page-view-tabs:visible button:visible");
+  await sections.first().press("ArrowRight");
+  await page.waitForURL(calendar + "&date=2026-12-01#calendar-list");
+  await sections.last().and(page.locator('[aria-pressed="true"]:focus')).waitFor();
+  await page.keyboard.press("ArrowLeft");
+  await sections.first().and(page.locator('[aria-pressed="true"]:focus')).waitFor();
+  await agenda("2026-12-01").waitFor();
+  assert.equal(page.url(), calendar + "&date=2026-12-01#calendar-month");
+  assert.equal(await selected.innerText(), "1");
+
   for (const query of ["2027-02-29", "2027-01-03&date=2027-01-04"]) {
     await page.goto(day(query));
     await agenda("2026-12-20").waitFor();

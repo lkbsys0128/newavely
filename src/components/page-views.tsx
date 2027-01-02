@@ -1,7 +1,8 @@
 "use client";
 
 import { rememberPage } from "@/lib/page-return";
-import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { navigateSection } from "@/lib/section-keyboard";
+import { createContext, useContext, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { MessageKey } from "@/lib/i18n";
 import { useLanguage } from "./language-provider";
 import { TabTransition } from "./tab-transition";
@@ -32,6 +33,7 @@ export function PageViews({ views, defaultView, children, compact = false }: {
   const active = views.find(({ id, aliases }) => id === hash || aliases?.includes(hash))?.id ?? defaultView;
   const navigationViews = views.filter((view) => view.navigation !== false);
   const navigation = useRef<HTMLDivElement>(null);
+  const tabHelpId = useId();
 
   useEffect(() => {
     const list = navigation.current;
@@ -53,13 +55,18 @@ export function PageViews({ views, defaultView, children, compact = false }: {
 
   return (
     <ActivePageView.Provider value={active}>
-      {navigationViews.length > 1 ? <div ref={navigation} className="web-bulletin-reader-nav page-view-tabs" data-section-tabs="" data-compact-tabs={compact || undefined} role="group" aria-label={t("editorPageSections")} lang={locale}>
-        {navigationViews.map(({ id, label, count }) => {
-          return <button aria-pressed={active === id} key={id} onClick={() => select(id)} type="button">
-            <span>{t(label)}{count !== undefined && ` · ${count}`}</span>
-          </button>;
-        })}
-      </div> : null}
+      {navigationViews.length > 1 ? <>
+        <span id={tabHelpId} hidden>{t("sectionKeyboardHint")}</span>
+        <div ref={navigation} className="web-bulletin-reader-nav page-view-tabs" data-section-tabs="" data-compact-tabs={compact || undefined}
+          role="group" aria-label={t("editorPageSections")} aria-describedby={tabHelpId} lang={locale}
+          onKeyDown={event => navigateSection(event, index => select(navigationViews[index].id))}>
+          {navigationViews.map(({ id, label, count }) => (
+            <button aria-pressed={active === id} aria-describedby={tabHelpId} key={id} onClick={() => select(id)} type="button">
+              <span>{t(label)}{count !== undefined && ` · ${count}`}</span>
+            </button>
+          ))}
+        </div>
+      </> : null}
       <TabTransition active={active} ids={navigationViews.map(view => view.id)} onChange={select}>{children}</TabTransition>
     </ActivePageView.Provider>
   );
