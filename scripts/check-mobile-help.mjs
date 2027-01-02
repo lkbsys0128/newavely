@@ -20,15 +20,42 @@ async function checkButton(button, label) {
   return target;
 }
 
-async function checkEnglishDock(page) {
+async function checkCommunityTitle(page, width, size) {
+  const heading = page.locator("main .collection-heading h1");
+  const button = heading.locator('button[aria-controls="page-help"]');
+  const bounds = await heading.evaluate(el => {
+    const title = el.firstChild;
+    const range = document.createRange();
+    range.selectNodeContents(title);
+    const text = range.getBoundingClientRect();
+    const box = el.getBoundingClientRect();
+    range.setStart(title, "My ".length);
+    return {
+      title: title.textContent,
+      lines: range.getClientRects().length,
+      font: parseFloat(getComputedStyle(el).fontSize),
+      fits: text.width > 0 && text.left >= box.left - 1 && text.right <= box.right + 1 &&
+        text.top >= box.top - 1 && text.bottom <= box.bottom + 1 &&
+        text.right <= el.querySelector("button").getBoundingClientRect().left,
+    };
+  });
+  const message = JSON.stringify({ width, size, ...bounds });
+  assert.equal(bounds.title, "My community");
+  assert.ok(bounds.lines === 1 && bounds.fits, message);
+  await checkButton(button, message);
+  return bounds.font;
+}
+
+async function checkEnglishCommunity(page) {
   await page.goto(base + "/community");
-  await page.addStyleTag({ content: "nextjs-portal{display:none!important} html,.mx-bottom *{transition:none!important}" });
+  await page.addStyleTag({ content: "nextjs-portal{display:none!important} html,.collection-heading h1,.mx-bottom *{transition:none!important}" });
   const dock = page.locator('.mx-bottom[lang="en"]');
   await dock.locator('a[href="/community"][aria-current="page"]').waitFor();
   await page.evaluate(() => document.fonts.ready);
-  for (const width of [320, 360, 390, 412]) {
+  for (const width of [320, 360, 390, 412, 430]) {
     await page.setViewportSize({ width, height: 740 });
     let defaultFont;
+    let defaultTitleFont;
     for (const size of ["small", "default", "large", "larger", "largest"]) {
       const labels = await dock.evaluate((nav, size) => {
         document.documentElement.dataset.textSize = size;
@@ -49,6 +76,9 @@ async function checkEnglishDock(page) {
           };
         });
       }, size);
+      const titleFont = await checkCommunityTitle(page, width, size);
+      if (size === "default") defaultTitleFont = titleFont;
+      if (size === "largest") assert.ok(titleFont > defaultTitleFont, "Title should enlarge at " + width);
       assert.deepEqual(labels.map(label => label.name), ["Home", "Bulletin", "Community", "My Space"]);
       const community = labels.find(label => label.name === "Community");
       if (size === "default") defaultFont = community.font;
@@ -102,7 +132,7 @@ export async function checkMobileHelp(browser) {
 
       // Visit Community as a guest before adding the sermon editor session.
       if (locale === "en") {
-        await checkEnglishDock(page);
+        await checkEnglishCommunity(page);
         await page.setViewportSize(portrait);
       }
 
