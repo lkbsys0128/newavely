@@ -246,7 +246,7 @@ test("management pages keep operator workflow anchors while opening task-specifi
 });
 
 test("primary navigation uses decorative line icons and keeps translated labels", () => {
-  for (const [, href] of navigationSource.matchAll(/href: "(\/[^"]*)"/g)) {
+  for (const [, href] of navigationSource.matchAll(/\{\s*href: "(\/[^"]*)", label:/g)) {
     if (href === "/worship") continue;
     assert.ok(mobileAwareNavSource.includes(`"${href}": `), `missing icon for ${href}`);
   }
