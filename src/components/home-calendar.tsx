@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useRef } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { calendarDays, calendarMonth, sundayWorshipTime } from "@/lib/bulletin-calendar";
 import { formatClockTime } from "@/lib/clock-time";
@@ -9,11 +10,85 @@ import { usePageChoice } from "@/lib/page-return";
 import { useLanguage } from "./language-provider";
 import styles from "./home-calendar.module.css";
 
+// Track the day before reflow. On rotation, earlier widgets can change height
+// enough to push the entire calendar outside the viewport.
+function useSelectedDayOnRotation(selected: string) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const button = ref.current;
+    if (!button) return;
+    // A tap can be followed by rotation before the observer's first delivery.
+    const rect = button.getBoundingClientRect();
+    const center = rect.top + rect.height / 2;
+    let visible = center > 0 && center < window.innerHeight;
+    let width = window.innerWidth;
+    let landscape = width > window.innerHeight;
+    let frame = 0;
+    let finalCheck = 0;
+    const observer = new IntersectionObserver(entries => {
+      // WebKit can report the new layout before it delivers the resize event.
+      if (window.innerWidth !== width && (window.innerWidth > window.innerHeight) !== landscape) return;
+      visible = entries[entries.length - 1].intersectionRatio >= 0.5;
+    }, { threshold: 0.5 });
+    observer.observe(button);
+
+    const cancel = () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(finalCheck);
+    };
+    const resize = () => {
+      const next = window.innerWidth > window.innerHeight;
+      const rotated = next !== landscape && width !== window.innerWidth;
+      landscape = next;
+      width = window.innerWidth;
+      if (!rotated) return;
+      // Ignore intermediate frames, including a second turn before the next sample.
+      cancel();
+      observer.disconnect();
+      if (!visible || document.hidden || document.querySelector("dialog[open]")) {
+        observer.observe(button);
+        return;
+      }
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => {
+          const centerDay = () => button.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+          centerDay();
+          observer.observe(button);
+          // Browser scroll anchoring and the widgets above can settle after the rotation.
+          finalCheck = window.setTimeout(() => {
+            if (document.hidden || document.querySelector("dialog[open]")) return;
+            const bounds = button.getBoundingClientRect();
+            const x = bounds.left + bounds.width / 2;
+            if (![bounds.top + 2, bounds.bottom - 2].every(y => button.contains(document.elementFromPoint(x, y)))) {
+              centerDay();
+            }
+          }, 250);
+        });
+      });
+    };
+    const stopCorrection = () => {
+      cancel();
+      observer.observe(button);
+    };
+    const inputs = ["pointerdown", "touchstart", "wheel", "keydown"];
+    for (const event of inputs) window.addEventListener(event, stopCorrection, { passive: true });
+    window.addEventListener("resize", resize);
+    return () => {
+      observer.disconnect();
+      cancel();
+      for (const event of inputs) window.removeEventListener(event, stopCorrection);
+      window.removeEventListener("resize", resize);
+    };
+  }, [selected]);
+  return ref;
+}
+
 export function HomeCalendar({ today, events, partial }: {
   today: string; events: HomeEvent[] | null; partial?: boolean;
 }) {
   const { locale, t } = useLanguage();
   const [selected, select] = usePageChoice("home-calendar-day", today);
+  const selectedDay = useSelectedDayOnRotation(selected);
   const month = calendarMonth(selected);
   const days = calendarDays(month).filter(day => day.slice(0, 7) === month.slice(0, 7));
   const dates = new Set(events?.map(event => event.date));
@@ -61,7 +136,7 @@ export function HomeCalendar({ today, events, partial }: {
         <div className={styles.days} role="group" aria-label={t("bulletinCalendarDates")}>
           {(korean ? [..."일월화수목금토"] : ["Su","Mo","Tu","We","Th","Fr","Sa"]).map(day =>
             <span aria-hidden key={day}>{day}</span>)}
-          {days.map((day, index) => <button key={day} type="button"
+          {days.map((day, index) => <button key={day} type="button" ref={selected === day ? selectedDay : undefined}
             style={index === 0 ? { gridColumnStart: date(month).getUTCDay() + 1 } : undefined}
             aria-label={full.format(date(day)) + (dates.has(day) ? " · " + t("bulletinCalendarEvents") : "")}
             aria-pressed={selected === day} aria-current={day === today ? "date" : undefined}
