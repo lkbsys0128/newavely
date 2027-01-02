@@ -516,7 +516,10 @@ test("the existing content editors invalidate the shared home after writes", () 
     assert.match(body, /revalidateAppData\(\)/, action);
   }
   const bulletin = read("../src/app/bulletin/actions.ts");
-  assert.match(bulletin, /updateTag\(bulletinEditionTag\);\s*revalidatePath\("\/"\)/);
+  assert.match(bulletin, /revalidatePublicBulletin\(\);\s*revalidatePath\("\/"\)/);
+  const invalidation = read("../src/lib/supabase/revalidate-public-bulletin.ts");
+  assert.match(invalidation, /updateTag\(bulletinEditionTag\)/);
+  assert.match(invalidation, /revalidatePath\(publicBulletinPath\)/);
 });
 
 test("the birthday section shows only names and month-day dates in both languages", () => {

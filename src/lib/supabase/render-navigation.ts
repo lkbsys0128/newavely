@@ -11,6 +11,7 @@ import { hasSupabaseEnv } from "./env";
 import { renderAccess } from "./individual-access";
 import { spaceEnabled } from "./member-space";
 import { getRequestAuth } from "./request-auth";
+import { hasRequestSessionCookie } from "./request-session";
 import { myWorshipAccess } from "./worship-team-access";
 
 async function getCurrentNavState(): Promise<{ role: Role | null; signedIn: boolean; inboxMember?: string }> {
@@ -18,6 +19,7 @@ async function getCurrentNavState(): Promise<{ role: Role | null; signedIn: bool
   if (!hasSupabaseEnv()) return signedOut;
 
   try {
+    if (!(await hasRequestSessionCookie())) return signedOut;
     const { supabase, user } = await getRequestAuth();
     if (!user) return signedOut;
 
