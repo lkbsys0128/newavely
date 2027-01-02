@@ -17,8 +17,11 @@ export function calendarDays(month: string) {
   const start = first.getTime() - first.getUTCDay() * dayMs;
   return Array.from({ length: 42 }, (_, index) => new Date(start + index * dayMs).toISOString().slice(0, 10));
 }
+const pacificDay = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit",
+});
 export function pacificCalendarToday(now = new Date()) {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  return pacificDay.format(now);
 }
 
 function implicitYear(month: number, reference: string) {

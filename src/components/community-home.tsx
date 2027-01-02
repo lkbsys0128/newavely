@@ -164,7 +164,7 @@ export function CommunityHome({
       </div>
 
 
-      {visible("notes") && <div className={styles.notes}>
+      {visible("notes") && notes?.length !== 0 && <div className={styles.notes}>
         <MemberStatusBoard messages={notes} recent readOnly />
       </div>}
       <HomeScreenInstallGuide />

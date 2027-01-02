@@ -233,7 +233,8 @@ test("member home puts linked news directly below the bulletin and before events
   const order = home('main a[href="/bulletin"], main a[href="/bulletin#news"], #home-agenda-title, #dashboard-birthdays-title, main a[href="/prayer"]')
     .map((_, el) => home(el).attr("id") || home(el).attr("href")).get();
   assert.deepEqual(order, ["/bulletin", "/bulletin#news", "home-agenda-title", "dashboard-birthdays-title", "/prayer"]);
-  assert.equal(home("#dashboard-recent-notes").length, 1);
+  assert.equal(home("#dashboard-recent-notes").length, 0);
+  assert.match(render({ notes: null })("#dashboard-recent-notes").text(), /잠시 후 다시 확인/);
   const event = { id: "one", date: "2026-12-27", title, time: "14:00" };
   const notes = [1, 2, 3].map(n => ({ memberId: String(n), memberName: "이름 " + n, message: "안녕하세요", updatedAt: "2026-12-25T12:00:00Z" }));
   const short = render({ events: [event], notes });
@@ -263,14 +264,16 @@ test("member home puts linked news directly below the bulletin and before events
     notes: Array.from({ length: 24 }, (_, index) => ({ ...notes[0], memberId: String(index) })),
   });
   assert.equal(longer("#home-events li").length, 3);
-  assert.equal(longer("#dashboard-recent-notes-list article").length, 24);
+  assert.equal(longer("#dashboard-recent-notes-list article").length, 3);
+  assert.equal(longer("#dashboard-recent-notes-title").text(), "공동체 한마디");
   for (const id of ["home-events", "dashboard-recent-notes-list"]) {
     const toggle = longer(`button[aria-controls="${id}"]`);
     assert.equal(toggle.length, 1);
     assert.ok(toggle.parent().is("h2"));
-    assert.equal(toggle.attr("aria-expanded"), "true");
+    assert.equal(toggle.attr("aria-expanded"), String(id === "home-events"));
   }
   locale = "en";
+  assert.equal(render({ notes })("#dashboard-recent-notes-title").text(), "Community notes");
   const en = render({ announcements: [{ id: "a", title, theme:"trip", status: "today", deadline: "2026-12-25" }] });
   assert.equal(render({ events: [event] })("#home-events small").text(), "2 PM");
   const nextMonth = render({ today: "2027-01-27", events: [event],
@@ -427,6 +430,46 @@ test("home uses current published content, limits priority news, and merges upco
   section("예배 순서").rows[0].body = "수정 게시";
   assert.equal(projectHomeBulletin(snapshot).title.ko, "수정 게시");
   assert.equal(projectHomeBulletin(snapshot).title.en, "수정 게시");
+});
+
+test("home expires only finished events, keeps undated notices and prioritizes today's actions", () => {
+  const getModule = appModuleLoader({ globals: { crypto: globalThis.crypto } });
+  const { emptyBulletinContent, newBulletinRow } = getModule("src/lib/bulletin-content.ts");
+  const { projectHomeBulletin, homeAnnouncements } = getModule("src/lib/community-home.ts");
+  const content = emptyBulletinContent();
+  const ads = content.sections.find(section => section.title === "광고");
+  const calendar = content.sections.find(section => section.title === "캘린더");
+  const pinned = (id, body) => ({ ...newBulletinRow(id), id, body, announcementPriority: "important" });
+  ads.rows = [pinned("송구영신예배", "12월 31일 본당에서 예배를 드립니다."),
+    pinned("상시", "문의는 안내 데스크로 해주세요."), pinned("연속", "12월 29일")];
+  calendar.rows = ["2026-12-29", "2027-01-02"].map((date, i) => ({
+    ...newBulletinRow("연속"), id: "cal-" + i, schedule: { date, time: "15:00", allDay: false, sourceId: "연속" },
+  }));
+  const snapshot = { published: true, event_date: "2026-12-27", content };
+  const bulletin = projectHomeBulletin(snapshot);
+  const ids = (day, source = bulletin) => Array.from(homeAnnouncements(source, day), item => item.id);
+  assert.equal(ids("2026-12-31")[0], "송구영신예배");
+  assert.deepEqual(ids("2027-01-01"), ["상시", "연속"]);
+  assert.deepEqual(ids("2027-01-02"), ["연속", "상시"]);
+  assert.deepEqual(ids("2027-01-03"), ["상시"]);
+  assert.equal(ads.rows.length, 3, "home filtering does not edit the bulletin");
+  ads.rows.push({ ...newBulletinRow("행사"), id: "행사", body: "1월 1일" },
+    ...["2027-01-02", "2027-01-01"].map(date => ({ ...newBulletinRow("신청"), id: date,
+      announcementPriority: "deadline", deadlineDate: date })));
+  assert.deepEqual(ids("2027-01-01", projectHomeBulletin(snapshot)), ["2027-01-01", "행사", "2027-01-02"]);
+});
+
+test("home notes use 30 Seattle dates, newest first, without changing the full list", () => {
+  const { homeCommunityNotes } = appModuleLoader()("src/lib/community-home.ts");
+  const times = ["2026-12-03T07:59:59Z", "2026-12-03T08:00:00Z", "bad date",
+    "2027-01-02T07:59:59Z", "2027-01-02T08:00:00Z", "2026-12-24T09:00:00-08:00"];
+  const notes = times.map((updatedAt, memberId) => ({ memberId, updatedAt }));
+  assert.deepEqual(Array.from(homeCommunityNotes(notes, "2027-01-01"), note => note.memberId), [3, 5, 1]);
+  assert.deepEqual(notes.map(note => note.updatedAt), times);
+  assert.equal(homeCommunityNotes(null, "2027-01-01"), null);
+  assert.equal(homeCommunityNotes(notes, "2027-04-01").length, 0);
+  const summer = ["2027-06-02T06:59:59Z", "2027-06-02T07:00:00Z"].map(updatedAt => ({ updatedAt }));
+  assert.deepEqual(Array.from(homeCommunityNotes(summer, "2027-07-01")), [summer[1]]);
 });
 
 test("the existing content editors invalidate the shared home after writes", () => {

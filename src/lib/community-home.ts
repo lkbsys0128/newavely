@@ -1,4 +1,4 @@
-import { bulletinEventDates, calendarMonth, bulletinCalendarRows } from "./bulletin-calendar";
+import { bulletinEventDates, calendarMonth, bulletinCalendarRows, pacificCalendarToday } from "./bulletin-calendar";
 import {
   mergeCommunityCalendarEvents,
   publicBulletinContent,
@@ -13,6 +13,7 @@ import type { RecommendationSource } from "./home-recommendation";
 import { validPlan } from "./poster-plan";
 import { suggest, type Theme } from "../app/worship/announcements/slide-design";
 import type { Locale } from "./i18n";
+import type { MemberStatusMessage } from "./types";
 
 type LocalizedTitle = Record<Locale, string>;
 type PublishedAnnouncement = Pick<BulletinRow, "id" | "title" | "announcementPriority" | "deadlineDate"> & {
@@ -102,21 +103,46 @@ export function homeAnnouncements(bulletin: HomeBulletin | null, today: string):
   const items: HomeAnnouncement[] = [];
   for (const row of bulletin.announcements) {
     const status = announcementStatus(row, today);
-    const occurrence = row.occurrences.find(item => item.eventDate >= today && item.eventDate <= through);
+    // A pinned event expires only after its last date. An undated notice stays pinned.
+    // An explicit registration deadline has its own lifetime, independent of body dates.
+    const next = row.occurrences.find(item => item.eventDate >= today);
+    if (status === "important" && row.occurrences.length && !next) continue;
+    const occurrence = next && next.eventDate <= through ? next : undefined;
     if (status === "expired" || (status === "normal" && !occurrence)) continue;
     items.push({ id: row.id, title: { ko: row.title, en: row.englishTitle }, theme: row.theme,
       status: status === "normal" ? "event" : status, ...occurrence,
       deadline: status === "deadline" || status === "today" ? row.deadlineDate : undefined });
   }
-  const rank = { today: 0, deadline: 1, important: 2, event: 3 };
+  const rank = (item: HomeAnnouncement) => {
+    if (item.status === "today") return 0;
+    if (item.eventDate === today) return 1;
+    if (item.status === "deadline") return 2;
+    return item.status === "important" ? 3 : 4;
+  };
   const order = (item: HomeAnnouncement) => item.deadline ?? item.eventDate ?? "";
-  return items.sort((a, b) => rank[a.status] - rank[b.status] || order(a).localeCompare(order(b))).slice(0, 3);
+  return items.sort((a, b) => rank(a) - rank(b) || order(a).localeCompare(order(b))).slice(0, 3);
+}
+
+function offsetDay(today: string, days: number) {
+  const date = new Date(`${today}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
 }
 
 export function homeCalendarThrough(today: string) {
-  const end = new Date(`${today}T12:00:00Z`);
-  end.setUTCDate(end.getUTCDate() + 29);
-  return end.toISOString().slice(0, 10);
+  return offsetDay(today, 29);
+}
+
+// Only send this home's 30 Seattle calendar days to the client. Keep read failures distinct.
+export function homeCommunityNotes(messages: MemberStatusMessage[] | null, today: string) {
+  if (!messages?.length) return messages;
+  const firstDay = offsetDay(today, -29);
+  return messages.flatMap(message => {
+    const updated = new Date(message.updatedAt);
+    if (!Number.isFinite(updated.getTime())) return [];
+    const day = pacificCalendarToday(updated);
+    return day >= firstDay && day <= today ? [{ message, time: updated.getTime() }] : [];
+  }).sort((a, b) => b.time - a.time).map(item => item.message);
 }
 
 export function homeUpcomingEvents(events: CalendarSourceEvent[], bulletin: BulletinCalendarSource | null, today: string): HomeEvent[] {

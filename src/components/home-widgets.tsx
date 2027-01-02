@@ -19,7 +19,7 @@ const optional = {
   agenda: "communityHomeUpcoming",
   birthdays: "dashboardBirthdaysTitle",
   shortcuts: "navQuickLinks",
-  notes: "memberNotesTitle",
+  notes: "communityHomeNotes",
 } as const;
 type WidgetId = keyof typeof optional | (typeof rotationLabels)[keyof typeof rotationLabels] | WorshipTeam;
 type Preferences = Partial<Record<WidgetId, boolean>>;
