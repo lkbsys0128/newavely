@@ -20,6 +20,8 @@ import { PageViews, PageView } from "./page-views";
 import { EditorSectionNav } from "./editor-section-nav";
 import { TabTransition } from "./tab-transition";
 import { SermonPdfImport } from "./sermon-pdf-import";
+import { archiveOriginals } from "@/lib/sermon-originals";
+import { AttachOriginals } from "./sermon-downloads";
 import { SermonPairForm } from "./sermon-pair-form";
 import { submitSermonPair } from "@/app/sermons/submit";
 import { EditorFeedback } from "./editor-feedback";
@@ -118,7 +120,7 @@ export function SermonManager({ initial, today, loadError = false, worshipDate, 
     {uploadPair ? <SermonPairForm key={importSession} initial={data} pending={pending}
       onDirty={() => { setDirty(true); setMessage(null); }}
       manual={value => { setData(value); setUploadPair(false); }}
-      submit={(pair, report) => {
+      submit={(pair, originals, report) => {
         if (submitting.current) return;
         submitting.current = true;
         startTransition(async () => {
@@ -126,6 +128,10 @@ export function SermonManager({ initial, today, loadError = false, worshipDate, 
             const result = await submitSermonPair(pair);
             if (result.saved) remember(result.saved);
             if (result.error) return report(result.error, Boolean(result.saved));
+            if (result.saved && (originals.manuscript || originals.group)) {
+              try { await archiveOriginals(result.saved, originals); }
+              catch { return report("pdfArchiveFailed", true); }
+            }
             setDirty(false);
             setMessage("pairDone");
             setImportSession(old => old + 1);
@@ -134,6 +140,7 @@ export function SermonManager({ initial, today, loadError = false, worshipDate, 
           finally { submitting.current = false; }
         });
       }} /> : <>
+    {selected?.state === "ready" && !dirty && <AttachOriginals key={selected.id + ":" + selected.version} sermon={selected} disabled={pending} />}
     <p className="editor-notice" lang={locale}>{t("sermonEditorNotice")}</p>
     <EditableForm key={selected?.id ?? "new"} initiallyEditing={!selected} busy={pending} className="management-form" onInvalidCapture={event => {
       const field = event.target as HTMLInputElement;

@@ -142,6 +142,9 @@ await withRoutingServer(async () => {
     await date(current).waitFor();
     assert.equal(new URL(page.url()).searchParams.get("date"), current);
     await leaveAndReturn(page, ready, "/design-preview?view=member-home", 'button[aria-controls="home-options"]');
+    page.on("request", request => {
+      if (request.isNavigationRequest() && request.frame() === page.mainFrame()) errors.push("Unexpected home navigation");
+    });
     await page.locator('button[aria-controls="home-options"]').tap();
     await page.locator('button[aria-controls="home-options"][aria-expanded="true"]').waitFor();
     // Keep the restored home document alive instead of racing WebKit's reload with another goto.

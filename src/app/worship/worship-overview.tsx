@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, CalendarDays, ChevronRight, ClipboardCheck, ClipboardList,
+import { ArrowRight, BookOpen, CalendarDays, ChevronRight, ClipboardCheck, ClipboardList,
   HandHeart, Link2, Music2, Presentation, UsersRound, type LucideIcon } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
@@ -108,6 +108,7 @@ const teamShortcuts = {
     { path: "/attendance", label: "wwWelcomeAttendance", icon: ClipboardCheck },
   ],
   groups: [
+    { path: "/sermons", label: "pdfGroup", icon: BookOpen },
     { path: "/groups", label: "groups", icon: UsersRound },
     { path: "/calendar", label: "calendar", icon: CalendarDays },
     { path: "/attendance", label: "wwGroupAttendance", icon: ClipboardCheck },
@@ -130,7 +131,7 @@ export function WorshipTeamShortcuts({ team, shortcuts, day, preview = false, be
     {!preview && links.length === 0 && <p className={css.empty}>{t("wwTeamNoLinks")}</p>}
     {links.map(({ path, label, icon: Icon }) => preview
       ? <div key={path} className={css.workspaceLink}><Icon size={18} aria-hidden /><strong>{t(label)}</strong></div>
-      : <Link key={path} href={path === "/calendar" && day && isSunday(day) ? `${path}?date=${day}`
+      : <Link key={path} href={(path === "/calendar" || path === "/sermons") && day && isSunday(day) ? `${path}?date=${day}`
           : team === "welcome" && path === "/attendance" ? "/attendance?focus=extras#attendance-extra-entry" : path} className={css.workspaceLink} prefetch={false} onNavigate={beforeNavigate}>
         <Icon size={18} aria-hidden /><strong>{t(label)}</strong><ArrowRight size={16} aria-hidden />
       </Link>)}
