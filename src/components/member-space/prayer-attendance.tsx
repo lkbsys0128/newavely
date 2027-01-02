@@ -1,5 +1,6 @@
 "use client";
 
+import { ListEmptyState } from "@/components/list-empty-state";
 import { MemberName } from "@/components/member-name";
 import { useId, useRef, useState } from "react";
 import { CalendarCheck, Check, Heart, X } from "lucide-react";
@@ -207,7 +208,7 @@ function PersonMatches({ actor, prayer, purpose, busy, selected, choose, query }
   const { t } = useLanguage();
   const matches = usePrivate<Person[]>(actor, "prayer_attendance_find", { prayer, purpose, query }, 0, 250);
   if (!matches.data) return <Status {...matches} />;
-  if (!matches.data.length) return <p>{t("mxNoRecords")}</p>;
+  if (!matches.data.length) return <ListEmptyState inline message={t("atRosterEmpty")} />;
   return matches.data.map((person) => {
     const marked = selected?.some((entry) => entry.id === person.id && !entry.selfReported);
     return (

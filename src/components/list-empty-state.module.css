@@ -13,6 +13,22 @@
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
+.state[data-inline-search] {
+  grid-column: 1 / -1;
+  flex-basis: 100%;
+  padding-block: 2px;
+  border: 0;
+}
+.state[data-inline-search] > p {
+  margin: 0;
+  color: var(--ink);
+  font-size: .875rem;
+  line-height: 1.45;
+  text-align: start;
+  white-space: normal;
+  scroll-margin-bottom: calc(var(--mobile-dock-reserve, 0px) + var(--landscape-height, 0px) + 4px);
+}
+dialog .state[data-inline-search] > p { scroll-margin-bottom: 0; }
 /* Override surrounding list-row button styles, not the global controls. */
 .state.state > button.reset.reset {
   display: inline-flex;

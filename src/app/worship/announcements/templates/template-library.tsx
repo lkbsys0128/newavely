@@ -1,5 +1,6 @@
 "use client";
 
+import { ListEmptyState } from "@/components/list-empty-state";
 import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { ArrowLeft, PencilLine, Plus, Search, X } from "lucide-react";
@@ -101,6 +102,8 @@ export function AnnouncementTemplateLibrary({ templates: initial, editor, archiv
 
   const allChoices = mergeAnnouncementTemplates(templates, canEdit ? archive : undefined, appliedQuery);
   const choices = sourceFilter === "all" ? allChoices : allChoices.filter(choice => choice.source === sourceFilter);
+  const searchEmpty = !pending && !feedback?.error && choices.length === 0 &&
+    appliedQuery !== "" && appliedQuery === query.trim();
   const count = choices.length === 1 ? t("adsOne") : t("adsCount").replace("{count}", String(choices.length));
 
   return <div className={`${ui.layout} ${css.library}`} lang={locale}>
@@ -115,6 +118,7 @@ export function AnnouncementTemplateLibrary({ templates: initial, editor, archiv
         <Search size={16} aria-hidden /><span className={ui.buttonLabel}>{t("adsSearchButton")}</span>
       </button>
     </form>
+    {searchEmpty && <ListEmptyState inline message={t("adsNoTemplates")} />}
     {appliedQuery && <div className={css.applied}>
       <span className={css.muted}>{t("adsSearchButton")} · {appliedQuery}</span>
       <button type="button" className={ui.textAction} disabled={pending} onClick={() => { setQuery(""); run("search", ""); }}>
@@ -142,7 +146,8 @@ export function AnnouncementTemplateLibrary({ templates: initial, editor, archiv
           {source === "all" ? t("adsAllTemplates") : t(source === "saved" ? "adsSavedTemplates" : "adsHistory")} · {allChoices.filter(choice => source === "all" || choice.source === source).length}
         </button>)}
       </div>}
-      {choices.length === 0 ? <p className={ui.empty}>{t("adsNoTemplates")}</p> : <ul className={ui.list}>
+      {!choices.length && !searchEmpty && <p className={ui.empty}>{t("adsNoTemplates")}</p>}
+      {choices.length > 0 && <ul className={ui.list}>
         {choices.map(choice => <AnnouncementListEntry key={choice.key} row={choice.row}
           meta={[t(choice.source === "saved" ? "adsSavedTemplates" : "adsHistory"), choice.row.category,
             choice.source === "archive" ? choice.original.dates.filter(Boolean).join(" – ") : ""].filter(Boolean).join(" · ")}>

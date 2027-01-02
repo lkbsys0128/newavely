@@ -1,5 +1,6 @@
 "use client";
 
+import { ListEmptyState } from "@/components/list-empty-state";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { ArrowUpRight, ChevronDown, Plus, Search } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
@@ -72,8 +73,10 @@ export function WorshipArchivePicker({ preview, canAdd, onPick }: {
             onKeyDown={event => { if (event.key === "Enter" && !event.nativeEvent.isComposing) event.preventDefault(); }}
             onChange={event => { setQuery(event.target.value); setLimit(pageSize); setSelected(""); }} />
         </label>}
+        {!visible.length && songs.length > 0 && <ListEmptyState inline message={t("worshipSongArchiveNoResults")} />}
         {!canAdd && <p className={styles.message} role="status">{t("worshipSongArchiveLimit")}</p>}
-        {visible.length ? <ul className={styles.songs}>
+        {!songs.length && <p className={styles.message} role="status">{t("worshipSongArchiveEmpty")}</p>}
+        {visible.length > 0 && <ul className={styles.songs}>
           {visible.slice(0, limit).map(([songKey, versions]) => <li key={songKey}>
             <button type="button" className={styles.song} aria-expanded={songKey === selected}
               onClick={() => setSelected(songKey === selected ? "" : songKey)}>
@@ -108,7 +111,7 @@ export function WorshipArchivePicker({ preview, canAdd, onPick }: {
               })}
             </ol>}
           </li>)}
-        </ul> : <p className={styles.message} role="status">{t(songs.length ? "worshipSongArchiveNoResults" : "worshipSongArchiveEmpty")}</p>}
+        </ul>}
         {visible.length > limit && <button type="button" className={`secondary-button ${styles.more}`}
           onClick={() => setLimit(value => value + pageSize)}>{t("worshipSongArchiveMore")}</button>}
         {archive.canImport && <ArchiveImport onImported={load} />}

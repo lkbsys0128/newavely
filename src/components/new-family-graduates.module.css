@@ -26,6 +26,9 @@
 :global(html[data-keyboard]) .saveBar { position: static; }
 
 .filters { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 8px; }
+@media (min-width: 600px) {
+  .filters > div { grid-column: 1 / -1; order: 1; }
+}
 .filters select { min-width: 0; width: 100%; min-height: 44px; }
 .pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .pager button { min-height: 44px; }
