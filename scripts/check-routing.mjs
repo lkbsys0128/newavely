@@ -1,3 +1,4 @@
+import { checkPageReturn } from "./check-page-return.mjs";
 import { checkRecordsReturn } from "./check-records-return.mjs";
 import { checkMobileHelp } from "./check-mobile-help.mjs";
 import { mobileViewports } from "./mobile-viewports.mjs";
@@ -1715,6 +1716,7 @@ await withRoutingServer(async () => {
   try {
     await checkMobileHelp(browser);
     await checkRecordsReturn(browser);
+    await checkPageReturn(browser);
     await checkCompactFilters(browser);
     await checkP3CompactTargets(browser);
     await checkP9MobileLayout(browser);

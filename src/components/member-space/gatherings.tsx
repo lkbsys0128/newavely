@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageDisclosure } from "@/lib/page-return";
 import { MemberName } from "@/components/member-name";
 import { TitleHelp } from "@/components/page-help-button";
 import { Fragment, useEffect, useId, useState } from "react";
@@ -40,7 +41,7 @@ const worshipSummaries = {
 export function SundayWorship({ actor, initiallyExpanded, service }: { actor: Actor; initiallyExpanded?: boolean; service?: string }) {
   const { t } = useLanguage();
   const inline = initiallyExpanded !== undefined;
-  const [expanded, setExpanded] = useState(initiallyExpanded ?? true);
+  const [expanded, setExpanded] = usePageDisclosure("sunday", initiallyExpanded ?? true);
   const panelId = useId();
   const listing = usePrivate<WorshipStatus>(actor, "worship_status", {}, expanded ? 30000 : 0);
   const mutation = useMutation(actor);

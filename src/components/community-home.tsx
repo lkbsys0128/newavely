@@ -1,11 +1,12 @@
 "use client";
 
+import { usePageDisclosure } from "@/lib/page-return";
 import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { SeasonalGreeting } from "@/components/seasonal-greeting";
 import { YearEndBanner } from "@/components/year-end-banner";
 import { UpcomingEventLink } from "./upcoming-event-link";
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import { useHomeDayRefresh } from "@/components/use-home-day-refresh";
 import { ArrowUpRight, BookOpen, CalendarDays, ChevronDown, ChevronRight, ClipboardCheck, HandHeart, LayoutDashboard, Link2, ListChecks, Network, UserRoundPlus, UsersRound, type LucideIcon } from "lucide-react";
 import { DashboardBirthdays, type DashboardBirthdayList } from "@/components/dashboard-birthdays";
@@ -61,7 +62,7 @@ export function CommunityHome({
   showCommunity: boolean;
 }) {
   const { t, locale } = useLanguage();
-  const [allEvents, setAllEvents] = useState(true);
+  const [allEvents, setAllEvents] = usePageDisclosure("events", true);
   const agendaLabel = <><CalendarDays size={19} aria-hidden="true" />{t("communityHomeUpcoming")}</>;
   const settings = useHomeWidgets(widgets, showCommunity);
   const { visible, activeTeams, activeAttendance } = settings;

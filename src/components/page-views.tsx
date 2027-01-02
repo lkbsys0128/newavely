@@ -1,5 +1,6 @@
 "use client";
 
+import { rememberPage } from "@/lib/page-return";
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { MessageKey } from "@/lib/i18n";
 import { useLanguage } from "./language-provider";
@@ -44,6 +45,7 @@ export function PageViews({ views, defaultView, children, compact = false }: {
 
   function select(id: string) {
     if (active !== id) {
+      rememberPage();
       window.history.pushState(null, "", `#${id}`);
       window.dispatchEvent(new Event("hashchange"));
     }

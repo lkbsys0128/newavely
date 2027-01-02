@@ -1,5 +1,6 @@
 "use client";
 
+import { rememberPage } from "@/lib/page-return";
 import { ArrowLeft, Bell, BellRing, CalendarCheck, CheckCheck, ChevronRight, ClipboardList,
   BookOpen, ChartNoAxesCombined, CircleAlert, Megaphone, Mic, Music, UserPlus,
   KeyRound, MessageSquare, Newspaper, Settings2, Users, X } from "lucide-react";
@@ -97,6 +98,7 @@ export function NotificationCenter({ closeMenu, settingsRef }: { closeMenu: () =
     if (!item.read) await refresh({ p_read: [item.id] });
     if (!panel.current?.open) return;
     panel.current.close();
+    rememberPage();
     router.push(inboxDestination(item).href);
   }
 

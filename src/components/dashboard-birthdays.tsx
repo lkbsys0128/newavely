@@ -1,8 +1,8 @@
 "use client";
 
+import { usePageDisclosure } from "@/lib/page-return";
 import { MemberName } from "@/components/member-name";
 import { useLanguage } from "@/components/language-provider";
-import { useState } from "react";
 import { CakeSlice, ChevronDown } from "lucide-react";
 import styles from "./dashboard-birthdays.module.css";
 
@@ -12,7 +12,7 @@ export type DashboardBirthdayList = {
 };
 
 export function DashboardBirthdays({ data, today }: { data: DashboardBirthdayList | null; today?: string }) {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = usePageDisclosure("birthdays", false);
   const { locale, t } = useLanguage();
   const language = locale === "ko" ? "ko-KR" : "en-US";
   const formatBirthday = new Intl.DateTimeFormat(language, {
