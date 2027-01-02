@@ -1400,7 +1400,7 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
           </span></h2>
         </div>
         {emptyMessage ?? (
-          <div className="table-wrap">
+          <div className="table-wrap" data-return-scroll="members">
             <table className="member-list-table">
               <thead>
                 <tr>
@@ -2457,7 +2457,7 @@ export function NewFamilyPageContent({ user, groups, newFamilyApplicants = [], g
         <ArrowLeftRight size={16} aria-hidden="true" />
         {t("newFamilyStageHint")}
       </div>
-      <section ref={stages} className="panel new-family-stage-panel" aria-label={t("newFamilyStage")}
+      <section ref={stages} data-return-scroll="family-stages" className="panel new-family-stage-panel" aria-label={t("newFamilyStage")}
         aria-describedby="new-family-stage-hint" data-no-tab-swipe lang={locale}>
         <button
           data-stage="all"
