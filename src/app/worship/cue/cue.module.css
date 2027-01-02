@@ -480,7 +480,7 @@
 .pointTeams { color: var(--secondary-ink); text-align: end; }
 .point[data-priority=direct] { background: var(--surface); background: color-mix(in srgb, var(--point-ink) 7%, transparent); }
 .point[data-priority=direct] .pointAction { font-weight: var(--font-weight-ui); }
-@container (max-width: 925px) {
+@container (max-width: 925px) or (max-width: 54rem) {
   .row > .point { grid-column: 1/-1; grid-template-columns: auto minmax(0,1fr); gap: 4px 12px; }
   .pointAction { grid-column: 1/-1; grid-row: 2; }
 }
