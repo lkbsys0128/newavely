@@ -39,6 +39,12 @@ test("common worship access is current-week, read-only and independent of privat
     assert.equal(await get("(select count(*)::int from app_private.worship_shared_roster)"),5);
     assert.equal(await get(`(select count(*)::int from public.audit_logs where action='worship.shared_roster.backfill' and after_data='{"count":5}'::jsonb)`),1);
     const [prior,day,next]=await get("array(select (app_private.duty_sunday()+i*7)::text from generate_series(-1,1)i)");
+    const rotationMigration = read("db/172_worship_prayer_rotation.sql");
+    assert.ok(schema.includes(rotationMigration.split("end $newavely_once$;")[1].trim()));
+    await db.exec(rotationMigration);
+    await db.exec("update app_private.space_policy set enabled=true");
+    await db.query("insert into app_private.rotations values('prayer',$1,1,2)",[day]);
+    await db.query("insert into app_private.rotation_seats values('prayer',1,$1,$1),('prayer',2,$2,$2)",[admin,music]);
     const dash=()=>get("public.read_shared_worship_dashboard()");
     const cue=d=>get("public.read_worship_cue($1)",[d]);
     // A real weekly task has private notes and metadata. The projection exposes only enums.
@@ -61,6 +67,8 @@ test("common worship access is current-week, read-only and independent of privat
       assert.deepEqual(access.teams,[]);
       const sheet=await cue(day);
       assert.equal(sheet.shared,true);
+      assert.equal(sheet.rosterPrayer,"Synthetic 0");
+      assert.doesNotMatch(JSON.stringify(sheet),/Synthetic 1/);
       assert.equal(sheet.publishedOnly,true);
       assert.equal(sheet.cueSettings.editable,false);
       assert.deepEqual(sheet.songs,["Confirmed Song"]);

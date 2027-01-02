@@ -91,7 +91,9 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
   const sample = (state:Task["state"], assignee:string, time:string, note=""):Task => ({
     state, assignee, revision:1, at:saturday+"T"+time+":00-08:00", who:assignee, note,
   });
+  const rosterPrayer = day >= current && params.draft !== "1" ? "이하람" : undefined;
   const week:Week = {
+    rosterPrayer,
     day, sourceRevision:1, editor:!assignedTeam && params.view!=="read" && day >= current,
     canManageOpening:!assignedTeam && params.view!=="read" && params.view!=="editor", nextOpen:false,
     canBulletin: !assignedTeam && params.view !== "read", canImport:!assignedTeam, canSermon:!assignedTeam, ...(params.noSermon==="1" ? {sermonInfo:null} : {sermon:"ready" as const,sermonInfo:{title:"세상의 빛",passage:"마태복음 5:14-16"}}),
@@ -187,7 +189,7 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
           seconds:180, mic:"W-18", note:"사회자 소개 후 무대로 올라와 주세요.",
         }, ...cueItemIds.slice(3)],
       } : {} },
-      host:missing ? undefined : "정유진", prayer:missing ? undefined : "이하람",
+      host:missing ? undefined : "정유진", rosterPrayer, prayer:missing || rosterPrayer ? undefined : "이하람",
       order:missing ? undefined : [{title:"축도", person:"김하늘 목사"}],
       sermon:missing ? undefined : {title:"세상의 빛", passage:"마태복음 5:14-16", preacher:"김하늘 목사"},
       songs:missing ? [] : exampleSongs.map(s=>s.title),
@@ -232,7 +234,7 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
   return <main className="main-content"><PreviewContext worship />
     <WorshipBoard key={`${day}:${team ?? ""}:${task ?? ""}`} initial={week} current={current}
       team={team} task={task} musicPlan={musicPlan} songExports={songExports} previewSongs={songExports ? exampleSongs : undefined}
-      prayer={week.canBulletin ? { initial: { name: params.draft === "1" ? "" : "이하람", rotation: "" }, canPublish: !!week.canManageOpening } : undefined}
+      prayer={week.canBulletin ? { initial: { name: params.draft === "1" ? "" : "김예시", rotation: "" }, canPublish: !!week.canManageOpening } : undefined}
       preview={notices} previewParams={previewParams} scriptSample={scriptSample ?? undefined}
       permittedTeams={assignedTeam ? [assignedTeam] : undefined} />
   </main>;

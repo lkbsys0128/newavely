@@ -467,7 +467,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
         </label>}
       </div>
       {showPrayer && dashboard &&
-        <PrayerEditor key={day} day={day} basis={showPrayer} initial={prayer.initial}
+        <PrayerEditor key={day} day={day} basis={showPrayer} initial={prayer.initial} rosterPrayer={week.rosterPrayer}
           publish={prayer.canPublish && week.bulletin === "published"} preview={!!preview} onDirty={setPrayerDirty}
           onSaved={published => {
             setWeek(prev => ({ ...prev, bulletin: published ? "published" : "draft" }));

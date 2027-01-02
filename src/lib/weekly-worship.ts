@@ -15,6 +15,7 @@ export type Week = {
   overviewTeams?: import("./worship-workspaces").WorshipTeam[] | null;
   canManageOpening?: boolean; nextOpen?: boolean; currentSunday?: string;
   canSermon?: boolean; canBulletin?: boolean; canImport?: boolean;
+  rosterPrayer?: string;
   advertisementsConfirmed?: boolean | null;
   sermonInfo?: {title:string;passage:string} | null;
   versions?: Revision[];
