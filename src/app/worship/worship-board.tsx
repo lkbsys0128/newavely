@@ -43,6 +43,7 @@ import type { Slot } from "@/lib/worship-duties";
 import { PrayerPrepLink } from "@/components/prayer-prep-link";
 import { PrayerEditor } from "./prayer-assignment";
 import type { PrayerAssignment } from "./prayer-actions";
+import { MinistryTeamRoster } from "./ministry-team-roster";
 import { DutyManager } from "./duty-manager";
 
 const serviceIcons: Partial<Record<Step, typeof Megaphone>> = { ads: Megaphone, sermonSlides: Presentation, adSlides: GalleryHorizontalEnd, bulletin: Newspaper };
@@ -55,6 +56,7 @@ type BoardProps = {
   initial: Week;
   tips?: React.ReactNode;
   roster?: Slot[] | null;
+  teamRoster?: string[] | null;
   prayer?: { initial: PrayerAssignment | null; canPublish: boolean };
   current: string;
   team?: WorshipTeam;
@@ -81,7 +83,7 @@ function taskFields(week: Week, key: Step) {
   return value;
 }
 
-export function WorshipBoard({ initial, current, tips, roster, prayer, team, task, musicPlan, songExports, previewSongs,
+export function WorshipBoard({ initial, current, tips, roster, teamRoster, prayer, team, task, musicPlan, songExports, previewSongs,
   preview, previewParams, scriptSample, permittedTeams, canDiagnose = false, slidePreview = false, canSyncBulletin = false, canOpenAds = false }: BoardProps) {
   const { locale, t } = useLanguage();
   const [savedTask, setSavedTask] = useState<Step>();
@@ -512,6 +514,7 @@ export function WorshipBoard({ initial, current, tips, roster, prayer, team, tas
       {error && (!open || (hostPage && !scriptEditor)) && <p role="alert">{t(error)}</p>}
     </header>
 
+    {team && !task && teamRoster !== undefined && <MinistryTeamRoster names={teamRoster} />}
     {showMaterialDownloads && <WorshipMaterialDownloads week={week} songExports={songExports}
       previewSongs={preview ? previewSongs : undefined} studioHref={studioHref}
       hasAdsReviewRow={directAds && !!adsPage && shownTasks.includes("ads")}

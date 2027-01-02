@@ -15,6 +15,8 @@ import { SongSequence, TrackTitle } from "../../worship/worship-sequence";
 import css from "../../worship/worship.module.css";
 import type { WorshipMusicPlan } from "@/lib/worship-music";
 import styles from "./music-team.module.css";
+import { readMinistryTeamRoster } from "@/lib/supabase/ministry-team-roster";
+import { MinistryTeamRoster } from "../../worship/ministry-team-roster";
 import { MusicTeamOperations, type MusicTeamView } from "./music-team-operations";
 
 export async function MusicTeamSpace({ day, view, query, limit, manager, status, sample }: {
@@ -89,6 +91,7 @@ export async function MusicTeamSpace({ day, view, query, limit, manager, status,
         })}</ul> : <p><LocalizedText id="wwUnavailable" /></p>}
         <Link href={worshipHref({}, current)} prefetch={false}><LocalizedText id="dutyTitle" /> <ArrowRight size={14} aria-hidden /></Link>
       </section>}
+      <MinistryTeamRoster names={sample ? ["김예시", "박가명", "이가온", "최하람"] : await readMinistryTeamRoster("music")} />
       <div className={styles.shortcuts}>
         <Link href={archiveHref} prefetch={false}><Music2 size={18} aria-hidden /><LocalizedText id="musicTeamArchive" /><ArrowRight size={16} aria-hidden /></Link>
         <Link href={cueHref(day, sample?.params)} prefetch={false}><ListMusic size={18} aria-hidden /><LocalizedText id="cueTitle" /><ArrowRight size={16} aria-hidden /></Link>

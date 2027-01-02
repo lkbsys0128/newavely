@@ -1,0 +1,32 @@
+.roster {
+  margin-block: 24px;
+  padding-block: 16px 0;
+  border-block-start: 1px solid var(--line);
+  min-inline-size: 0;
+}
+.heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.heading h2 { margin: 0; color: var(--ink); font-size: 1.1875rem; font-weight: var(--font-weight-ui); }
+.heading span, .roster p { color: var(--muted); font-size: var(--ui-meta-size, 14px); line-height: 1.55; }
+.roster p { margin-block: 12px 0; }
+.names {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10em), 1fr));
+  margin: 12px 0 0;
+  padding: 0;
+  gap: 0 20px;
+}
+.names li {
+  color: var(--ink);
+  border-block-end: 1px solid var(--line);
+  padding-block: 12px;
+  min-inline-size: 0;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
