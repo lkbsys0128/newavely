@@ -98,7 +98,7 @@
 }
 .stage::after { top: 61%; background: url("/newave/clay/lawn.webp") center/cover; transform: rotate(4deg); }
 .room > .stage { border-radius: 18px; min-height: 230px; }
-.stage > span, .lawn > span, .grid button > span { display: flex; align-items: center; justify-content: center; aspect-ratio: 1; }
+.stage > span, .grid button > span { display: flex; align-items: center; justify-content: center; aspect-ratio: 1; }
 .stage > span { width: min(42%, 180px); filter: drop-shadow(0 5px 3px #4f310a55); }
 .stage > span:first-child:not(:only-child) { width: min(30%, 138px); margin-top: 6%; }
 .hero .stage > span { width: min(80%, 165px); }
@@ -114,7 +114,7 @@
 .lawn[data-zone="2"]::before { background: linear-gradient(#63b58077,#86a58d60); }
 .lawn[data-zone="3"]::before { background: linear-gradient(150deg,#ffe28288 45%,#61bdc5b5 67%,#48aadd); }
 .lawn[data-zone="4"]::before { background: linear-gradient(110deg,#88c88c88,#fdc28777); }
-.lawn > span { position: absolute; touch-action: none; cursor: grab; filter: drop-shadow(0 2px 2px #48300666); }
+.lawn > span { display: block; position: absolute; touch-action: none; cursor: grab; filter: drop-shadow(0 2px 2px #48300666); }
 .lawn > span[data-selected=true] { z-index: 2; filter: drop-shadow(0 2px 1px white) drop-shadow(0 -2px 1px white); }
 .lawn[data-active=true] { touch-action: none; cursor: crosshair; }
 .editor { padding-top: 12px; }

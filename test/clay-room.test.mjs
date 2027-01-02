@@ -107,6 +107,36 @@ test("every clay item is available regardless of order and all 25 pairs are coll
   }
 });
 
+test("placed gifts keep their individual proportions, layering and bounds on a 3:2 lawn", () => {
+  const load = appModuleLoader();
+  const { gifts } = load("src/components/clay/catalog.ts");
+  const { footprints, place, depth, nearby } = load("src/components/clay/placement.ts");
+  for (const { id, extent, box: [, , w, h] } of gifts) {
+    const { width, height } = footprints[id];
+    assert.ok(extent > 0 && extent < 50);
+    assert.ok(Math.abs(1.5 * width / height - w / h) < 1e-9);
+    assert.ok(Math.abs(Math.max(width, height / 1.5) - extent * 10) < 1e-9);
+    assert.deepEqual([...place(id, 4, 500, 500, true)], [id, 4, 500, 500, true]);
+    for (const edge of [0, 1000]) {
+      const spot = place(id, 2, edge, edge, false);
+      const [, , x, y] = spot;
+      assert.ok(x >= width / 2 && x <= 1000 - width / 2);
+      assert.ok(y >= height / 2 && y <= 1000 - height / 2);
+      assert.deepEqual(place(...spot), spot);
+    }
+  }
+  for (const [small, large] of [[0,2],[2,5],[5,1],[1,149],[8,32],[5,35]]) {
+    assert.ok(gifts[small].extent < gifts[large].extent);
+  }
+  assert.ok(depth(place(4,0,500,700,false)) < depth(place(5,0,500,550,false)));
+  const lantern = place(0,0,500,500,false);
+  const rabbit = place(8,0,610,500,false);
+  const mobile = {width: 300, height: 200};
+  assert.equal(nearby([lantern,rabbit], 550, 500, mobile), lantern);
+  assert.equal(nearby([lantern,rabbit], 560, 500, mobile), rabbit);
+  assert.equal(nearby([lantern,rabbit], 400, 500, mobile), undefined);
+});
+
 test("room cannot accept forged grants, practice status, layout shapes or another identity", async t => {
   const keys=["VERCEL_ENV","ROLE_LAB_ENABLED","NODE_ENV"];
   const orig=keys.map(k=>process.env[k]);

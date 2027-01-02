@@ -10,7 +10,7 @@ import { ListEmptyState } from "../list-empty-state";
 import type { Actor } from "@/lib/member-space";
 import type { Edit, Room, Spot } from "@/lib/clay-room";
 import { gifts, order, stories, chapter, found } from "./catalog";
-import { Figure, nameOf } from "./art";
+import { ClayCutout, Figure, nameOf } from "./art";
 import { Garden } from "./garden";
 import css from "./room.module.css";
 
@@ -30,8 +30,21 @@ function Loaded({ actor, garden }: { actor: Actor; garden: boolean }) {
 }
 
 const empty: Room = { day: "2027-01-04", revision: 0, owned: [], layout: [], eligible: false, claimed: false, canRestore: false, restores: 0 };
-export function SampleRoom() {
-  return <Collection initial={empty} />;
+export function SampleRoom({ compare = false }: { compare?: boolean }) {
+  if (!compare) return <Collection initial={empty} />;
+
+  // An opt-in scene for comparing scale. Never seed an actual member's room.
+  const layout: Spot[] = [
+    [1, 0, 188, 326, false],
+    [149, 0, 700, 310, false], [3, 0, 400, 385, false],
+    [25, 0, 863, 526, false], [4, 0, 444, 708, false],
+    [5, 0, 438, 586, false], [2, 0, 595, 691, true],
+    [0, 0, 288, 715, false], [8, 0, 755, 802, false],
+    [6, 0, 126, 626, false],
+  ];
+  return <Collection garden initial={{
+    ...empty, layout, owned: layout.map(p=>p[0]), day: "2027-01-14", revision: 11,
+  }} />;
 }
 
 function Collection({ initial, actor, garden, reload }: {
@@ -138,6 +151,7 @@ function Collection({ initial, actor, garden, reload }: {
 
   return <main className="main-content" lang={en?"en":"ko"}>
     <div className={css.room} data-editor-active="true">
+      <ClayCutout />
       <header ref={head}>
         <h1>{t("나의 성경 마을","My Bible village")}</h1>
         {actor ? <Link href="/profile" prefetch={false}>{t("내 프로필","Profile")}</Link> :

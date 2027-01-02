@@ -1,17 +1,8 @@
 import { useRef, useState, type PointerEvent } from "react";
 import type { Edit, Spot } from "@/lib/clay-room";
 import { Figure, nameOf } from "./art";
-import { gifts } from "./catalog";
+import { depth, footprints, nearby, place } from "./placement";
 import css from "./room.module.css";
-
-function width(id: number) {
-  return [0,19,13,20,14,23][gifts[id].kind];
-}
-function place(id: number, zone: number, x: number, y: number, flip: boolean): Spot {
-  const margin = width(id)*5;
-  return [id,zone,Math.round(Math.max(margin,Math.min(1000-margin,x))),
-    Math.round(Math.max(margin*1.5,Math.min(1000-margin*1.5,y))),flip];
-}
 
 export function Garden({ en, owned, layout, update, saved, selected, select, zone, changeZone, changed, disabled, canRestore, restores, apply, reveal }: {
   en: boolean; owned: number[]; layout: Spot[]; saved: Spot[]; update: (v: Spot[]) => void;
@@ -26,22 +17,25 @@ export function Garden({ en, owned, layout, update, saved, selected, select, zon
   const gesture = useRef<{pointer: number; id:number; dx:number; dy:number; flip:boolean} | null>(null);
   const zones = en ? ["Shepherd’s hill","Field of promise","Royal garden","Sea of Galilee","Our village"] :
     ["목자의 언덕","약속의 들판","왕의 정원","갈릴리 호숫가","우리의 마을"];
-  const current = layout.find(p=>p[0]===selected);
+  // Reproject older edge placements without rewriting any stored coordinates.
+  const projected = layout.map(spot => place(...spot));
+  const current = projected.find(p=>p[0]===selected);
   function commit(p: Spot) {
     if (disabled || !owned.includes(p[0])) return;
     update([...layout.filter(s=>s[0]!==p[0]),p]);
   }
-  function point(e: PointerEvent<HTMLDivElement>) {
-    const rect=e.currentTarget.getBoundingClientRect();
+  function point(e: PointerEvent<HTMLDivElement>, rect=e.currentTarget.getBoundingClientRect()) {
     return [(e.clientX-rect.left)*1000/rect.width,(e.clientY-rect.top)*1000/rect.height];
   }
   function start(e: PointerEvent<HTMLDivElement>) {
     if (disabled || !e.isPrimary || e.button!==0 || gesture.current) return;
     const target = (e.target as HTMLElement).closest<HTMLElement>("[data-piece]");
-    const at = target ? layout.find(p=>p[0]===Number(target.dataset.piece)) : null;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const [x,y]=point(e,rect);
+    const at = target ? shown.find(p=>p[0]===Number(target.dataset.piece)) :
+      selected===null && e.pointerType==="touch" ? nearby(shown,x,y,rect) : undefined;
     const id = at?.[0] ?? selected;
     if (id===null) return;
-    const [x,y]=point(e);
     const flip = at?.[4] ?? current?.[4] ?? false;
     gesture.current={pointer:e.pointerId,id,dx:at?x-at[2]:0,dy:at?y-at[3]:0,flip};
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -54,10 +48,11 @@ export function Garden({ en, owned, layout, update, saved, selected, select, zon
     const next=place(g.id,zone,x-g.dx,y-g.dy,g.flip);
     if (end) {
       gesture.current=null;show(null);
-      if (!layout.some(p=>p[0]===g.id&&p[1]===zone&&p[2]===next[2]&&p[3]===next[3])) commit(next);
+      if (!projected.some(p=>p[0]===g.id&&p[1]===zone&&p[2]===next[2]&&p[3]===next[3])) commit(next);
     } else show(next);
   }
-  const shown = (drag?[...layout.filter(p=>p[0]!==drag[0]),drag]:layout).filter(p=>p[1]===zone).sort((a,b)=>a[3]-b[3]);
+  const shown = (drag ? [...projected.filter(p=>p[0]!==drag[0]),drag] : projected)
+    .filter(p=>p[1]===zone).sort((a,b)=>depth(a)-depth(b));
   return <>
     <label className={css.scene}>{t("구역","Area")}
       <select value={zone} onChange={e=>changeZone(Number(e.target.value))}>
@@ -68,8 +63,9 @@ export function Garden({ en, owned, layout, update, saved, selected, select, zon
       onPointerDown={start} onPointerMove={e=>move(e)} onPointerUp={e=>move(e,true)}
       onLostPointerCapture={()=>{gesture.current=null;show(null);}}>
       {shown.map(([id,,x,y,flip])=><span key={id} data-piece={id} data-selected={selected===id} style={{
-        left:x/10+"%",top:y/10+"%",width:width(id)+"%",transform:"translate(-50%, -50%) scaleX("+(flip?-1:1)+")",
-      }}><Figure id={id} /></span>)}
+        left:x/10+"%",top:y/10+"%",width:footprints[id].width/10+"%",
+        height:footprints[id].height/10+"%",transform:"translate(-50%, -50%) scaleX("+(flip?-1:1)+")",
+      }}><Figure id={id} placed /></span>)}
     </div>
     {selected!==null && <div className={css.editor}>
       <strong>{name(selected)}</strong>
