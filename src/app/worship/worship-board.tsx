@@ -92,7 +92,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
   const allowAdsLink = canOpenAds || !!preview;
   const [week, setWeek] = useState(initial);
   const [open, setOpen] = useState<Step | undefined>(
-    (service && allowAdsLink && task === "ads" && (initial.materials?.managedAds || scopedTeam)) ||
+    task === "bulletin" || (service && allowAdsLink && task === "ads" && (initial.materials?.managedAds || scopedTeam)) ||
     (task === "music" && musicPlan) || (task==="script" && initial.tasks.script?.state==="done" &&
       initial.tasks.script.published && !needsReview(initial,"script") && adsConfirmed(initial)) ? undefined : task);
   const [draft, setDraft] = useState<Update>(() => task ? taskFields(initial, task) : fields());
@@ -200,6 +200,12 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
     : canOpenAds ? announcementWorkspaceHref(day) : undefined;
   const studioHref = service && !preview && slidePreview && adsPage
     ? adsPage + "&studio=1#approved-slides" : undefined;
+  function bulletinHref() {
+    if (preview) return editor ? "/worship/preview/bulletin-sync" : undefined;
+    if (week.bulletin) return week.links?.bulletin;
+    // Opening a missing date normally falls back to the latest issue.
+    if (canSyncBulletin) return `/bulletin?date=${day}&worshipSync=1#worship-bulletin-sync`;
+  }
   function taskHrefFor(key: Step) {
     if (key === "ads" && adsPage && (day >= current || materials?.managedAds)) return adsPage;
     if (key === "sermon" && week.canSermon && week.sermon) {
@@ -208,7 +214,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
     return hrefFor(worshipTaskView(key));
   }
   const paused=!!preview || day<current || busy || !!open || musicEditing;
-  const adsLanding = directAds && task === "ads";
+  const directLanding = task === "bulletin" || (directAds && task === "ads");
   useEffect(()=>{
     if (paused) return;
     let stopped=false;
@@ -252,7 +258,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
     }
     const resume=()=>schedule(0);
     // The direct link replaces an initially open panel. Reuse the server snapshot on arrival.
-    if (adsLanding) schedule(60_000);
+    if (directLanding) schedule(60_000);
     else resume();
     document.addEventListener("visibilitychange",resume);
     window.addEventListener("online",resume);
@@ -262,7 +268,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
       document.removeEventListener("visibilitychange",resume);
       window.removeEventListener("online",resume);
     };
-  },[paused,day,early,current,team,task,scopedTeam,adsLanding]);
+  },[paused,day,early,current,team,task,scopedTeam,directLanding]);
   const date=new Intl.DateTimeFormat(locale==="ko"?"ko-KR":"en-US",{
     timeZone:"UTC",month:"long",day:"numeric",year:day.slice(0, 4) === current.slice(0, 4) ? undefined : "numeric",
     weekday:locale==="ko"?undefined:"short",
@@ -583,8 +589,8 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
         const slideBlocked = slide && file !== "wwSlideFileUploaded";
         const blocked = slide && (waitingForAds || slideBlocked);
         const statusLabel = t(statusKey);
-        const longStatus = service && (statusKey === "wwAdsLater" || statusKey === "wwBulletinDraftPending");
-        const status = <TaskStatus status={taskStatus} long={longStatus} />;
+        const status = <TaskStatus long={service && statusKey === "wwAdsLater"}
+          status={statusKey === "wwBulletinDraftPending" ? { ...taskStatus, label: "bulletinDraft" } : taskStatus} />;
         const expanded = open === key;
         const [name, taskTeam] = labels[key];
         // A verified legacy sheet can still use its dated approval flow.
@@ -593,23 +599,27 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
         const autoComplete = key === "sermon" && week.sermon === "ready";
         const actionLabel = t(canEditTask && !autoComplete ? "wwChangeStatus" : key === "ads" && adsPage ? "wwReviewAdsAction" : "wwOpenTask");
 
-        if (directAds && adsPage && key === "ads") {
+        if (key === "bulletin" || (directAds && adsPage && key === "ads")) {
           const confirmed = shownState === "done";
-          return <div key={key} className={css.item} id="prep-ads">
-            <Link className={css.row} href={adsPage} onNavigate={beforeNavigate} prefetch={false}
-              data-state={shownState}>
-              <Megaphone className={css.taskIcon} size={21} strokeWidth={1.7} aria-hidden />
-              <span className={css.detail}>
-                <strong>{t("adsWorkspace")}</strong>
-                {task?.assignee && <small><MemberNames inline names={task.assignee} /></small>}
-              </span>
-              <span className={css.rowAction}>
-                {status}
-                <ChevronRight size={18} aria-hidden/>
-              </span>
-            </Link>
-            {isCurrent && !confirmed && <p className={css.sr}>{t("wwServiceAdsHint")}</p>}
-            {task?.note && <p className={css.adsHint}>{t("wwNote")} · {task.note}</p>}
+          const href = key === "ads" ? adsPage : bulletinHref();
+          const row = <>
+            {TaskIcon && <TaskIcon className={css.taskIcon} size={21} strokeWidth={1.7} aria-hidden />}
+            <span className={css.detail}>
+              <strong>{t(key === "ads" ? "adsWorkspace" : name)}</strong>
+              {task?.assignee && <small><MemberNames inline names={task.assignee} /></small>}
+              {key === "bulletin" && waitingForAds && !confirmed && <small>{t(early ? "wwAdsLater" : "wwAdsWaiting")}</small>}
+            </span>
+            <span className={css.rowAction}>
+              {status}
+              {href && <ChevronRight size={18} aria-hidden />}
+            </span>
+          </>;
+          return <div key={key} className={css.item} id={"prep-" + key}>
+            {href
+              ? <Link className={css.row} href={href} onNavigate={beforeNavigate} prefetch={false} data-state={shownState}>{row}</Link>
+              : <div className={css.row} data-state={shownState}>{row}</div>}
+            {key === "ads" && isCurrent && !confirmed && <p className={css.sr}>{t("wwServiceAdsHint")}</p>}
+            {task?.note && <p className={css.taskNote}>{t("wwNote")} · {task.note}</p>}
           </div>;
         }
 
@@ -636,10 +646,6 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
               <div className={css.source}>
                 <span className={css.sourceDate}><time dateTime={day}>{date}</time>{week.checked && <small>{t("wwChecked")} · <time dateTime={week.checked}>{stamp({at:week.checked})} PT</time></small>}</span>
                 <span>{!service && t(taskTeam) + " · "}{t(file ?? label)}{key === "ads" && materials?.count && !materials.sheetError ? " · " + materials.count + t("wwCount") : ""}</span>
-                {key === "bulletin" && week.bulletin && <span className={css.sourcePublication}>{week.bulletin === "published" ? (locale === "ko" ? "주보 게시됨" : "Bulletin published") : t("bulletinDraft")}</span>}
-                {key === "bulletin" && (canSyncBulletin || (preview && editor)) &&
-                  <Link href={preview ? "/worship/preview/bulletin-sync" : `/bulletin?date=${day}&worshipSync=1#worship-bulletin-sync`}
-                    prefetch={false} onNavigate={beforeNavigate}>{t("worshipSyncOpen")}<RefreshCw size={14} aria-hidden /></Link>}
                 {key === "adSlides" && studioHref &&
                   <Link href={studioHref} prefetch={false} onNavigate={beforeNavigate}>{t("slideHead")}</Link>}
                 {key === "ads" && adsPage &&
@@ -657,7 +663,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
                   </button>
                 </div>}
               </div>}
-              {waitingForAds && (slide || key === "bulletin") &&
+              {waitingForAds && slide &&
                 <div className={css.statusBlocker}>
                   <p>{t(early ? "wwAdsLater" : "wwAfterApproval")}</p>
                   {waitingForAds && isCurrent && service && !directAds && (adsPage
