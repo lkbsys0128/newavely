@@ -425,6 +425,8 @@ WCAG 2.2 AA를 목표로 검증한다.
 - Semantic HTML, 올바른 heading hierarchy, accessible name, 적절한 ARIA.
 - Keyboard navigation, 명확한 focus-visible, 고정 UI에 가려지지 않는 포커스.
 - 버튼으로 연 대화상자는 닫기 버튼, Esc, 뒤로 가기로 닫은 뒤 열었던 버튼에 초점을 돌려준다. 페이지 내 주소 이동이 끝난 뒤 확인한다. 직접 링크로 진입한 경우에는 초점을 임의의 버튼으로 옮기지 않는다.
+- 날짜 하나에는 읽기용 문구를 한 번만 제공한다. 날짜를 숫자나 요일로 줄여 보이면 `time[datetime]`에 전체 날짜를 현지 언어로 제공하고, 같은 뜻의 축약 표시는 `aria-hidden`으로 제외한다. `time`에 직접 `aria-label`을 지정하지 않는다.
+- 날짜가 링크 이름이면 동작 설명은 `aria-describedby`로 연결하고 상위 영역에 그 이름을 반복하지 않는다. 월별 표에는 연월을 한 번만 지정하고 첫 열은 ‘날짜’로 읽힌다. 실제 당일에만 `aria-current="date"`를 사용하고 과거의 완료 상태는 ‘완료’로 안내한다.
 - 상태를 색상만으로 전달하지 않기.
 - 실제 콘텐츠 이미지의 적절한 alt, 장식 그래픽의 보조 기술 제외.
 - 확대, 긴 한국어/영어, reduced motion, 모바일 터치 영역 및 safe area 검증.

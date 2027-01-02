@@ -53,6 +53,7 @@ function MemberCare({ lists }: { lists: CareLists }) {
 function PrayerTrend({ week }: { week: NonNullable<Overview["week"]> }) {
   const { t, locale } = useLanguage();
   const maximum = Math.max(1, ...week.days.map(day => day.count));
+  const spokenDate = new Intl.DateTimeFormat(locale, { dateStyle: "full", timeZone: "UTC" });
   const dateFormat = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", timeZone: "UTC" });
   const weekday = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
   return <>
@@ -60,10 +61,12 @@ function PrayerTrend({ week }: { week: NonNullable<Overview["week"]> }) {
     <ol className={css.trend} aria-label={t("pastoralLastWeek")}>
       {week.days.map(({ date, count }, index) => {
         const day = new Date(date);
-        return <li key={date} title={dateFormat.format(day)}>
-          <strong>{count}</strong>
-          <span aria-hidden className={css.track}><i style={{ height: `${count * 100 / maximum}%` }} /></span>
-          <time dateTime={date} aria-label={dateFormat.format(day)}>{index === 6 ? t("pastoralToday") : weekday.format(day)}</time>
+        const requests = t(count === 1 ? "pastoralOneRequest" : "pastoralRequests").replace("{count}", String(count));
+        return <li key={date} aria-current={index === 6 ? "date" : undefined}>
+          <span className="visually-hidden">{spokenDate.format(day)}, {requests}</span>
+          <strong aria-hidden="true">{count}</strong>
+          <span aria-hidden className={css.track} title={dateFormat.format(day)}><i style={{ height: `${count * 100 / maximum}%` }} /></span>
+          <time dateTime={date} aria-hidden="true">{index === 6 ? t("pastoralToday") : weekday.format(day)}</time>
         </li>;
       })}
     </ol>
