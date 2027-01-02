@@ -30,7 +30,7 @@ function Loaded({ actor, garden }: { actor: Actor; garden: boolean }) {
 }
 
 const empty: Room = { day: "2027-01-04", revision: 0, owned: [], layout: [], eligible: false, claimed: false, canRestore: false, restores: 0 };
-export function SampleRoom({ compare = false }: { compare?: boolean }) {
+export function SampleRoom({ compare = false, previewCard = false }: { compare?: boolean; previewCard?: boolean }) {
   if (!compare) return <Collection initial={empty} />;
 
   // An opt-in scene for comparing scale. Never seed an actual member's room.
@@ -42,18 +42,19 @@ export function SampleRoom({ compare = false }: { compare?: boolean }) {
     [0, 0, 288, 715, false], [8, 0, 755, 802, false],
     [6, 0, 126, 626, false],
   ];
-  return <Collection garden initial={{
+  return <Collection garden previewCard={previewCard} initial={{
     ...empty, layout, owned: layout.map(p=>p[0]), day: "2027-01-14", revision: 11,
   }} />;
 }
 
-function Collection({ initial, actor, garden, reload }: {
-  initial: Room; actor?: Actor; garden?: boolean; reload?: () => void;
+function Collection({ initial, actor, garden, reload, previewCard }: {
+  initial: Room; actor?: Actor; garden?: boolean; reload?: () => void; previewCard?: boolean;
 }) {
   const en = useLanguage().locale === "en";
   const t = (ko: string, english: string) => en ? english : ko;
   const name = (i: number) => nameOf(i, en);
   const [data, setData] = useState(initial);
+  const [card, setCard] = useState(!!previewCard);
   const [tab, setTab] = useState(garden ? 1 : 0);
   const [picked, pick] = useState(5);
   const [scene, setScene] = useState(0);
@@ -150,7 +151,7 @@ function Collection({ initial, actor, garden, reload }: {
   const labels = [t("전체","All"),t("인물","People"),t("동물","Animals"),t("자연","Nature"),t("소품","Decor"),t("건물","Buildings")];
 
   return <main className="main-content" lang={en?"en":"ko"}>
-    <div className={css.room} data-editor-active="true">
+    <div className={css.room} data-editor-active="true" data-compare={tab===1 && card}>
       <ClayCutout />
       <header ref={head}>
         <h1>{t("나의 성경 마을","My Bible village")}</h1>
@@ -210,7 +211,7 @@ function Collection({ initial, actor, garden, reload }: {
           <button type="button" disabled={12*(page+1)>=results.length} onClick={()=>move(category,text,page+1)}>{t("다음","Next")}</button>
         </div>}
       </>}
-      {tab===1 && <Garden {...{en,owned,layout,update,zone,changeZone,selected,select,apply,changed,reveal}}
+      {tab===1 && <Garden memberId={actor?.member} {...{en,card,setCard,owned,layout,update,zone,changeZone,selected,select,apply,changed,reveal}}
         disabled={busy||error} saved={data.layout} canRestore={data.canRestore} restores={data.restores} />}
       {tab===2 && <>
         <label className={css.scene}>{t("모은 장면","Collected")} · {total} / 25

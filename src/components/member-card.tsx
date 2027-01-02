@@ -1,6 +1,6 @@
 "use client";
 
-import { type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import { X, UsersRound, HandHeart } from "lucide-react";
@@ -136,19 +136,13 @@ function PageCards() {
     key={selection.anchor.dataset.profileId || selection.anchor.dataset.profileName} />;
 }
 
-function Card({ anchor, pinned, sheet, dialog, dismiss }: Selection & {
-  sheet: boolean; dialog: RefObject<HTMLDialogElement | null>; dismiss: () => void;
-}) {
-  const { locale, t } = useLanguage();
-  const id = useId();
-  const ref = useRef<HTMLDivElement>(null);
+// No lookup in the sample room. Real cards use the same session-bound endpoint.
+export function useMemberCard(memberId?: string, name?: string) {
   const [profile, setProfile] = useState<Profile | null>();
   const [failed, setFailed] = useState(false);
-  const name = anchor.dataset.profileName!;
-  const memberId = anchor.dataset.profileId;
-  const action = anchor.parentElement?.closest<HTMLElement>("a[href],button,summary");
 
   useEffect(() => {
+    if (!memberId && !name) return;
     const controller = new AbortController();
     const signal = controller.signal;
     const timer = window.setTimeout(() => { controller.abort(); setFailed(true); }, 10000);
@@ -165,6 +159,56 @@ function Card({ anchor, pinned, sheet, dialog, dismiss }: Selection & {
     }, 0);
     return () => { clearTimeout(start); clearTimeout(timer); controller.abort(); };
   }, [memberId, name]);
+
+  return { profile, failed };
+}
+
+export function MemberCardContent({ id, name, profile, failed, action, dismiss, subtitle, children }: {
+  id: string; name: string; profile?: Profile | null; failed: boolean;
+  action?: HTMLElement | null; dismiss: () => void; subtitle?: string; children?: ReactNode;
+}) {
+  const { t } = useLanguage();
+  return (
+    <>
+      <header>
+        <MemberAvatar size="large" value={profile?.avatar} />
+        <strong id={id}>{profile?.name ?? name}{subtitle && <small>{subtitle}</small>}</strong>
+        <button type="button" onClick={dismiss} aria-label={t("close")}><X size={19} aria-hidden /></button>
+      </header>
+      <div className="profile-card-body">
+        {children}
+        {profile ? <>
+          <dl>
+            <div><dt><HandHeart size={16} aria-hidden />{t("cardMinistry")}</dt>
+              <dd>{profile.ministries.join(" · ") || t("cardNone")}</dd></div>
+            <div><dt><UsersRound size={16} aria-hidden />{t("cardGroup")}</dt>
+              <dd>{profile.group || t("cardNone")}</dd></div>
+          </dl>
+          <div className="profile-card-note">
+            <strong>{t("profileToday")}</strong>
+            <p>{profile.message || t("cardNoMessage")}</p>
+          </div>
+        </> : <p role="status">{t(failed ? "cardFailed" : profile === null ? "cardUnavailable" : "cardLoading")}</p>}
+        {action && <button className="profile-card-action" type="button" onClick={() => {
+          dismiss();
+          action.click();
+        }}>{action.getAttribute("aria-label") || t(action.matches('a[href^="/members/"]') ? "cardDetails" : "cardAction")}</button>}
+      </div>
+    </>
+  );
+}
+
+function Card({ anchor, pinned, sheet, dialog, dismiss }: Selection & {
+  sheet: boolean; dialog: RefObject<HTMLDialogElement | null>; dismiss: () => void;
+}) {
+  const { locale } = useLanguage();
+  const id = useId();
+  const ref = useRef<HTMLDivElement>(null);
+  const name = anchor.dataset.profileName!;
+  const memberId = anchor.dataset.profileId;
+  const action = anchor.parentElement?.closest<HTMLElement>("a[href],button,summary");
+
+  const { profile, failed } = useMemberCard(memberId, name);
 
   useLayoutEffect(() => {
     if (sheet) {
@@ -198,33 +242,7 @@ function Card({ anchor, pinned, sheet, dialog, dismiss }: Selection & {
     if (pinned) ref.current?.focus({ preventScroll: true });
   }, [pinned, sheet]);
 
-  const content = (
-    <>
-      <header>
-        <MemberAvatar size="large" value={profile?.avatar} />
-        <strong id={id}>{profile?.name ?? name}</strong>
-        <button type="button" onClick={dismiss} aria-label={t("close")}><X size={19} aria-hidden /></button>
-      </header>
-      <div className="profile-card-body">
-        {profile ? <>
-          <dl>
-            <div><dt><HandHeart size={16} aria-hidden />{t("cardMinistry")}</dt>
-              <dd>{profile.ministries.join(" · ") || t("cardNone")}</dd></div>
-            <div><dt><UsersRound size={16} aria-hidden />{t("cardGroup")}</dt>
-              <dd>{profile.group || t("cardNone")}</dd></div>
-          </dl>
-          <div className="profile-card-note">
-            <strong>{t("profileToday")}</strong>
-            <p>{profile.message || t("cardNoMessage")}</p>
-          </div>
-        </> : <p role="status">{t(failed ? "cardFailed" : profile === null ? "cardUnavailable" : "cardLoading")}</p>}
-        {action && <button className="profile-card-action" type="button" onClick={() => {
-          dismiss();
-          action.click();
-        }}>{action.getAttribute("aria-label") || t(action.matches('a[href^="/members/"]') ? "cardDetails" : "cardAction")}</button>}
-      </div>
-    </>
-  );
+  const content = <MemberCardContent {...{ id, name, profile, failed, action, dismiss }} />;
   const host = anchor.closest("dialog[open], [popover]") ?? document.body;
   if (sheet) return createPortal(
     <dialog data-profile-panel ref={dialog} className="profile-card" lang={locale} aria-labelledby={id}

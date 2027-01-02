@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { load as html } from "cheerio";
 import { PGlite } from "@electric-sql/pglite";
 import { appModuleLoader } from "./helpers/load-app-module.mjs";
 import { migrationGuard } from "../scripts/migration-guard.mjs";
@@ -135,6 +138,41 @@ test("placed gifts keep their individual proportions, layering and bounds on a 3
   assert.equal(nearby([lantern,rabbit], 550, 500, mobile), lantern);
   assert.equal(nearby([lantern,rabbit], 560, 500, mobile), rabbit);
   assert.equal(nearby([lantern,rabbit], 400, 500, mobile), undefined);
+});
+
+test("card preview mirrors just the current scene without editor state, private data or a public card change", () => {
+  const language = { useLanguage: () => ({ locale: "ko", t: key => key }) };
+  const load = appModuleLoader({ mocks: {
+    "./language-provider": language,
+    "../language-provider": language,
+    "./member-avatar": { MemberAvatar: () => null },
+  } });
+  const { Garden } = load("src/components/clay/garden.tsx");
+  const { MemberCardContent } = load("src/components/member-card.tsx");
+  const layout = [[5,0,470,610,true],[2,1,200,300,false]];
+  function render(overrides) {
+    return html(renderToStaticMarkup(createElement(Garden, {
+      en:false, card:true, owned:[5,2,0], zone:0, selected:5, saved:[], layout, changed:true, ...overrides,
+    })));
+  }
+  const preview = render({});
+  const picture = preview(".profile-card [role=img]");
+  assert.equal(picture.attr("aria-label"), "목자의 언덕, 다윗");
+  assert.equal(picture.children().length, 1);
+  assert.equal(picture.children().attr("style"), preview("[data-piece='5']").attr("style"));
+  assert.equal(picture.find("[data-piece],[data-selected=true],button").length, 0);
+  assert.equal(preview(".profile-card dd").length, 2);
+  assert.equal(render({zone:1})(".profile-card [role=img]").attr("aria-label"), "약속의 들판, 아기 양");
+  assert.equal(render({zone:2})(".profile-card [role=img]").children().length, 0);
+  assert.equal(render({card:false})(".profile-card").length, 0);
+  const owner = render({memberId:id(11)});
+  assert.doesNotMatch(owner(".profile-card").text(), /김하늘|올리브순/);
+  assert.equal(owner(".profile-card [role=status]").text(), "cardLoading");
+  const normal = html(renderToStaticMarkup(createElement(MemberCardContent, {
+    name:"Member", profile:{name:"Member", ministries:[], group:null, message:"Hello"},
+  })));
+  assert.equal(normal("[role=img], [data-zone], header small").length, 0);
+  assert.equal(normal(".profile-card-note p").text(), "Hello");
 });
 
 test("room cannot accept forged grants, practice status, layout shapes or another identity", async t => {
