@@ -1,5 +1,6 @@
 import { mobileViewports } from "./mobile-viewports.mjs";
 import { chromium } from "playwright-core";
+import { checkLargeText } from "./check-large-text.mjs";
 import { checkP4Contrast } from "./check-p4-contrast.mjs";
 import { checkP5Accessibility } from "./check-p5-accessibility.mjs";
 import { spawn } from "node:child_process";
@@ -469,6 +470,7 @@ async function checkLargeTextLayout(browser) {
     await search.fill("");
     await page.locator("#member-list tbody tr").first().waitFor();
     await checkLabelSpacing(page);
+    await checkLargeText(page, base);
   } finally {
     await page.close();
   }

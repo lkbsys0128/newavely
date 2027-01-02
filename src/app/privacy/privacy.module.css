@@ -29,6 +29,9 @@
 }
 
 .header h1 {
+  text-wrap: balance;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
   margin-block: .25rem .75rem;
   font-size: var(--page-title-size);
   line-height: 1.28;

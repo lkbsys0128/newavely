@@ -15,6 +15,15 @@
 @media (max-width: 390px) {
   .resource-page:lang(en) .collection-heading .wave-line:has(+ button) { display: none; }
 }
+@media (max-width: 540px) {
+  :root:is([data-text-size="larger"], [data-text-size="largest"]) .resource-page .collection-heading .wave-line { display: none; }
+  :root:is([data-text-size="larger"], [data-text-size="largest"]) .resource-row > a { flex-basis: 100%; }
+  :root:is([data-text-size="larger"], [data-text-size="largest"]) .resource-row { justify-content: flex-end; }
+  :root:is([data-text-size="larger"], [data-text-size="largest"]) .resource-page .collection-heading > button {
+    margin-inline-start: 0;
+  }
+  .resource-page .collection-heading h1 { word-break: keep-all; text-wrap: balance; }
+}
 .collection-heading .wave-line + button { margin-inline-start: 10px; }
 .mx .collection-heading > button, .resource-row :is(.resource-copy, .icon-button) {
   display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0;

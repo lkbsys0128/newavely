@@ -84,8 +84,10 @@ test("welcome opens the latest eligible service, never a future or invalid event
 test("session shortcuts combine same-day events and are scoped by role", () => {
   const admin = render(attendanceFixture({role:"admin",weeks:8}));
   assert.match(admin,/href="\/attendance\?focus=extras"/);
-  assert.equal(admin.match(/<time dateTime=/gi)?.length,5);
-  assert.match(admin,/atWorship · atGroup/);
+  const sessions = admin.match(/<h2>atSessions<\/h2>(.*?)<\/section>/s)?.[1] ?? "";
+  assert.equal(sessions.match(/<time dateTime=/gi)?.length, 5);
+  assert.match(sessions, /atWorship · atGroup/);
+  assert.match(admin, /<time dateTime="[^"]+">[^<]+<\/time> – <time dateTime="[^"]+">[^<]+<\/time> · atThroughYesterday/i);
   const staff = render(attendanceFixture({role:"staff"}));
   assert.doesNotMatch(staff,/href="\/attendance\?focus=extras"/);
   assert.match(staff,/atSessions/);
