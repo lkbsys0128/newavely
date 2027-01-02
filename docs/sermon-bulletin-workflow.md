@@ -93,9 +93,10 @@ still apply. Test with synthetic guides via node --test test/sermon-pdf.test.mjs
    unrelated announcement and guidance content remains intact. The source ID and
    revision are retained privately. Source edits never mutate published bulletins.
 3. Generate English sermon and sharing from the selected sermon. In the announcements
-   editor, load all sections of the fixed Google Sheet first, then optionally choose
-   AI 주보 광고 작성 to draft detailed Korean and English notices. No sermon selection is required for announcements. The AI
-   receives the reviewed source snapshot, not a second silently refreshed sheet.
+   tab, approved Newavely announcements for the selected Sunday load automatically.
+   Choose AI 주보 광고 작성 to draft detailed Korean and English notices. The server
+   checks the approved revision before and after generation. Missing or pending
+   approvals never fall back to a spreadsheet. No sermon selection is required.
    Review the candidate,
    warnings, translations, and calendar dates/times before applying it. Each explicit
    apply replaces only that part; it does not save or publish the bulletin.
@@ -121,8 +122,8 @@ bulletin editing or publication rights. Pending accounts cannot submit.
 - Server-only environment variables: existing `OPENAI_API_KEY`; explicit
   `BULLETIN_AI_MODEL` supporting Responses structured outputs; `BULLETIN_AI_ENABLED=true`
   only after Preview verification. Without these, manual sermon editing/import works.
-- Existing `GOOGLE_SERVICE_ACCOUNT_EMAIL` and `GOOGLE_PRIVATE_KEY` must have viewer
-  access to the announcements sheet. Preview and Production need separate settings.
+- Bulletin announcements use the approved Newavely revision. The separate
+  announcement workspace can still import spreadsheet content for approval.
 - No `NEXT_PUBLIC_` secrets or new cron. Only the server can invoke the privileged
   draft sync RPC. AI is disabled by default.
 - Deploy code after the migration. Test complete Preview authoring/import/generation/

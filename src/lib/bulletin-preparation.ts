@@ -8,16 +8,12 @@ import type { Sermon } from "@/lib/sermons";
 import { generationKind, bulletinGenerationInput, parseBulletinGeneration, type GenerationCandidate } from "@/lib/bulletin-generation";
 import { generateBulletinPart } from "@/lib/bulletin-generation-server";
 import { allAnnouncementRows } from "@/lib/bulletin-announcements";
-import { loadBulletinAnnouncements } from "@/app/bulletin/actions";
+import { readManagedAnnouncementSnapshot } from "@/lib/supabase/announcement-snapshot";
+import { isSunday } from "@/lib/weekly-worship";
 import { generationErrorCode, generationErrorMessages } from "@/lib/bulletin-generation-errors";
-import { type BulletinRow, newBulletinRow } from "@/lib/bulletin-content";
+import type { BulletinRow } from "@/lib/bulletin-content";
 import type { BulletinStage } from "@/lib/ai-generation-progress";
 import type { BulletinPreparationResult } from "@/lib/bulletin-progress-client";
-
-const announcementInput = z.array(z.object({
-  id: z.string().min(1).max(120), title: z.string().min(1).max(120), body: z.string().max(10000),
-  url: z.string().max(2000).refine(value => !value || (() => { try { const url = new URL(value); return url.protocol === "https:" && !url.username && !url.password; } catch { return false; } })()),
-}).strict()).min(1).max(50).refine(rows => new Set(rows.map(row => row.id)).size === rows.length);
 
 export async function editor(materialsOnly = false) {
   const { supabase, user } = await getRequestAuth();
@@ -34,20 +30,28 @@ export async function prepareBulletinCandidate(input: unknown, report?: (stage: 
   try {
     report?.("input");
     const supabase = await editor();
-    const value = z.object({ id: z.string().uuid(), sermonId: z.string().uuid().optional(), version: z.number().int().positive().optional(), date: z.string().refine(validBulletinDate), kind: generationKind, announcements: announcementInput.optional() }).strict()
-      .refine(value => value.kind === "announcements" || (value.sermonId && value.version && !value.announcements)).parse(input);
+    const value = z.object({
+      id: z.string().uuid(), date: z.string().refine(validBulletinDate), kind: generationKind,
+      sermonId: z.string().uuid().optional(), version: z.number().int().positive().optional(),
+      announcementDigest: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+    }).strict().refine(value => value.kind === "announcements"
+      ? isSunday(value.date) && value.announcementDigest && !value.sermonId && !value.version
+      : value.sermonId && value.version && !value.announcementDigest).parse(input);
     requestId = value.id;
     if (process.env.BULLETIN_AI_ENABLED !== "true" || !process.env.BULLETIN_AI_MODEL || !process.env.OPENAI_API_KEY) return { error: "sermonAiUnavailable" };
     let sermon: Sermon | undefined;
-    if (value.kind !== "announcements") {
+    let rows: BulletinRow[] = [];
+    if (value.kind === "announcements") {
+      stage = "announcements";
+      const approved = await readManagedAnnouncementSnapshot(value.date);
+      if (!approved?.approved || approved.digest !== value.announcementDigest) return { error: "bulletinAdsChanged" };
+      rows = allAnnouncementRows(approved.parsed);
+      if (!rows.length) return { error: "bulletinAdsEmpty" };
+    } else {
       const source = await supabase.from("sermon_materials").select("*").eq("id", value.sermonId!).single();
       if (source.error || source.data.version !== value.version || source.data.state !== "ready") return { error: "sermonConflict" };
       sermon = source.data as Sermon;
     }
-    stage = "sheet";
-    const sheet = value.kind === "announcements" && !value.announcements ? await loadBulletinAnnouncements() : null;
-    if (sheet && !sheet.data) throw new Error("sheet_failed");
-    const rows: BulletinRow[] = value.announcements?.map(row => ({ ...newBulletinRow(row.title), ...row })) ?? (sheet?.data ? allAnnouncementRows(sheet.data) : []);
     const payload = value.kind === "announcements" ? { date: value.date, announcements: rows.map(({ id, title, body, url }) => ({ id, title, body, url })) } : bulletinGenerationInput(value.kind, sermon!, value.date, rows);
     if (Buffer.byteLength(JSON.stringify(payload)) > 190000) throw new Error("input_too_large");
     const fingerprint = createHash("sha256").update(JSON.stringify({ value: { ...value, id: undefined }, payload })).digest("hex");
@@ -65,7 +69,10 @@ export async function prepareBulletinCandidate(input: unknown, report?: (stage: 
     const candidate = parseBulletinGeneration(value.kind, generated.raw, rows, sermon?.data);
     candidate.context = { sermonId: value.sermonId, version: value.version, date: value.date };
     candidate.preparedAt = new Date().toISOString();
-    if (sheet?.data) candidate.warnings.push(...sheet.data.warnings);
+    if (value.kind === "announcements") {
+      const current = await readManagedAnnouncementSnapshot(value.date);
+      if (!current?.approved || current.digest !== value.announcementDigest) throw new Error("announcements_changed");
+    }
     if (sermon) {
       const current = await supabase.from("sermon_materials").select("version,state").eq("id", sermon.id).single();
       if (current.error || current.data.version !== value.version || current.data.state !== "ready") throw new Error("source_changed");

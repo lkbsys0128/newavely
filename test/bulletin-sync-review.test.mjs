@@ -149,3 +149,11 @@ test("either section exceeding its limit blocks the whole selection without trun
     assert.equal(full.length, 50);
   }
 });
+
+test("copied Newavely announcements do not carry last Sunday's registration link", () => {
+  const row = { ...notice(1, "신청"), id: "announcement-1", url: "https://example.org/rsvp" };
+  const content = { sections: [{}, { rows: [row] }, {}, { rows: [event(row, "10:00")] }] };
+  resetCopiedSheetLinks(content);
+  assert.equal(row.url, "");
+  assert.equal(content.sections[3].rows[0].url, "");
+});

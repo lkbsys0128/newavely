@@ -8,11 +8,10 @@ import { parseBibleLink } from "./bible-links";
 import { upcomingSunday } from "./sermons";
 import { seattleDate } from "./prayer-meetings";
 import { isSunday, shiftWeek } from "./weekly-worship";
-import { effectiveAnnouncements } from "./worship-sources";
+import { readManagedAnnouncementSnapshot } from "./supabase/announcement-snapshot";
 import { reconcileBulletinWorship, type BulletinSyncChoice, type BulletinSyncConflict,
   type BulletinSyncHistory, type BulletinWorshipSources } from "./bulletin-worship-sync";
 
-type CheckedAds = Awaited<ReturnType<typeof effectiveAnnouncements>>;
 export type BulletinSyncSnapshot = {
   source: {
     sermon: { id: string; version: number; title: string; passage: string; url: string } | null;
@@ -25,15 +24,15 @@ export type BulletinSyncSnapshot = {
 export type BulletinSyncView = { token: string; conflicts: BulletinSyncConflict[]; updated: number; atCapacity: boolean; adsUnavailable: boolean };
 export type BulletinSyncResult = { view: BulletinSyncView } | { error: "unavailable" | "closed" | "image" | "stale" | "forbidden" };
 type Review = { token: string; choices: ReadonlyMap<string, BulletinSyncChoice> };
-type SyncOptions = { actor?: string; review?: Review; ads?: CheckedAds; only?: "sermon" | "music" };
+type SyncOptions = { actor?: string; review?: Review; only?: "sermon" | "music" };
 
 const fingerprint = (data: unknown) => createHash("sha256").update(JSON.stringify(data)).digest("hex");
 
-async function checkedAnnouncements(day: string, digest: string, checked?: CheckedAds) {
-  const result = checked?.digest === digest ? checked : await effectiveAnnouncements(day);
-  if (result.digest !== digest) throw new Error("announcement_changed");
+async function checkedAnnouncements(day: string, digest: string) {
+  const result = await readManagedAnnouncementSnapshot(day);
+  if (!result?.approved || result.digest !== digest) throw new Error("announcement_changed");
   // The existing bulletin link review stays explicit. Only ad text is
-  // eligible for unattended import from the confirmed sheet.
+  // eligible for unattended import from the approved revision.
   const rows = allAnnouncementRows(result.parsed).map(row => ({
     key: "worship-ad-" + fingerprint(row.title.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase()),
     row: { ...row, url: "" },
@@ -65,7 +64,7 @@ export async function syncBulletinWorshipDraft(day: string, options: SyncOptions
       if (options.only !== "sermon" && source.musicTitles) sources.musicTitles = source.musicTitles;
       let adsUnavailable = false;
       if (source.adsDigest && !options.only) {
-        try { sources.announcements = await checkedAnnouncements(day, source.adsDigest, options.ads); }
+        try { sources.announcements = await checkedAnnouncements(day, source.adsDigest); }
         catch { adsUnavailable = true; }
       }
 

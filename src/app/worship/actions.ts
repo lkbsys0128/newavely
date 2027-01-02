@@ -47,7 +47,6 @@ export async function worshipAction(input: z.input<typeof request>): Promise<
     if (!user) return {error:"wwForbidden"};
     const checkAds = current && update?.state==="done" && (update.key==="ads" || usesAds(update.key));
     let materials, review;
-    let confirmedAds: Awaited<ReturnType<typeof effectiveAnnouncements>> | undefined;
     const publishing=update?.key==="script" && update.state==="done";
     if (publishing && (!current || !update.reviewed)) return {error:"mcReview"};
     if (update?.key==="script" && !publishing && update.state!=="review") return {error:"mcReview"};
@@ -69,7 +68,6 @@ export async function worshipAction(input: z.input<typeof request>): Promise<
         try { sheet=week.materials?.managedAds ? await effectiveAnnouncements(day) : await announcements(day); }
         catch (error) {return {error:sheetErrorLabel(error instanceof WorshipSheetError?error.issue:undefined)};}
         if (sheet.digest!==week.materials.digest || sheet.digest!==update?.digest) return {error:"wwSheetChanged"};
-        if (update?.key==="ads") confirmedAds=sheet;
         if (publishing) {
           const task=week.tasks.script;
           if (!task || task.revision!==update.revision || task.state!=="review" || task.script!==update.script) return {error:"wwConflict"};
@@ -97,8 +95,8 @@ export async function worshipAction(input: z.input<typeof request>): Promise<
     if (error?.message==="review_required") return {error:"mcReview"};
     if (error?.message==="check_ads") return {error:"wwCheckAds"};
     if (error || !data) return {error: error?.code==="42501" ? "wwForbidden" : error?.message==="changed" ? "wwConflict" : "wwError"};
-    const syncResult = confirmedAds ? await syncBulletinWorshipDraft(day, { ads: confirmedAds })
-      : update?.key === "sermon" && update.state === "done" ? await syncBulletinWorshipDraft(day, { only: "sermon" })
+    // Only approval in the announcement workspace syncs notices to the bulletin.
+    const syncResult = update?.key === "sermon" && update.state === "done" ? await syncBulletinWorshipDraft(day, { only: "sermon" })
       : undefined;
     const syncDeferred = syncResult && ("error" in syncResult
       ? syncResult.error === "unavailable" || syncResult.error === "stale" : syncResult.view.adsUnavailable);
