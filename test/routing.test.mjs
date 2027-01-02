@@ -17,7 +17,7 @@ const pages = new Set(globSync("src/app/**/page.tsx").map(file => file.slice("sr
 const handlers = new Set(globSync("src/app/**/route.ts").map(file => file.slice("src/app".length, -"/route.ts".length)));
 const previews = new Set([
   "/design-preview", "/design-preview/data-error", "/design-preview/seasonal", "/design-preview/sign-out",
-  "/week-preview", "/feedback/preview", "/worship/preview", "/worship/preview/announcements", "/worship/preview/bulletin-sync",
+  "/week-preview", "/worship/preview/praise", "/feedback/preview", "/worship/preview", "/worship/preview/announcements", "/worship/preview/bulletin-sync",
 ]);
 const paths = [...Object.keys(publicPages), ...spacePages, ...gatedPages, ...Object.keys(redirects)];
 

@@ -4,7 +4,7 @@ type Content = Pick<WorshipMusicPlan, "songs" | "memo">;
 export type Side = "mine" | "latest";
 export type MusicDifference = {
   label: "worshipMusicMemo" | "worshipMusicTitle" | "worshipMusicKey" | "worshipMusicFlowBuilder"
-    | "worshipMusicScore" | "worshipMusicReference" | "worshipSegue";
+    | "praiseLink" | "worshipMusicScore" | "worshipMusicReference" | "worshipSegue";
   song?: string;
   mine: string;
   latest: string;
@@ -15,13 +15,20 @@ function form(song: WorshipSong) {
   return [song.flow, ...(song.partLyrics ?? []).map(part => "[" + part.label + "]\n" + part.text)].join("\n");
 }
 
+function listen(song?: WorshipSong) {
+  const choice = song?.listen;
+  if (!choice) return "Auto";
+  return "artist" in choice ? "YouTube · " + [song?.title, choice.artist, "찬양"].filter(Boolean).join(" ")
+    : "https://youtu.be/" + choice.videoId;
+}
+
 function describe(songs: WorshipSong[], segueLabel: string) {
-  return songs.map((s, i) => [`${i + 1}. ${s.title}`, s.key, form(s), s.scoreUrl, s.referenceUrl, s.segue && "↓ " + segueLabel]
+  return songs.map((s, i) => [`${i + 1}. ${s.title}`, s.key, form(s), s.scoreUrl, s.referenceUrl, s.listen && listen(s), s.segue && "↓ " + segueLabel]
     .filter(Boolean).join("\n")).join("\n\n");
 }
 
 function sameSong(a: WorshipSong, b: WorshipSong) {
-  return a.key === b.key && a.scoreUrl === b.scoreUrl && a.referenceUrl === b.referenceUrl &&
+  return listen(a) === listen(b) && a.key === b.key && a.scoreUrl === b.scoreUrl && a.referenceUrl === b.referenceUrl &&
     a.flow === b.flow && JSON.stringify(a.partLyrics ?? []) === JSON.stringify(b.partLyrics ?? []);
 }
 
@@ -72,6 +79,12 @@ export function compareSetlists(base: Content, mine: Content, latest: Content, s
         preferred: preferred(a.segue === before?.segue, b.segue === before?.segue) }, result => {
         if (a.segue) result.songs[index].segue = true;
         else delete result.songs[index].segue;
+      });
+    }
+    if (listen(a) !== listen(b)) {
+      add({ song, label: "praiseLink", mine: listen(a), latest: listen(b),
+        preferred: preferred(listen(a) === listen(before), listen(b) === listen(before)) }, result => {
+        result.songs.find(s => s.title === song)!.listen = a.listen;
       });
     }
     const fields = { key: "worshipMusicKey", scoreUrl: "worshipMusicScore", referenceUrl: "worshipMusicReference" } as const;

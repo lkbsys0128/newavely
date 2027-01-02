@@ -21,6 +21,8 @@ import { readWorshipMusicPlan, saveWorshipMusicPlan } from "./music-actions";
 import { WorshipFlowEditor } from "./worship-flow-editor";
 import { WorshipArchivePicker } from "./worship-archive-picker";
 import { MusicReview } from "./worship-music-review";
+import { TrackLink } from "../praise/track-link";
+import { PraiseShare } from "../praise/share";
 import { MusicPresence } from "./worship-music-presence";
 import css from "./worship-music.module.css";
 
@@ -264,9 +266,12 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
         }}><Pencil size={15} aria-hidden />{t(plan.ready ? "worshipMusicReopen" : "worshipMusicEdit")}</button>}
       </div>}
     </header>
+    {!editing && plan.editable && plan.version > 0 && <PraiseShare key={plan.day + "/" + plan.version} plan={plan} sample={preview} />}
     {editing && !preview && <MusicPresence day={plan.day} />}
     {plan.editable && !hideArchive && !editing && <p className={css.archiveHint}>{t("worshipSongArchiveEditHint")}</p>}
-    {notice && <p role="status" className={css.feedback}>{t(notice)}</p>}
+    {notice && <p role="status" className={css.feedback}>{preview && notice === "worshipMusicConfirmed"
+      ? locale === "ko" ? "미리보기에서만 확정했어요. 실제로 공개되지 않아요." : "Preview only. Nothing was published."
+      : t(notice)}</p>}
     {bulletinNotice && <p role="status" className={css.feedback}>{t(bulletinNotice)}</p>}
     {error && <div className={css.feedback} role="alert">{t(error)}</div>}
     {latest ? <MusicReview base={plan} mine={{ songs: rows.map(row => row.song), memo }} latest={latest}
@@ -324,6 +329,7 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
               </div>
             </div>
             <label className={css.keyField}>{t("worshipMusicKey")}<input value={song.key} maxLength={fields.key[0]} onChange={event => update(id, "key", event.target.value)} /></label>
+            <TrackLink song={song} onChange={value => update(id, "listen", value)} />
             <WorshipFlowEditor key={plan.version} value={song.flow} lyrics={song.partLyrics} disabled={pending}
               editingPartId={openPart?.songId === id ? openPart.partId : undefined}
               onPartChange={partId => setOpenPart(current => {
@@ -359,6 +365,9 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
           setMemo(event.target.value); onChange(true, true);
         }} /></label>
         <CopySetlist day={plan.day} songs={rows.map(row => row.song)} memo={memo} disabled={pending} />
+        <p className={css.feedback}>{locale === "ko"
+          ? "확정하면 곡명과 선택한 YouTube 링크가 성도에게 공개돼요. 초안은 공개되지 않아요."
+          : "Confirming shares song titles and YouTube links with members. Drafts stay private."}</p>
         <div className={css.actions}>
           <button type="button" className={`secondary-button ${css.textButton}`} onClick={() => {
             if (JSON.stringify(rows.map(row => row.song)) === JSON.stringify(plan.songs) && memo === plan.memo

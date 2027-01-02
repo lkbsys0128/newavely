@@ -1,5 +1,6 @@
 "use client";
 
+import { trackUrl } from "@/lib/praise-playlist";
 import { ListEmptyState } from "@/components/list-empty-state";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { ArrowUpRight, ChevronDown, Plus, Search } from "lucide-react";
@@ -13,9 +14,9 @@ import styles from "./worship-archive-picker.module.css";
 
 const pageSize = 8;
 const previewArchive: WorshipArchive = { canImport: false, versions: [
-  { songKey: "예시곡a", title: "예시 곡 A", day: "2026-12-27", musicalKey: "D", flow: "Intro (4)|Verse 1|Chorus ×2", sourceTab: "t.demo" },
-  { songKey: "예시곡a", title: "예시 곡 A", day: "2026-12-13", musicalKey: "E", flow: "Verse 1 → Interlude → Bridge → Chorus", sourceTab: null },
-  { songKey: "예시곡b", title: "예시 곡 B", day: "2026-12-20", musicalKey: "G", flow: "Intro (4)|Verse|Chorus", sourceTab: "t.demo" },
+  { songKey: "주안에서", title: "주 안에서", day: "2026-12-27", musicalKey: "D", flow: "Intro (4)|Verse 1|Chorus ×2", sourceTab: "t.demo", track: {title:"주 안에서",videoId:"",artist:"뉴웨이브"} },
+  { songKey: "주안에서", title: "주 안에서", day: "2026-12-13", musicalKey: "E", flow: "Verse 1 → Interlude → Bridge → Chorus", sourceTab: null, track: {title:"주 안에서",videoId:"Preview0000"} },
+  { songKey: "우리의발걸음", title: "우리의 발걸음", day: "2026-12-20", musicalKey: "G", flow: "Intro (4)|Verse|Chorus", sourceTab: "t.demo" },
 ] };
 
 export function WorshipArchivePicker({ preview, canAdd, onPick }: {
@@ -103,6 +104,14 @@ export function WorshipArchivePicker({ preview, canAdd, onPick }: {
                       trigger.current?.focus();
                     }}><Plus size={15} aria-hidden />{t("worshipSongArchivePick")}</button>
                   </div>
+                  {version.track && <div className={styles.listening}>
+                    <a href={preview ? undefined : trackUrl(version.track)} aria-disabled={preview || undefined} target="_blank" rel="noopener noreferrer">
+                      {version.track.videoId ? "YouTube" : [version.track.artist, locale === "ko" ? "YouTube 검색" : "YouTube search"].filter(Boolean).join(" · ")} ↗
+                    </a>
+                    <a href={(preview ? "/worship/preview/praise" : "/praise") + "?date=" + version.day} target="_blank" rel="noopener noreferrer">
+                      {locale === "ko" ? "주일 플레이리스트" : "Sunday playlist"} ↗
+                    </a>
+                  </div>}
                   {parts.length ? <ol className={styles.parts} aria-label={t("worshipMusicFlow")}>
                     {parts.map((part, index) => <li key={index}>{part}</li>)}
                   </ol> : <p className={styles.message}>{t("worshipSongArchiveFlowMissing")}</p>}
