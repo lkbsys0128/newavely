@@ -527,17 +527,11 @@
 .fullSchedule:hover { text-decoration: underline; }
 .agenda :is(.eventList, .empty) { grid-area: 2 / 1 / 3 / -1; }
 .eventList { list-style: none; margin: 0; padding: 0; }
-.eventList li {
-  display: grid;
-  grid-template-columns: 5rem minmax(0, 1fr);
-  gap: 14px;
-  align-items: center;
-  padding-block: 16px;
-  border-top: 1px solid var(--widget-line);
-}
+.eventList li { border-top: 1px solid var(--widget-line); }
 
-.eventDate, .eventText { display: grid; gap: 2px; line-height: 1.45; }
 .eventDate {
+  display: grid;
+  gap: 2px;
   justify-items: center;
   border-radius: 10px;
   padding: 6px 4px;
@@ -546,14 +540,13 @@
   font-size: var(--ui-meta-size);
   font-variant-numeric: tabular-nums;
 }
-.eventDate span, .eventText small, .empty {
+.eventDate span, .empty {
   color: var(--muted);
   font-size: var(--ui-meta-size);
 }
 .eventDate[aria-current] { background: var(--interaction-solid); color: var(--interaction-solid-ink); }
 .eventDate[aria-current] span { color: inherit; }
-.eventText { font-size: 1rem; overflow-wrap: anywhere; word-break: keep-all; }
-.eventText strong, .eventDate strong { font-weight: var(--font-weight-ui); }
+.eventDate strong { font-weight: var(--font-weight-ui); }
 .empty { margin: 0; padding-block: 16px; border-top: 1px solid var(--widget-line); }
 
 @container (max-width: 18.5rem) {
@@ -564,20 +557,14 @@
   .agenda .sectionHeading { font-size: 1rem; }
   .sectionHeading > span, .agenda .expandTitle { gap: 5px; min-height: 52px; }
   .sectionHeading svg { width: 16px; }
-  .eventList li {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 4px;
-  }
+}
+
+@container (max-width: 17rem) {
   .eventDate { display: flex; flex: 1 1 auto; align-items: baseline; gap: 4px; }
   .eventList .eventDate { padding: 0; color: var(--accent); background: transparent; }
   .eventDate:not([aria-current]) span { position: absolute; clip-path: inset(50%); }
   .eventDate[aria-current] strong { position: absolute; clip-path: inset(50%); }
   .eventDate[aria-current] span { font-weight: var(--font-weight-ui); }
-  .eventText { display: contents; font-size: var(--ui-text-size); }
-  .eventText strong { flex-basis: 100%; order: 1; }
-  .eventText small { font-size: .8125rem; }
 }
 
 .notes { padding-inline: var(--widget-inset); }
@@ -661,9 +648,20 @@
   }
 }
 
+/* At narrow widths or enlarged text, keep the same reading order in a single column. */
+@container (max-width: 19rem) {
+  .home .shortcuts { grid-auto-flow: row; padding: 0 12px; }
+  .shortcuts a { flex-direction: row; justify-content: flex-start; text-align: start; gap: 8px; }
+  .shortcuts a + a::before { inset: 0 0 auto; border: 0; border-top: 1px solid var(--line); }
+}
+
+:global(html:is([data-text-size="larger"], [data-text-size="largest"])) .home .shortcuts { grid-auto-flow: row; padding: 0 12px; }
+:global(html:is([data-text-size="larger"], [data-text-size="largest"])) .shortcuts a { flex-direction: row; justify-content: flex-start; text-align: start; gap: 8px; }
+:global(html:is([data-text-size="larger"], [data-text-size="largest"])) .shortcuts a + a::before { inset: 0 0 auto; border: 0; border-top: 1px solid var(--line); }
+
 @media (max-width: 374px) {
   .home .shortcuts:lang(en) { grid-auto-flow: row; padding: 0 12px; }
-  .shortcuts:lang(en) a { flex-direction: row; justify-content: flex-start; gap: 8px; }
+  .shortcuts:lang(en) a { flex-direction: row; justify-content: flex-start; text-align: start; gap: 8px; }
   .shortcuts:lang(en) a + a::before { inset: 0 0 auto; border: 0; border-top: 1px solid var(--line); }
   .home .heading h1 { font-size: 1.375rem; }
   .settings > button span { display: none; }

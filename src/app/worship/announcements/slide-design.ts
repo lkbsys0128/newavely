@@ -393,7 +393,7 @@ function fit(ctx: Context, box: Region, typography?: Slide["typography"]) {
   }
 }
 
-function textRegions(slide:Slide,sanctuary:boolean) {
+export function textRegions(slide:Slide,sanctuary:boolean) {
   if (slide.frame) return freeRegions(slide);
   const art = slide.artId && getArt(slide.artId);
   if (art && (!slide.composition || slide.composition === "print")) return artRegions(slide,art,sanctuary);

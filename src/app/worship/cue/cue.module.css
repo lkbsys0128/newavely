@@ -57,7 +57,8 @@
 .notices ol { counter-reset:item; }
 .notices li { counter-increment:item; border-top:1px solid var(--line); }
 .notices li::before { content:counter(item,decimal-leading-zero); font-size:.8125rem; color:var(--gold); }
-.legend { display:flex; align-items:center; gap:8px; margin:0; padding:12px 0; border-top:1px solid var(--line); color:var(--muted); font-size:.8125rem; line-height:1.6; }
+.legend > span { display:flex; align-items:center; gap:8px; }
+.legend { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0 16px; margin:0; padding:6px 0; border-top:1px solid var(--line); color:var(--muted); font-size:.8125rem; line-height:1.6; }
 .legend svg, .gear svg { flex:none; }
 .columns, .row { display:grid; grid-template-columns:var(--cue-cols); gap:6px var(--cue-gap); border-top:1px solid var(--line); }
 .columns { padding-block:10px; color:var(--muted); font-size:.8125rem; }
@@ -103,7 +104,7 @@
   }
 }
 
-@container (max-width: 925px) {
+@container (max-width: max(925px, 58rem)) {
   .columns { display:none; }
   .row { grid-template-columns:var(--cue-clock) minmax(0, 1fr); gap:5px 12px; padding-block:16px; }
   .row > :not(.time) { grid-column:2; }
@@ -360,10 +361,10 @@
 @media (max-width:760px) {
   .mineNav { top:calc(var(--mobile-app-bar-height) + env(safe-area-inset-top, 0px)); }
 }
-@container (max-width: 330px) {
+@container (max-width: max(330px, 20.625rem)) {
   .mineNav button:not(.mineCurrent) span { display:none; }
 }
-@container (max-width: 440px) {
+@container (max-width: max(440px, 27.5rem)) {
   .mineNav:lang(en) button:not(.mineCurrent) span { display:none; }
 }
 
@@ -380,7 +381,7 @@
 .audio > div > :first-child { color: var(--secondary-ink); font-variant-numeric: tabular-nums; }
 .audio strong { display: flex; gap: 8px; color: var(--accent); font-weight: var(--font-weight-ui); }
 .audio svg { flex: none; margin-top: .17em; }
-@container (max-width: 925px) {
+@container (max-width: max(925px, 58rem)) {
   .row > .audio { grid-column: 1/-1; }
   .audio > div { grid-template-columns: var(--cue-clock) minmax(0, 1fr); column-gap: 12px; }
   .audio > div > :not(:first-child) { grid-column: 2; }
@@ -389,6 +390,11 @@
   .audio > div { column-gap: 8px; }
 }
 @container (max-width: 20rem) {
+  .row { grid-template-columns: minmax(0, 1fr); }
+  .row > :not(.time) { grid-column: 1; min-width: 0; }
+  .time { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; grid-row: auto; }
+  .notices[open] summary { padding-inline-start: 0; }
+  .gear span:not(.screen) { min-width: 0; overflow-wrap: anywhere; }
   .audio > div { grid-template-columns: minmax(0, 1fr); }
   .audio > div > :not(:first-child) { grid-column: 1; }
 }
@@ -452,3 +458,74 @@
 .cueNavigator label { display:grid; gap:6px; flex:1 1 180px; min-width:0; font-size:var(--ui-meta-size); }
 .cueNavigator select { min-height:44px; min-width:0; width:100%; }
 .cueNavigator button { min-width:44px; min-height:44px; display:grid; place-items:center; color:var(--accent); background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-control); }
+
+/* Team prompts sit below the timing and equipment columns, outside the notes disclosure. */
+.point {
+  --point-ink: var(--music-verse);
+  grid-column: 2/-1;
+  display: grid;
+  grid-template-columns: 8rem minmax(0,1fr) minmax(0, 15rem);
+  align-items: baseline;
+  gap: 3px 14px;
+  margin-block-start: 4px;
+  border-inline-start: 2px solid var(--point-ink);
+  padding: 5px 12px;
+  font-size: .875rem;
+  line-height: 1.55;
+  color: var(--ink);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.point[data-point=check] { --point-ink: var(--danger); }
+.point[data-point=standby] { --point-ink: var(--music-chorus); }
+.point strong { display: flex; gap: 6px; align-items: center; color: var(--point-ink); font-weight: var(--font-weight-ui); }
+.point svg { flex: none; }
+.point time { font-weight: var(--font-weight-ui); white-space: nowrap; }
+.pointTeams { color: var(--secondary-ink); text-align: end; }
+.point[data-priority=direct] { background: var(--surface); background: color-mix(in srgb, var(--point-ink) 7%, transparent); }
+.point[data-priority=direct] .pointAction { font-weight: var(--font-weight-ui); }
+@container (max-width: max(925px, 58rem)) {
+  .row > .point { grid-column: 1/-1; grid-template-columns: auto minmax(0,1fr); gap: 4px 12px; }
+  .pointAction { grid-column: 1/-1; grid-row: 2; }
+}
+@container (max-width: 24rem) {
+  .row > .point { grid-template-columns: minmax(0,1fr); gap: 3px; padding-inline: 10px; }
+  .pointTeams { text-align: start; }
+}
+@supports not (container-type: inline-size) {
+  @media screen and (max-width: 1100px) {
+    .row > .point { grid-column: 1/-1; grid-template-columns: minmax(0,1fr); }
+    .pointTeams { text-align: start; }
+  }
+}
+/* Keep secondary cues readable without drawing attention away from assigned work. */
+.point[data-priority=other] { --point-ink: var(--secondary-ink); color:var(--secondary-ink); border-color:var(--line); }
+.point[data-priority=other] strong { font-weight:400; }
+.point[data-priority=other] svg { display:none; }
+.point[data-priority=prepare] .pointTeams b { font-weight:var(--font-weight-ui); color:var(--point-ink); }
+.modes { display:flex; gap:8px 16px; align-items:center; flex-wrap:wrap; margin:0 0 14px; }
+.modes > span { font-size:.8125rem; line-height:1.5; color:var(--secondary-ink); overflow-wrap:anywhere; }
+.modeButtons {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); padding:3px;
+  border-radius:var(--radius-control); background:var(--soft); gap:3px;
+}
+.modes .modeButtons button {
+  border:1px solid transparent; border-radius:var(--radius-control); color:var(--ink); background:transparent;
+  min-height:44px; padding:6px 14px; font-size:.875rem; line-height:1.45; word-break:keep-all; overflow-wrap:anywhere;
+  cursor:pointer;
+}
+.modeButtons button:disabled { color:var(--muted); cursor:default; }
+.modeButtons button:enabled:hover { background:var(--interaction-hover); }
+.modeButtons button[aria-pressed=true] {
+  color:var(--interaction-selected-ink); background:var(--interaction-selected);
+  border-color:var(--interaction-border); font-weight:var(--font-weight-ui);
+}
+.modeButtons button:focus-visible { outline:2px solid var(--interaction-border); outline-offset:1px; }
+@container (max-width: 40rem) {
+  .modeButtons { width:100%; }
+  .modes .modeButtons button { padding-inline:3px; }
+}
+@container (max-width: 18rem) {
+  .modeButtons { grid-template-columns:1fr; }
+}
+@media print { .legend label, .modes { display: none; } }

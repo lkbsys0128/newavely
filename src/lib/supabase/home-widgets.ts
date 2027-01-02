@@ -1,5 +1,5 @@
 import "server-only";
-import { visibleWorshipTeams } from "@/lib/navigation";
+import { getHomeShortcuts, visibleWorshipTeams } from "@/lib/navigation";
 import { hasPermission } from "@/lib/rbac";
 import { getRenderNavigation, worshipTeamShortcutPaths } from "./render-navigation";
 import { readWorshipTeamAssignments } from "./worship-team-access";
@@ -17,6 +17,7 @@ export async function getHomeWidgets() {
   return {
     memberId: navigation.inboxMember,
     attendance,
+    workShortcuts: getHomeShortcuts(role, navigation.items, attendance),
     teams: visibleWorshipTeams(worship).map(team => ({
       team,
       // Permission to view all teams does not imply membership in all teams.

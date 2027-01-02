@@ -38,6 +38,29 @@ test("browser ZIP uses ordered, uncompressed, UTF-8 filenames",async()=>{
   assert.equal(v.getUint32(v.getUint32(v.byteLength-6,true),true),0x02014b50);
 });
 
+test("Role Lab sample requires an isolated Preview and a synthetic service team account", async () => {
+  const values = {
+    cache: f => f,
+    readRoleLabConfig: env => env.ROLE_LAB_ENABLED === "true" ? {} : null,
+    getRequestAuth: async () => ({ user: { app_metadata: { newavely_role_lab: true } } }),
+    myWorshipAccess: async () => ({ teams: ["service"] }),
+    env: { VERCEL_ENV: "preview", ROLE_LAB_ENABLED: "true" },
+  };
+  const sample = run("slide-access", values).canUseLabSlideSample;
+  assert.equal(await sample(), true);
+  values.env.VERCEL_ENV = "production";
+  assert.equal(await sample(), false);
+  values.env.VERCEL_ENV = "preview";
+  values.env.ROLE_LAB_ENABLED = "false";
+  assert.equal(await sample(), false);
+  values.env.ROLE_LAB_ENABLED = "true";
+  values.myWorshipAccess = async () => ({ teams: ["music"] });
+  assert.equal(await sample(), false);
+  values.myWorshipAccess = async () => ({ teams: ["service"] });
+  values.getRequestAuth = async () => ({ user: { app_metadata: {} } });
+  assert.equal(await sample(), false);
+});
+
 test("native deck keeps phase order, keeps original wording and omits other announcements", () => {
   const { prepareSlides, suggest, qrTarget, needsReview } = run("slide-design", {});
   const labels = ["예배 환영","새가족 등록","새가족 환영","송구영신예배","새로운 순 배정","뉴웨이브 MT","팀장님 인사","기타 안내"];

@@ -14,10 +14,22 @@ test("Korean and English dictionaries have matching nonempty messages", () => {
 });
 
 test("every navigation route has bilingual labels without changing role filtering", () => {
-  const source = readFileSync(new URL("../src/lib/navigation.ts", import.meta.url), "utf8");
-  for (const [, route] of source.matchAll(/href: "([^"]+)"/g)) {
-    assert.ok(navMessageKeys[route], route);
-    assert.ok(messages.en[navMessageKeys[route]], route);
+  const { getVisibleNavItems, getHomeShortcuts } = loadTsModule("../src/lib/navigation.ts");
+  const { individualKeys } = loadTsModule("../src/lib/permission-center.ts");
+  for (const role of [null, "member", "assistant", "welcome", "staff", "leader", "admin", "owner"]) {
+    for (const grants of [[], individualKeys]) {
+      const items = getVisibleNavItems(role, grants, true);
+      for (const item of items) {
+        const key = item.messageKey ?? navMessageKeys[item.href];
+        assert.ok(key, item.href);
+        assert.ok(messages.ko[key] && messages.en[key], item.href);
+      }
+      for (const attendance of [null, { canCheck: true, canManageExtraCounts: false }, { canCheck: false, canManageExtraCounts: true }]) {
+        for (const shortcut of getHomeShortcuts(role, items, attendance).items) {
+          assert.ok(messages.ko[shortcut.messageKey] && messages.en[shortcut.messageKey], shortcut.href);
+        }
+      }
+    }
   }
 });
 

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePageDisclosure } from "@/lib/page-return";
 import { useEffect, useState } from "react";
 import { Check, ChevronDown, LockKeyhole, Sprout, Trash2 } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
@@ -46,8 +47,8 @@ function Board({ actor, choice, choose, moment, finish, celebrate, onMark, initi
   const [justFinished, setJustFinished] = useState<Props["moment"]>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
-  const [archive, setArchive] = useState(false);
-  const [garden, setGarden] = useState(false);
+  const [archive, setArchive] = usePageDisclosure("archive", false);
+  const [garden, setGarden] = usePageDisclosure("garden", false);
   const days = postcardWeek(today);
   const bit = 1 << days.indexOf(today);
   const completed = !!(week.marks & bit);

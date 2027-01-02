@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageDisclosure } from "@/lib/page-return";
 import { authoredLanguage } from "@/lib/content-language";
 import { MemberName } from "@/components/member-name";
 import { TitleHelp } from "@/components/page-help-button";
@@ -122,7 +123,7 @@ function SharingStep({ meeting, viewer, entry, detail, sharingRef, sequence }: {
   meeting: PrayerMeeting; viewer: Viewer; entry: PrayerEntry; detail: ReactNode;
 }) {
   const { t } = useLanguage();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = usePageDisclosure("sharing", false);
   const [tools, setTools] = useState<HTMLDivElement | null>(null);
   const [version, setVersion] = useState(0);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -134,7 +135,7 @@ function SharingStep({ meeting, viewer, entry, detail, sharingRef, sequence }: {
     },
     // Recheck the private session immediately after the viewer's attendance changes.
     refresh() { setVersion(value => value + 1); },
-  }), []);
+  }), [setOpen]);
   const panel = useId();
   function togglePanel() {
     const row = toggle.current?.closest("li");

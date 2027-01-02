@@ -270,3 +270,16 @@
     .groupSlot[data-mobile-hidden=true] { display: none; }
   }
 }
+
+:global(html:is([data-text-size="larger"], [data-text-size="largest"])) .page button.candidate {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  row-gap: 4px;
+}
+:global(html:is([data-text-size="larger"], [data-text-size="largest"])) .candidate > small {
+  grid-area: 2 / 2 / 3 / -1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  margin-inline-start: 0;
+  text-align: start;
+}

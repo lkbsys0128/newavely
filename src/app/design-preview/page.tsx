@@ -23,6 +23,7 @@ import { buildBibleLink } from "@/lib/bible-links";
 import { PrayerMeetingPage } from "@/components/prayer-meeting-page";
 import { AttendanceManager, CalendarPageContent, DashboardOverview, GroupsPageContent, LinksPageContent, MembersManager, NewFamilyPageContent, PermissionAccounts } from "@/components/dashboard";
 import { CommunityHome } from "@/components/community-home";
+import { getHomeShortcuts, getVisibleNavItems } from "@/lib/navigation";
 import { MemberDetailPageContent } from "@/components/member-detail";
 import { sampleGroups, sampleMembers } from "@/lib/sample-data";
 import { WorshipTeamAssignmentForm } from "@/components/worship-team-assignment-form";
@@ -123,9 +124,15 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     const editionDate = date && validBulletinDate(date) ? date : undefined;
     if (viewer === "guest") return <main className="main-content"><GuestCover edition={<WeeklyEditionLink date={editionDate ?? "2026-12-13"} />} /></main>;
     if (viewer === "pending") return <OnboardingPanel user={{ id: "preview", name: "미리보기", email: "", role: "member" }} memberLinkRequests={[]} />;
+    const homeRole = state === "attendance" ? "staff" : state === "attendance-welcome" ? "welcome"
+      : state === "home-admin" ? "admin" : state === "home-assistant" ? "assistant" : "member";
+    const homeAttendance = state === "attendance" ? { canCheck: true, canManageExtraCounts: true }
+      : state === "attendance-welcome" ? { canCheck: false, canManageExtraCounts: true }
+      : state === "home-assistant" || state === "home-admin" ? { canCheck: true, canManageExtraCounts: homeRole === "admin" } : null;
+    const homeNavigation = getVisibleNavItems(homeRole, [], true, state === "teams" ? ["service", "welcome"] : []);
     return <CommunityHome challengeDemo
-      widgets={{ memberId: "demo-home", attendance: state === "attendance" ? { canCheck: true, canManageExtraCounts: true }
-        : state === "attendance-welcome" ? { canCheck: false, canManageExtraCounts: true } : null, teams: state === "teams" ? [
+      widgets={{ memberId: "demo-home", attendance: homeAttendance,
+        workShortcuts: getHomeShortcuts(homeRole, homeNavigation, homeAttendance), teams: state === "teams" ? [
         { team: "service", assigned: true, shortcuts: [] },
         { team: "welcome", assigned: true, shortcuts: ["/new-family", "/attendance"] },
         { team: "music", assigned: false, shortcuts: [] },
@@ -136,7 +143,8 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
       events={state === "empty" ? [] : [
         { id: "worship", date: "2026-12-27", title: { ko: "뉴웨이브 주일예배", en: "Newave Sunday Worship" }, time: "14:00", allDay: false },
         { id: "prayer", date: "2026-12-30", title: { ko: "수요 기도회", en: "Wednesday Prayer" }, time: "19:30", allDay: false },
-        { id: "groups", date: "2027-01-03", title: { ko: "새해 첫 순모임", en: "First Small Group of the Year" }, time: "15:30", allDay: false },
+        { id: "groups", date: "2027-01-03", title: { ko: "새해 첫 순모임", en: "First Small Group of the Year" }, time: "15:30", allDay: false,
+          location: { ko: "소그룹실", en: "Small group room" } },
       ]}
       announcements={state === "empty" ? [] : [
         { id: "retreat", theme: "trip", title: { ko: "겨울 수련회 참가 신청", en: "Winter Retreat Registration" }, status: "deadline", deadline: "2027-01-03" },
@@ -370,6 +378,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     {...makeGroupFixture(state === "staff")} /></main>;
   if (view === "calendar") return <main className="main-content"><CalendarPageContent
     user={{ id: "design-preview", name: "미리보기", email: "preview@example.test", role: state === "member" ? "member" : "admin" }}
+    selectedDate={date && validBulletinDate(date) ? date : undefined}
     today="2026-12-20" members={sampleMembers} groups={sampleGroups}
     calendarEvents={[
       { id: "preview-calendar", eventDate: "2026-12-20", title: "성탄 예배 준비 모임", eventType: "meeting",

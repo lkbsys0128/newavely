@@ -11,12 +11,15 @@ import type { Slide } from "./slide-design";
 import css from "./design-chooser.module.css";
 import ui from "./announcement-ui.module.css";
 
+export type SampleArchive = { mine: Slide[]; team: Slide[] };
+
 type Props = {
   day:string; revision:number; owner?:string; current:Slide; large:boolean; locked:boolean;
+  sample?:SampleArchive;
   onApply:(slide:Slide)=>void;
 };
 
-export function SlideLibrary({day,revision,owner,current,large,locked,onApply}:Props) {
+export function SlideLibrary({day,revision,owner,sample,current,large,locked,onApply}:Props) {
   const ko = useLanguage().locale === "ko";
   const dialog = useRef<HTMLDialogElement>(null);
   const request = useRef(0);
@@ -42,6 +45,11 @@ export function SlideLibrary({day,revision,owner,current,large,locked,onApply}:P
         if (source.size > 32_000_000) throw Error("size");
         rows = archiveDesigns(await source.text());
         setWeek("file"); setCopies([]);
+      } else if (sample) {
+        const team = source === "sample-team";
+        setWeek(team ? "sample-team" : "mine");
+        setCopies([]);
+        rows = team ? sample.team : sample.mine;
       } else if (owner) {
         let fallback = "";
         if (source === "initial") {
@@ -93,7 +101,7 @@ export function SlideLibrary({day,revision,owner,current,large,locked,onApply}:P
   return <>
     <button type="button" className={ui.textAction} disabled={locked} aria-haspopup="dialog" onClick={()=>{
       dialog.current?.showModal();
-      if (owner) void load("initial");
+      if (owner || sample) void load("initial");
     }}><Archive size={17} aria-hidden/>{title}</button>
     <dialog ref={dialog} className={css.board} aria-label={title} onClose={()=>{
       request.current++; setRecords([]); setWeek(""); setCopies([]); setStatus(""); setSelected(-1);
@@ -104,8 +112,9 @@ export function SlideLibrary({day,revision,owner,current,large,locked,onApply}:P
           <button className={ui.iconAction} type="button" aria-label={ko?"닫기":"Close"} onClick={()=>dialog.current?.close()}><X size={20}/></button>
         </div>
         <div className={css.row}>
-          {owner && <select aria-label={ko?"보관함 선택":"Archive source"} value={week} onChange={e=>void load(e.target.value)}>
+          {(owner || sample) && <select aria-label={ko?"보관함 선택":"Archive source"} value={week} onChange={e=>void load(e.target.value)}>
             <option value="mine">{ko?"내 업로드·사용 기록 · 최신순":"My uploads & recent designs"}</option>
+            {sample && <option value="sample-team">{ko?"지난주 팀 보관함 · 예시":"Last week's team archive · Sample"}</option>}
             {week==="file"&&<option value="file" disabled>{ko?"작업 파일":"Project file"}</option>}
             {dates.map(date=><option key={date} value={date}>{date} · {ko?"팀 승인본":"Team archive"}</option>)}
           </select>}

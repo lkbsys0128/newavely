@@ -1,8 +1,8 @@
 "use client";
 
+import { usePageDisclosure } from "@/lib/page-return";
 import { MemberName } from "@/components/member-name";
 import Link from "next/link";
-import { useState } from "react";
 import { ChevronDown, MessageCircle, Pencil } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import type { Locale } from "@/lib/i18n";
@@ -11,7 +11,7 @@ import styles from "./community-home.module.css";
 
 export function MemberStatusBoard({ messages, recent = false, readOnly = false }: { messages: MemberStatusMessage[] | null; recent?: boolean; readOnly?: boolean }) {
   const { t, locale } = useLanguage();
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = usePageDisclosure(recent ? "recent" : "messages", false);
   const id = recent ? "dashboard-recent-notes" : "member-status-board";
   const headingId = `${id}-title`;
   const title = <>{recent && <MessageCircle size={19} aria-hidden />}{t(recent ? "communityHomeNotes" : "memberNotesTitle")}</>;

@@ -11,14 +11,15 @@ import { visibleWorshipTeams } from "@/lib/navigation";
 import { worshipHref } from "@/lib/worship-workspaces";
 import { WeeklyAnnouncementsEditor } from "./weekly-announcements-editor";
 import { archiveEnabled } from "./archive-settings";
-import { canUseSlidePreview } from "./slide-access";
+import { canUseLabSlideSample, canUseSlidePreview } from "./slide-access";
+import { LabSlideSample, LabSlideSampleLabel } from "./lab-slide-sample";
 import css from "./announcements.module.css";
 
-export default async function WeeklyAnnouncementsPage({ searchParams }: { searchParams: Promise<{ date?: string; studio?: string }> }) {
+export default async function WeeklyAnnouncementsPage({ searchParams }: { searchParams: Promise<{ date?: string; studio?: string; sample?: string }> }) {
   const navigation = await getRenderNavigation();
   if (!navigation.role) redirect("/");
   const current = upcomingSunday(seattleDate());
-  const { date, studio } = await searchParams;
+  const { date, studio, sample } = await searchParams;
   if (date !== undefined && (typeof date !== "string" || !isSunday(date) || date > shiftWeek(current, 1))) {
     return <main className="main-content"><div className={css.page}>
       <h1><LocalizedText id="adsWorkspace" /><TitleHelp /></h1>
@@ -27,6 +28,11 @@ export default async function WeeklyAnnouncementsPage({ searchParams }: { search
     </div></main>;
   }
   const day = date ?? current;
+  const canSample = await canUseLabSlideSample();
+  if (sample === "1") {
+    if (!canSample) redirect("/worship/announcements");
+    return <main className="main-content"><div className={css.page}><LabSlideSample day={day} /></div></main>;
+  }
   const { supabase, user } = await getRequestAuth();
   const { data, error } = await supabase.rpc("read_weekly_announcements", { p_day: day });
   if (error?.code === "42501") redirect("/");
@@ -36,6 +42,9 @@ export default async function WeeklyAnnouncementsPage({ searchParams }: { search
 
   return <main className="main-content">
     <div className={css.page}>
+      {canSample && <Link href={`/worship/announcements?date=${day}&sample=1`}>
+        <LocalizedText id="slideHead" /> · <LabSlideSampleLabel />
+      </Link>}
       {data && !error ? <WeeklyAnnouncementsEditor openStudio={studio === "1"} teamArchive={archiveEnabled() ? user?.id : undefined} slides={await canUseSlidePreview()} key={day} initial={data} maxDay={shiftWeek(current, 1)} currentDay={current} back={back} />
         : <><h1><LocalizedText id="adsWorkspace" /><TitleHelp /></h1><p role="alert"><LocalizedText id="pastoralUnavailable" /></p></>}
     </div>

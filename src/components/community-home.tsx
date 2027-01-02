@@ -1,13 +1,14 @@
 "use client";
 
+import { usePageDisclosure } from "@/lib/page-return";
 import { TitleHelp } from "@/components/page-help-button";
 import Link from "next/link";
 import { SeasonalGreeting } from "@/components/seasonal-greeting";
 import { YearEndBanner } from "@/components/year-end-banner";
-import { formatClockTime } from "@/lib/clock-time";
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { UpcomingEventLink } from "./upcoming-event-link";
+import { useSyncExternalStore, type ReactNode } from "react";
 import { useHomeDayRefresh } from "@/components/use-home-day-refresh";
-import { ArrowUpRight, BookOpen, CalendarDays, ChevronDown, ChevronRight, HandHeart, Link2, UsersRound } from "lucide-react";
+import { ArrowUpRight, BookOpen, CalendarDays, ChevronDown, ChevronRight, ClipboardCheck, HandHeart, LayoutDashboard, Link2, ListChecks, Network, UserRoundPlus, UsersRound, type LucideIcon } from "lucide-react";
 import { DashboardBirthdays, type DashboardBirthdayList } from "@/components/dashboard-birthdays";
 import { MinistryWidgets, useHomeWidgets, WidgetSettings } from "@/components/home-widgets";
 import { useLanguage } from "@/components/language-provider";
@@ -22,8 +23,15 @@ import art from "./bulletin-art.module.css";
 import { WaveLine } from "@/components/wave-line";
 import type { HomeAnnouncement, HomeBulletin, HomeEvent } from "@/lib/community-home";
 import type { MemberStatusMessage } from "@/lib/types";
+import type { HomeShortcut } from "@/lib/navigation";
 import type { HomeWidgets } from "@/lib/supabase/home-widgets";
 import styles from "./community-home.module.css";
+
+const shortcutIcons: Record<HomeShortcut["destination"], LucideIcon> = {
+  "/worship": ListChecks, "/operations/overview": LayoutDashboard, "/attendance": ClipboardCheck,
+  "/groups": Network, "/members": UsersRound, "/new-family": UserRoundPlus, "/pastoral": HandHeart,
+  "/sermons": BookOpen, "/prayer": HandHeart, "/calendar": CalendarDays, "/community": UsersRound, "/links": Link2,
+};
 
 // Follow the same Seattle clock as the artwork, even when decorations are off.
 function subscribeToSeattleDate(onChange: () => void) {
@@ -54,12 +62,20 @@ export function CommunityHome({
   showCommunity: boolean;
 }) {
   const { t, locale } = useLanguage();
-  const [allEvents, setAllEvents] = useState(true);
+  const [allEvents, setAllEvents] = usePageDisclosure("events", true);
   const agendaLabel = <><CalendarDays size={19} aria-hidden="true" />{t("communityHomeUpcoming")}</>;
   const settings = useHomeWidgets(widgets, showCommunity);
   const { visible, activeTeams, activeAttendance } = settings;
   const showAgenda = visible("agenda");
   const showBirthdays = visible("birthdays");
+  const workShortcuts = widgets.workShortcuts;
+  const shortcuts = visible("shortcuts") && workShortcuts.items.length > 0
+    ? <nav className={styles.shortcuts} aria-label={t("navQuickLinks")}>
+      {workShortcuts.items.map(({ destination, href, messageKey }) => {
+        const Icon = shortcutIcons[destination];
+        return <Link key={destination} href={href} prefetch={false}><Icon size={22} aria-hidden="true" />{t(messageKey)}</Link>;
+      })}
+    </nav> : null;
   const title = edition?.title[locale];
   const today = useSyncExternalStore(
     subscribeToSeattleDate,
@@ -123,6 +139,8 @@ export function CommunityHome({
 
         {edition && announcements.length > 0 && <WeeklyWave day={edition.date} items={announcements} bulletinHref={bulletinHref} />}
 
+        {workShortcuts.prioritized && shortcuts}
+
         <MinistryWidgets rotations={settings.activeRotations} teams={activeTeams} attendance={activeAttendance} />
 
         {(showAgenda || showBirthdays) && <div className={styles.dates} data-pair={showAgenda && showBirthdays}>
@@ -137,14 +155,12 @@ export function CommunityHome({
               {(allEvents ? events : events.slice(0, 1)).map(event => {
                 const date = new Date(`${event.date}T12:00:00Z`);
                 return <li key={event.id}>
-                  <time className={styles.eventDate} dateTime={event.date} aria-current={event.date === today ? "date" : undefined}>
-                    <strong>{dateFormat.format(date)}</strong>
-                    <span>{event.date === today ? t("bulletinCalendarToday") : weekdayFormat.format(date)}</span>
-                  </time>
-                  <div className={styles.eventText}>
-                    <strong>{event.title[locale]}</strong>
-                    {event.time || event.allDay ? <small>{event.allDay ? t("sermonAllDay") : formatClockTime(event.time, locale)}</small> : null}
-                  </div>
+                  <UpcomingEventLink event={event} locale={locale}>
+                    <time className={styles.eventDate} dateTime={event.date} aria-current={event.date === today ? "date" : undefined}>
+                      <strong>{dateFormat.format(date)}</strong>
+                      <span>{event.date === today ? t("bulletinCalendarToday") : weekdayFormat.format(date)}</span>
+                    </time>
+                  </UpcomingEventLink>
                 </li>;
               })}
             </ul> : <p className={styles.empty}>{t(events ? "communityHomeNoEvents" : "communityHomeUnavailable")}</p>}
@@ -156,11 +172,7 @@ export function CommunityHome({
           {showBirthdays && <DashboardBirthdays data={birthdays} today={today} />}
         </div>}
 
-        {visible("shortcuts") && <nav className={styles.shortcuts} aria-label={t("navQuickLinks")}>
-          <Link href="/prayer" prefetch={false}><HandHeart size={22} aria-hidden="true" />{t("prayer")}</Link>
-          {showCommunity ? <Link href="/community" prefetch={false}><UsersRound size={22} aria-hidden="true" />{t("mxCommunity")}</Link> : null}
-          <Link href="/links" prefetch={false}><Link2 size={22} aria-hidden="true" />{t("mxLinks")}</Link>
-        </nav>}
+        {!workShortcuts.prioritized && shortcuts}
       </div>
 
 

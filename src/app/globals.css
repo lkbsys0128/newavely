@@ -32,6 +32,8 @@
   --content-width: 1200px;
   --reading-width: 720px;
   --row-inset: 12px;
+  --compact-label-inset: 9px;
+  --divider-inset: 16px;
   --radius-control: 6px;
   --control-face: #fff;
   --radius-surface: 12px;
@@ -2710,7 +2712,7 @@ tbody tr:hover {
 .new-family-insights {
   display: grid;
   gap: 12px;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
   margin-top: 14px;
 }
 
@@ -2722,6 +2724,14 @@ tbody tr:hover {
   padding: 16px;
 }
 
+.new-family-breakdown-card .mini-roster-heading,
+.new-family-breakdown-card .new-family-breakdown-label { flex-wrap: wrap; }
+.new-family-breakdown-card .mini-roster-heading span,
+.new-family-breakdown-card .new-family-breakdown-label span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
 .new-family-breakdown-list {
   display: grid;
   gap: 9px;
@@ -2764,7 +2774,7 @@ tbody tr:hover {
 
 .new-family-breakdown-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 42px;
+  grid-template-columns: minmax(0, 1fr) minmax(42px, max-content);
   align-items: center;
   gap: 7px 10px;
   min-width: 0;
@@ -2795,6 +2805,7 @@ tbody tr:hover {
 }
 
 .new-family-breakdown-bar {
+  grid-area: 2 / 1 / 3 / -1;
   overflow: hidden;
   height: 7px;
   border-radius: 999px;
@@ -7525,7 +7536,7 @@ button.prayer-source-link::after { display: none; }
 .prayer-creation-modes button:hover { background: var(--interaction-hover); }
 .prayer-creation-modes button[aria-pressed="true"] { background: var(--interaction-selected); color: var(--interaction-ink); border-color: var(--interaction-border); }
 .prayer-creation-modes button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.prayer-generation-panel { min-width: 0; margin-bottom: 32px; padding: 0; }
+.prayer-generation-panel { min-width: 0; margin-bottom: 32px; padding-block: var(--divider-inset); }
 .prayer-generation-heading { margin-bottom: 24px; }
 .prayer-generation-history > summary { cursor: pointer; font-weight: var(--font-weight-ui); padding: 4px 0 16px; }
 .prayer-generation-panel[hidden] { display: none; }
@@ -7591,7 +7602,6 @@ button.prayer-source-link::after { display: none; }
 .prayer-generation-history li button:hover:not(:disabled) { background: var(--interaction-hover); color: var(--interaction-hover-ink); border-color: var(--interaction-border); }
 .prayer-generation-history li button[aria-pressed="true"] { background: var(--interaction-selected); color: var(--interaction-ink); border-color: var(--interaction-border); }
 @media (max-width: 640px) {
-  .prayer-generation-panel { padding: 0; }
   .prayer-generation-date, .prayer-generation-song-groups { grid-template-columns: minmax(0, 1fr); gap: 18px; }
   .prayer-generation-heading { gap: 8px; }
   .prayer-generation-heading h2 { font-size: 1rem; }
@@ -7698,7 +7708,7 @@ button.prayer-source-link::after { display: none; }
 .web-bulletin-title p { margin: 0; font-size: .8125rem; color: var(--muted); }
 .web-bulletin-title .web-bulletin-date { display: flex; flex-wrap: wrap; gap: 8px 16px; color: var(--ink); font-size: .875rem; font-variant-numeric: tabular-nums; }
 .web-bulletin-date span { color: var(--muted); }
-.web-bulletin-worship-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 20px; }
+.web-bulletin-worship-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.75rem), 1fr)); gap: 8px; margin-bottom: 20px; }
 .web-bulletin-worship-links > :only-child { grid-column: 1 / -1; }
 .web-bulletin-quick-link {
   display: flex; align-items: center; gap: 10px; min-width: 0; padding: 14px 12px;

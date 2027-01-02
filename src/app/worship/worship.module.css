@@ -38,7 +38,7 @@
   display:flex; align-items:center; justify-content:center; gap:8px; width:fit-content;
   min-height:44px; cursor:pointer; color:var(--muted); font-size:.875rem;
 }
-.opening time { font-variant-numeric:tabular-nums; }
+.opening time { flex: none; white-space: nowrap; font-variant-numeric:tabular-nums; }
 .opening input[type="checkbox"] {
   appearance:none; width:32px; height:18px; min-height:0; padding:2px; margin:0; border-radius:10px;
   border:1px solid currentColor; color:var(--muted); background:transparent; cursor:pointer;
@@ -334,6 +334,12 @@ dialog.reader {
   border: 1px solid var(--line);
   border-radius: var(--radius-control);
   background: var(--surface);
+}
+time.date {
+  padding: 5px var(--compact-label-inset);
+  justify-content: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .date time { padding-inline: 4px; font-size: .875rem; font-weight: var(--font-weight-ui); text-align: center; }
 .date .icon { min-height: 44px; color: var(--muted); border-radius: var(--radius-control); }
@@ -801,6 +807,13 @@ a.workspaceLink:hover { background: var(--interaction-hover); }
   }
 }
 
+@media (max-width: 550px) {
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .board[data-team] .workspaceHeader {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  :global(html:is([data-text-size="larger"], [data-text-size="largest"])) .board[data-team] .workspaceHeader > svg { display: none; }
+}
+
 /* Service team: one list of work and its current state. */
 .board[data-team="service"] {
   --service-gap: 12px;
@@ -932,6 +945,9 @@ a.workspaceLink:hover { background: var(--interaction-hover); }
   display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center;
   justify-items:stretch; gap:12px 18px; padding:18px; margin:12px 0 18px;
   background:var(--surface); border:1px solid var(--line); border-radius:14px;
+}
+:global(html:is([data-text-size="larger"], [data-text-size="largest"])) .hostPage .writer {
+  grid-template-columns: minmax(0, 1fr);
 }
 .writerHeading { display:flex; gap:12px; align-items:flex-start; min-width:0; }
 .writerHeading > div:last-child { min-width:0; }

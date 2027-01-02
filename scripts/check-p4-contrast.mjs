@@ -1,3 +1,4 @@
+import { mobileViewports } from "./mobile-viewports.mjs";
 import assert from "node:assert/strict";
 
 // Evaluate the actual computed foreground and solid surface of targeted controls.
@@ -71,7 +72,7 @@ async function focusContrast(page, locator, description, wrapper = locator) {
 async function contrastPage(browser, options, theme, forcedColors = "none") {
   const { base, themeKeys, localOnly } = options;
   const context = await browser.newContext({
-    viewport: { width: theme === "dark" ? 320 : 390, height: 800 },
+    viewport: theme === "dark" ? mobileViewports.compact : mobileViewports.standard,
     colorScheme: theme, forcedColors, reducedMotion: "reduce", serviceWorkers: "block",
   });
   const locale = theme === "dark" ? "en" : "ko";
@@ -177,7 +178,7 @@ export async function checkP4Contrast(browser, options) {
 
   // The dark selector has higher specificity than the standard select style.
   // In forced-colors mode the native arrow must supersede the painted SVG.
-  const { context, page, open, visible } = await contrastPage(browser, options, "dark", "active");
+  const { context, open, visible } = await contrastPage(browser, options, "dark", "active");
   try {
     await open("/design-preview?view=members&state=participation", "#member-filters .member-extra-filters > summary");
     await visible("#member-filters .member-extra-filters > summary").click();

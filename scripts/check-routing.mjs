@@ -1,4 +1,7 @@
-import { checkSermonHelp } from "./check-sermon-help.mjs";
+import { checkPageReturn } from "./check-page-return.mjs";
+import { checkRecordsReturn } from "./check-records-return.mjs";
+import { checkMobileHelp } from "./check-mobile-help.mjs";
+import { mobileViewports } from "./mobile-viewports.mjs";
 import { checkColdPhoto, checkMediaLoading } from "./check-media-loading.mjs";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
@@ -743,6 +746,24 @@ async function checkSlideDrag(page) {
   await page.waitForURL(base+"/worship/preview/announcements");
 }
 
+async function checkSampleSlideArchive(page) {
+  await visit(page, "/worship/preview/announcements?view=sample-studio", "#approved-slides");
+  const studio = page.locator("#approved-slides");
+  const launch = studio.getByRole("button", { name: /^(슬라이드 보관함|Slide archive)$/ });
+  const archive = studio.getByRole("dialog", { name: /^(슬라이드 보관함|Slide archive)$/ });
+  const title = studio.getByRole("textbox", { name: /화면 제목|Slide title/ });
+  const before = await title.inputValue();
+  await launch.click();
+  await archive.getByText(/겨울 환영 포스터|Winter welcome poster/).waitFor();
+  await archive.getByRole("combobox", { name: /보관함 선택|Archive source/ }).selectOption("sample-team");
+  await archive.getByText(/지난주 팀 시안|Last week's team design/).click();
+  await archive.getByRole("button", { name: /디자인 적용|Apply design/ }).click();
+  await archive.waitFor({ state: "hidden" });
+  assert.equal(await title.inputValue(), before);
+  assert.equal(await studio.getByRole("button", { name: /AI 제안 받기|Get AI suggestion/ }).count(), 0);
+  await studio.getByRole("button", { name: /^(한 단계 취소|Undo)$/ }).click();
+}
+
 async function checkBirthdayDraft(page) {
   const path = "/worship/preview/announcements?role=editor&date=";
   const form = page.locator("#ads-item-form");
@@ -1014,6 +1035,39 @@ async function checkRotation(page) {
           await reachable(save, size);
           assert.equal(await field.inputValue(), "Rotation draft");
         }
+        if (view === "new-family") {
+          const status = content.locator('select[name="status"]');
+          const group = content.locator('select[name="expectedGroup"]');
+          await status.selectOption("contacted");
+          const [picked] = await group.selectOption({ index: 1 });
+          let writes = 0;
+          const track = request => { if (request.method() === "POST") writes++; };
+          page.on("request", track);
+          try {
+            await page.context().setOffline(true);
+            await save.click();
+            await content.getByRole("alert").filter({ hasText: /연결이 끊겼습니다|offline/i }).waitFor();
+          } finally {
+            await page.context().setOffline(false);
+            page.off("request", track);
+          }
+          assert.equal(writes, 0, "Offline saves must not send a request");
+          const prompts = [];
+          page.once("dialog", prompt => { prompts.push(prompt.type()); return prompt.dismiss(); });
+          await close.click();
+          assert.deepEqual(prompts, ["confirm"]);
+          assert.ok(await content.isVisible());
+          assert.equal(await field.inputValue(), "Rotation draft");
+          assert.equal(await status.inputValue(), "contacted");
+          assert.equal(await group.inputValue(), picked);
+          page.once("dialog", prompt => prompt.accept());
+          await close.click();
+          await content.waitFor({ state: "hidden" });
+          await page.locator(trigger).first().click();
+          await content.waitFor();
+          assert.notEqual(await field.inputValue(), "Rotation draft");
+          assert.equal(await content.getByRole("alert").count(), 0, "Discarded drafts must not leave stale errors");
+        }
       }
       await close.click();
       await content.waitFor({ state: "hidden" });
@@ -1261,10 +1315,21 @@ async function checkMemberNotes(page, mobile) {
 async function checkAttendanceHomeWidget(page) {
   const path = "/design-preview?view=member-home";
   const card = page.locator('main nav:has(a[href="/attendance#attendance-stats"])');
+  const shortcuts = page.locator('main nav[aria-label="바로가기"], main nav[aria-label="Quick links"]');
+  const checkShortcuts = async expected => {
+    assert.deepEqual(await shortcuts.locator("a").evaluateAll(links => links.map(link => link.getAttribute("href"))), expected);
+    assert.equal(await shortcuts.count(), 1);
+    assert.ok(await shortcuts.locator("a").evaluateAll(links => links.every(link => {
+      const rect = link.getBoundingClientRect();
+      return rect.height >= 44 && rect.width >= 44 && link.scrollWidth <= link.clientWidth + 1;
+    })));
+    assert.ok(await shortcuts.evaluate(el => el.getBoundingClientRect().top < document.querySelector("#home-agenda-title").getBoundingClientRect().top));
+  };
   const edit = page.locator('button[aria-controls="home-options"]');
   const toggle = page.locator("#home-options button").filter({ hasText: /^(출석|Attendance)$/ });
   await visit(page, path + "&state=attendance", 'main nav a[href="/attendance#attendance-members"]');
   assert.equal(await card.locator("a").count(), 4);
+  await checkShortcuts(["/attendance#attendance-checklist", "/groups", "/members"]);
   assert.ok(await card.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
   await edit.click();
   assert.equal(await toggle.getAttribute("aria-pressed"), "true");
@@ -1286,6 +1351,7 @@ async function checkAttendanceHomeWidget(page) {
   await visit(page, path + "&state=attendance-welcome", 'main nav a[href="/attendance#attendance-stats"]');
   assert.equal(await card.locator('a[href="/attendance#attendance-members"]').count(), 0);
   assert.equal(await card.locator('a[href="/attendance?focus=extras"]').count(), 1);
+  await checkShortcuts(["/new-family", "/attendance?focus=extras", "/operations/overview"]);
   await visit(page, path, 'button[aria-controls="home-options"]');
   assert.equal(await card.count(), 0);
   await edit.click();
@@ -1322,6 +1388,52 @@ async function checkHomeLists(page) {
   await expand.press("Space");
   await birthdays.nth(3).waitFor({ state: "detached" });
   assert.equal(await expand.getAttribute("aria-expanded"), "false");
+}
+
+async function checkUpcomingDay(page, lang) {
+  const path = "/design-preview?view=member-home";
+  const href = "/calendar?date=2027-01-03#calendar-selected-date";
+  const link = page.locator(`#home-events a[href="${href}"]`);
+  await link.waitFor();
+  assert.match(await link.innerText(), lang === "ko" ? /소그룹실/ : /Small group room/);
+  assert.ok(await link.evaluate(el => el.offsetHeight >= 44 && el.offsetWidth === el.parentElement.clientWidth));
+  await link.press("Enter");
+  // A real navigation still goes through the calendar's existing sign-in gate.
+  await at(page, href, guest);
+  await page.goBack();
+  await at(page, path, `#home-events a[href="${href}"]`);
+  await visit(page, "/design-preview?view=calendar&state=member&date=2027-01-03#calendar-selected-date",
+    '#calendar-selected-date time[datetime="2027-01-03"]');
+  assert.equal(await page.locator('#calendar-month button[data-tab-swipe][aria-pressed=true]').innerText(), "3");
+
+  const previous = page.viewportSize();
+  const api = base + "/api/member-space";
+  const reply = route => route.fulfill({ json: { state: "closed", items: [], groupMembers: [] } });
+  await page.route(api, reply);
+  try {
+    await page.context().addCookies([{ url: base, name: "newavely-text-size", value: "largest" }]);
+    await page.setViewportSize({ width: 320, height: 568 });
+    for (const [url, selector, count] of [
+      [path, "#home-events li > a", 3],
+      ["/design-preview?view=member-space&edit=community", ".mx-agenda li > a", 2],
+    ]) {
+      await visit(page, url, selector);
+      await page.evaluate(() => document.fonts.ready);
+      const links = page.locator(selector);
+      assert.equal(await links.count(), count);
+      assert.ok(await links.evaluateAll(rows => rows.every(row => {
+        const box = row.getBoundingClientRect();
+        const date = row.querySelector("time").dateTime;
+        return row.getAttribute("href") === "/calendar?date=" + date + "#calendar-selected-date" &&
+          box.width >= 44 && box.height >= 44 && box.left >= 0 && box.right <= innerWidth + 1 &&
+          row.scrollWidth <= row.clientWidth + 1;
+      })), "Each agenda row must fit and lead to its own day at 200% text");
+    }
+  } finally {
+    await page.unroute(api, reply);
+    await page.context().addCookies([{ url: base, name: "newavely-text-size", value: "default" }]);
+    await page.setViewportSize(previous);
+  }
 }
 
 async function checkBrandMark(logo) {
@@ -1602,15 +1714,17 @@ async function checkGuestLandscapeHelp(page) {
 await withRoutingServer(async () => {
   const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE, args: ["--no-sandbox", "--disable-dev-shm-usage"] } : { channel: "chrome" });
   try {
-    await checkSermonHelp(browser);
+    await checkMobileHelp(browser);
+    await checkRecordsReturn(browser);
+    await checkPageReturn(browser);
     await checkCompactFilters(browser);
     await checkP3CompactTargets(browser);
     await checkP9MobileLayout(browser);
     await checkProfileNames(browser);
     await checkLegacyPwa(browser);
-    for (const [width, lang] of [[390, "ko"], [1280, "en"]]) {
-      const mobile = width === 390;
-      const context = await browser.newContext({ viewport: { width, height: 844 }, reducedMotion: "reduce", serviceWorkers: "block" });
+    for (const [viewport, lang] of [[mobileViewports.standard, "ko"], [{ width: 1280, height: 844 }, "en"]]) {
+      const mobile = viewport === mobileViewports.standard;
+      const context = await browser.newContext({ viewport, reducedMotion: "reduce", serviceWorkers: "block" });
       const page = await context.newPage();
       context.setDefaultTimeout(15000);
       context.setDefaultNavigationTimeout(45000);
@@ -1642,6 +1756,7 @@ await withRoutingServer(async () => {
         await checkAnnouncementOrder(page);
         await checkBirthdayDraft(page);
         await checkSlideDrag(page);
+        await checkSampleSlideArchive(page);
         await checkPlannerRates(page);
         await checkAttendanceDeleteVisibility(page);
         await checkAttendanceByMember(page);
@@ -1664,14 +1779,15 @@ await withRoutingServer(async () => {
         }
         await checkHomeGreeting(page, mobile);
         await checkHomeLists(page);
+        await checkUpcomingDay(page, lang);
         await checkAttendanceHomeWidget(page);
         await checkGuestLandscapeHelp(page);
         await checkCompactHome(page);
         if (mobile) await checkCompactEnglish(page);
         assert.deepEqual(errors, []);
-        console.log("Routing passed:", width, lang);
+        console.log("Routing passed:", viewport, lang);
       } catch (error) {
-        console.error("Routing failed:", width, lang, page.url(), errors);
+        console.error("Routing failed:", viewport, lang, page.url(), errors);
         throw error;
       } finally {
         await context.close();

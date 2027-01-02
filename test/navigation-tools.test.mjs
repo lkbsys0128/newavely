@@ -8,7 +8,7 @@ import { loadTsModule } from "./load-ts-module.mjs";
 import { appModuleLoader } from "./helpers/load-app-module.mjs";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
-const { getVisibleNavItems, groupNavItems, getActiveNavHref } = loadTsModule("../src/lib/navigation.ts");
+const { getVisibleNavItems, groupNavItems, getActiveNavHref, getRoleNavGroups, getHomeShortcuts } = loadTsModule("../src/lib/navigation.ts");
 const { individualKeys } = loadTsModule("../src/lib/permission-center.ts");
 const tools = read("../src/components/navigation-tools.tsx");
 const menu = read("../src/app/mobile-menu.css");
@@ -87,7 +87,7 @@ test("both menu modes display the same purpose groups above fixed preferences", 
   assert.match(tools, /aria-haspopup="dialog"/);
   assert.match(tools, /<dialog ref=\{dialog\} className="sidebar-menu" id="navigation-panel"/);
   assert.match(tools, /<header className="nav-overlay-header"/);
-  assert.match(tools, /<MobileAwareNav items=\{visibleItems\} onNavigate=\{navigateFromMenu\} \/>\s*<NavigationTools/);
+  assert.match(tools, /<MobileAwareNav items=\{visibleItems\} onNavigate=\{navigateFromMenu\} role=\{accountSignedIn \? role : null\} \/>\s*<NavigationTools/);
   assert.match(tools, /if \(event !== "SIGNED_OUT"\) return;[\s\S]*?setSessionEnded\(true\);[\s\S]*?closeMenu\(\)/);
   assert.match(menu, /#navigation-panel\[open\]\[data-mode="mobile"\] \{[^}]*position: fixed;[^}]*height: 100vh;\s*height: 100dvh;/);
   assert.match(menu, /#navigation-panel\[open\]\[data-mode="desktop"\] \{[^}]*position: absolute;[^}]*width: min\(360px,[^}]*height: auto;[^}]*max-height: calc\(100dvh - 80px - env\(safe-area-inset-bottom\)\)/);
@@ -114,7 +114,7 @@ test("home is first and ministry links and weekly disclosure follow current acce
     "next/navigation": { usePathname: () => pathname, useSearchParams: () => new URLSearchParams(search) },
   } })("src/components/mobile-aware-nav.tsx");
   const menuFor = (role, access = [], teams = [], duties = [], shared = false) => load(renderToStaticMarkup(createElement(MobileAwareNav, {
-    items: getVisibleNavItems(role, access, false, teams, duties, shared), onNavigate() {},
+    items: getVisibleNavItems(role, access, false, teams, duties, shared), role, onNavigate() {},
   })));
   const hrefs = (menu, selector) => menu(selector).map((_, link) => menu(link).attr("href")).get();
   const weeklyTeams = ["music", "service"];
@@ -136,7 +136,12 @@ test("home is first and ministry links and weekly disclosure follow current acce
   assert.deepEqual(hrefs(member, '[aria-labelledby="nav-heading-resources"] a'), ["/prayer-request", "/guide", "/links", "/feedback"]);
   assert.deepEqual(admin("nav h2").map((_, heading) => admin(heading).text()).get(), ["사역", "운영", "내 계정", "안내·문의"]);
   assert.deepEqual(hrefs(admin, '[aria-labelledby="nav-heading-operations"] a'),
-    [operationsOverview, "/attendance", "/groups", "/members", "/new-family", "/permissions", "/audit"]);
+    [operationsOverview, "/members", "/attendance", "/groups", "/new-family", "/permissions", "/audit"]);
+  const welcome = menuFor("welcome");
+  assert.deepEqual(hrefs(welcome, '[aria-labelledby="nav-heading-operations"] a'), ["/new-family", "/attendance", operationsOverview]);
+  assert.equal(welcome("nav > section").first().attr("aria-labelledby"), "nav-heading-operations");
+  const staff = menuFor("staff");
+  assert.deepEqual(hrefs(staff, '[aria-labelledby="nav-heading-operations"] a'), ["/attendance", "/groups", "/members", operationsOverview]);
   assert.equal(admin('nav a[href="/permissions"]').text(), "권한 관리");
   assert.equal(admin('nav a[href="/permissions"]').length, 1);
   assert.deepEqual(hrefs(admin, ".nav-ministry-teams a"), spaces);
@@ -378,4 +383,55 @@ test("wide pin is opt-in, and notification preferences reuse the signed-in inbox
   const notification = read("../src/components/notification-center.tsx");
   assert.match(notification, /openSettings: \(\) => open\(true\)/);
   assert.match(notification, /setSettings\(showSettings\)/);
+});
+
+test("role priorities reorder only authorized destinations, leaving the public quick row and grouping intact", () => {
+  for (const [role, grants, teams, firstGroup, firstWork] of [
+    [null, [], [], "community", "/community"],
+    ["member", [], [], "community", "/community"],
+    ["member", ["newFamily"], [], "operations", "/new-family"],
+    ["member", ["attendanceCheck"], [], "operations", "/attendance"],
+    ["member", [], ["service"], "ministry", "/worship"],
+    ["owner", [], [], "ministry", "/worship"],
+    ["admin", [], [], "ministry", "/worship"],
+    ["leader", [], [], "operations", "/attendance"],
+    ["staff", [], [], "operations", "/attendance"],
+    ["assistant", [], [], "operations", "/attendance"],
+    ["welcome", [], [], "operations", "/new-family"],
+  ]) {
+    const items = getVisibleNavItems(role, grants, true, teams);
+    const groups = getRoleNavGroups([...items, ...items], role);
+    assert.deepEqual(routes(groups[0].items), role ? ["/", "/bulletin", "/prayer", "/calendar"] : ["/", "/bulletin", "/prayer"]);
+    assert.equal(groups[1].id, firstGroup);
+    assert.equal(groups[1].items[0].href, firstWork);
+    assert.deepEqual(sorted(routes(groups.flatMap(group => group.items))), sorted(routes(items)));
+    for (const group of groups) assert.ok(group.items.every(item => item.section === group.id));
+  }
+});
+
+test("home shortcuts have at most three authorized links with task-specific attendance entry", () => {
+  const check = { canCheck: true, canManageExtraCounts: false };
+  const extras = { canCheck: false, canManageExtraCounts: true };
+  for (const [role, grants, teams, attendance, expected] of [
+    [null, [], [], null, []],
+    ["member", [], [], null, ["/prayer", "/community", "/links"]],
+    ["member", [], ["service"], null, ["/worship", "/sermons", "/prayer"]],
+    ["member", ["attendanceManage"], [], extras, ["/attendance?focus=extras", "/prayer", "/community"]],
+    ["member", ["newFamily", "attendanceCheck"], [], check, ["/new-family", "/attendance#attendance-checklist", "/prayer"]],
+    ["owner", [], [], check, ["/worship", "/operations/overview", "/members"]],
+    ["admin", [], [], check, ["/worship", "/operations/overview", "/members"]],
+    ["leader", [], [], check, ["/attendance#attendance-checklist", "/groups", "/worship"]],
+    ["staff", [], [], check, ["/attendance#attendance-checklist", "/groups", "/members"]],
+    ["assistant", [], [], check, ["/attendance#attendance-checklist", "/operations/overview", "/prayer"]],
+    ["welcome", [], [], extras, ["/new-family", "/attendance?focus=extras", "/operations/overview"]],
+  ]) {
+    const items = getVisibleNavItems(role, grants, true, teams);
+    const shortcuts = getHomeShortcuts(role, [...items, ...items], attendance);
+    assert.deepEqual(Array.from(shortcuts.items, shortcut => shortcut.href), expected);
+    assert.equal(shortcuts.prioritized, expected.length > 0 && expected[0] !== "/prayer");
+    assert.ok(shortcuts.items.every(shortcut => items.some(item => item.href === shortcut.destination)));
+  }
+  assert.deepEqual(Array.from(getHomeShortcuts("member", getVisibleNavItems("member")).items, item => item.href), ["/prayer", "/links"]);
+  const filtered = getVisibleNavItems("welcome").filter(item => item.href !== "/attendance" && item.href !== "/new-family");
+  assert.ok(getHomeShortcuts("welcome", filtered, extras).items.every(item => item.destination !== "/attendance" && item.destination !== "/new-family"));
 });

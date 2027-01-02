@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Check } from "lucide-react";
 import { EditorCloseButton } from "@/components/editor-close-button";
 import { QRCodeSVG } from "qrcode.react";
+import { useVideoSlides } from "./video-slides";
 import { CoverTools } from "./cover-tools";
 import { WeeklyBoard } from "./weekly-board";
 import type { Plan } from "./design-ideas";
@@ -97,7 +98,7 @@ function prepareEdition(rows: SlideProps["rows"], day: string, revision: number,
   return { original, drafts, orders, revision };
 }
 
-export default function SlideStudio({ demo, replay, idea, day, revision, rows, teamArchive, confirmed, refreshing }: SlideProps) {
+export default function SlideStudio({ demo, replay, idea, day, revision, rows, teamArchive, sampleArchive, confirmed, refreshing }: SlideProps) {
   const { t, locale } = useLanguage();
   const ko = locale === "ko";
   const [edition, setEdition] = useState(() => prepareEdition(rows, day, revision, demo, replay));
@@ -113,7 +114,7 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
   const [staging, setStaging] = useState(false);
   const checked = slides.filter(s => s.checked).length;
   const [sanctuary, setSanctuary] = useState(false);
-  const [tool,setTool] = useState<"copy"|"type"|"design"|"miri">(demo ? "design" : "copy");
+  const [tool,setTool] = useState<"copy"|"type"|"design"|"miri">(demo && !sampleArchive ? "design" : "copy");
   const [layer,choose] = useState<Layer>("title");
   const [plans,setPlans]=useState<Record<number,Plan>>({});
   const [batchUndo,setBatchUndo]=useState<{before:Slide[];after:Slide[]}>();
@@ -163,6 +164,7 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
     setStatus("");
   }
   const locked = refreshing || busy || staging || revision !== edition.revision;
+  const video = useVideoSlides({ slides, sanctuary, codes }, day + "/" + revision, locked, () => setVideoStatus(""));
   const changed = (value: {slides:Slide[];large:boolean;revision:number}) =>
     value.slides !== slides || value.large !== sanctuary || value.revision !== revision;
   const localRequested = !!downloaded && !changed(downloaded);
@@ -389,7 +391,7 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
 
   async function downloadVideo() {
     if (demo || !confirmed || !approved || locked || exporting.current ||
-        !slides.length || slides.length > 60 || slides.some(slide => !slide.checked)) return;
+        !slides.length || !video.ready || slides.some(slide => !slide.checked)) return;
     exporting.current = true;
     setBusy(true);
     setVideoProgress(0);
@@ -407,9 +409,7 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
       // Dynamic import: no encoder/mux code on ordinary studio visits.
       const { makePreServiceVideo } = await import("./pre-service-video");
       const file = await makePreServiceVideo({
-        count: slides.length, signal: controller.signal, progress: setVideoProgress,
-        drawSlide: (canvas, i) => render(canvas, slides[i], sanctuary,
-          codes.current?.querySelector<SVGSVGElement>('[data-qr="' + i + '"] svg')),
+        ...video.options, signal: controller.signal, progress: setVideoProgress,
       });
       if (controller.signal.aborted || !mount?.isConnected) return;
       // A long local render cannot export a changed or revoked approval.
@@ -537,6 +537,7 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
         </div>
         <div className={css.archiveRow}>
           <SlideLibrary key={revision+"-"+position} day={day} revision={revision} owner={demo?undefined:teamArchive}
+            sample={demo ? sampleArchive : undefined}
             current={current} large={sanctuary} locked={locked} onApply={next=>{
               setUndo({index:position,slide:current});
               setSlides(slides.map((s,i)=>i===position?next:s));
@@ -581,7 +582,8 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
       <div className={css.wide + " " + css.switcher} role="group" aria-label={ko?"편집 도구":"Tools"}>
         {(["copy","type","design","miri"] as const).map((id,i)=><button type="button" key={id}
           disabled={!!current.finished && id!=="miri"} aria-pressed={panel===id} onClick={()=>setTool(id)}>
-          {(ko?["문구·AI","서체·배치","디자인","미리캔버스"]:["Copy · AI","Type","Design","MiriCanvas"])[i]}
+          {sampleArchive && id === "copy" ? (ko ? "문구" : "Copy")
+            : (ko?["문구·AI","서체·배치","디자인","미리캔버스"]:["Copy · AI","Type","Design","MiriCanvas"])[i]}
         </button>)}
       </div>
       {panel==="copy" && <div className={css.tool}>
@@ -597,8 +599,8 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
             onClick={() => edit({ title: draft.title, body: draft.body })}>
             {ko ? "최신 광고 문구 적용" : "Apply latest copy"}
           </button>}
-        <CopyAssist key={day+"-"+revision+"-"+position} day={day} revision={revision} position={position}
-          confirmed={confirmed} source={source} slide={current} edit={edit} large={sanctuary}/>
+        {!sampleArchive && <CopyAssist key={day+"-"+revision+"-"+position} day={day} revision={revision} position={position}
+          confirmed={confirmed} source={source} slide={current} edit={edit} large={sanctuary}/>}
       </div>}
       {panel==="type" && <TypeTools slide={current} edit={edit} large={sanctuary} layer={layer} choose={choose}/>}
       {panel==="design" && <div className={css.tool}>
@@ -691,10 +693,11 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
         <h3 id="pre-service-video-heading">{t("preServiceTitle")}</h3>
         <p>{t("preServiceDetails")}</p>
         <p>{t("preServiceHint")}</p>
+        {video.editor}
         {!approved && <p>{t("preServiceReview")}</p>}
         {slides.length > 60 && <p role="alert">{t("preServiceLimit")}</p>}
         <div className={css.actions}>
-          <button type="button" className={ui.action} disabled={locked || !approved || checked !== slides.length || slides.length > 60}
+          <button type="button" className={ui.action} disabled={locked || !approved || checked !== slides.length || !video.ready}
             onClick={downloadVideo}>{t("preServiceGenerate")}</button>
           {videoProgress !== null && <button type="button" className={ui.compactAction}
             onClick={() => videoAbort.current?.abort()}>{t("preServiceCancel")}</button>}
