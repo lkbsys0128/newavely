@@ -24,16 +24,52 @@ test("exact ten minutes, ten-second stages, ordered repeat and countdown boundar
   assert.equal(new Set(Array.from({ length: 60 }, (_, i) => framePlan(i * 300, 60).slide)).size, 60);
 });
 
-test("timer safe area does not obscure the slide", () => {
-  const drawn = [], text = [];
-  const ctx = { setTransform() {}, fillRect() {}, drawImage(...args) { drawn.push(args); }, fillText(...args) { text.push(args); } };
+test("clock overlays the same full-bleed slide from 03:00 to 00:00", () => {
+  const drawn = [], text = [], panels = [];
+  const ctx = {
+    setTransform() {}, fillRect() {}, beginPath() {}, fill() {},
+    roundRect(...args) { panels.push(args); },
+    drawImage(...args) { drawn.push(args); }, fillText(...args) { text.push(args); },
+  };
   drawVideoFrame(ctx, "slide", null);
-  assert.deepEqual(drawn[0], ["slide", 0, 0, 1920, 1080]);
   assert.equal(text.length, 0);
+  assert.equal(panels.length, 0);
   drawVideoFrame(ctx, "slide", 180);
-  const [, x, y, w, h] = drawn[1];
-  assert(x >= 0 && x + w <= 1920 && y + h < text[0][2] - 41);
-  assert.equal(text[0][0], "03:00");
+  drawVideoFrame(ctx, "slide", 0, "left");
+  assert.equal(drawn.length, 3);
+  for (const frame of drawn) assert.deepEqual(frame, ["slide", 0, 0, 1920, 1080]);
+  assert.deepEqual(text.map(t => t[0]), ["03:00", "00:00"]);
+  for (const [i, [x, y, w, h]] of panels.entries()) {
+    assert(x >= 0 && x + w <= 1920 && y >= 900 && y + h <= 1080);
+    assert.equal(text[i][1], x + w / 2);
+    assert(text[i][2] > y && text[i][2] < y + h);
+  }
+  assert(panels[0][0] > 1500 && panels[1][0] < 100);
+});
+
+const { initialPlaylist, moveExtra, timerPosition, canAddImages } = loadTsModule(base + "video-playlist.ts");
+
+test("video-only images move independently and retain the correct QR source", () => {
+  const originals = initialPlaylist(3);
+  const list = [...originals, { file: { name: "first.png" } }, { file: { name: "second.jpg" } }];
+  const arranged = moveExtra(moveExtra(list, 3, 0), 4, 2);
+  assert.deepEqual(arranged.map(entry => entry.original ?? entry.file.name), ["first.png", 0, "second.jpg", 1, 2]);
+  assert.deepEqual(arranged.filter(entry => "original" in entry), Array.from(originals));
+  assert.equal(moveExtra(arranged, 1, 3), arranged);
+  const slides = [{ title: "Welcome", theme: "sky", body: "Today", url: "https://example.org" }];
+  assert.equal(timerPosition(arranged[1], slides, false), "left");
+  assert.equal(timerPosition(arranged[0], slides, false), "right");
+  assert.equal(timerPosition({ ...arranged[0], side: "left" }, slides, false), "left");
+  assert.equal(timerPosition(arranged[1], [{ ...slides[0], url: "" }], false), "right");
+});
+
+test("reject unsupported, oversized or excess files before export", () => {
+  const png = { type: "image/png", size: 8 * 1024 * 1024 };
+  assert.equal(canAddImages(initialPlaylist(59), [png]), undefined);
+  assert.equal(canAddImages(initialPlaylist(59), [png, png]), "limit");
+  assert.equal(canAddImages([], [{ type: "image/svg+xml", size: 50 }]), "invalid");
+  assert.equal(canAddImages([], [{ ...png, size: png.size + 1 }]), "invalid");
+  assert.equal(canAddImages([{ file: png }], Array(8).fill(png)), "invalid");
 });
 
 function boxes(buffer, start = 0, end = buffer.length) {
@@ -67,6 +103,8 @@ test("MP4 sample table and duration match 18000 frames at 30fps", () => {
 test("video export uses the confirmed studio and rechecks the existing authorization before and after local rendering", () => {
   const fn = studio.slice(studio.indexOf("async function downloadVideo"), studio.indexOf("const selectLabel"));
   assert.match(fn, /demo \|\| !confirmed \|\| !approved \|\| locked/);
+  assert.match(fn, /!video\.ready/);
+  assert.match(fn, /\.\.\.video\.options/);
   assert.match(fn, /slides\.some\(slide => !slide\.checked\)/);
   assert.equal((fn.match(/await checkSlideApproval\(day, revision\)/g) ?? []).length,2);
   assert(fn.indexOf("checkSlideApproval") < fn.indexOf("makePreServiceVideo"));
@@ -105,7 +143,7 @@ test("local pipeline renders each original once, encodes all 18000 frames, and n
     createImageBitmap: async () => ({ close() {} }),
     setTimeout: fn => queueMicrotask(fn),
     document: { createElement: () => ({
-      getContext: () => ({ setTransform() {}, fillRect() {}, clearRect() {}, drawImage() {},
+      getContext: () => ({ setTransform() {}, fillRect() {}, clearRect() {}, drawImage() {}, beginPath() {}, rect() {}, fill() {},
         fillText: value => drawn.push(value) }),
       toBlob: cb => cb(new Blob([Uint8Array.of(1)], {type:"image/png"})),
     }) },

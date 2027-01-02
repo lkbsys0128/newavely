@@ -30,6 +30,14 @@ await withRoutingServer(async () => {
     assert(await generate.evaluate(el => el.scrollWidth <= el.clientWidth + 1 &&
       el.getBoundingClientRect().width <= innerWidth && el.getBoundingClientRect().height >= 44));
     await page.setViewportSize({width:1280,height:900});
+    // Insert a video-only image before the QR slide. Seven slides start the
+    // same loop at 00:00 and 07:00, so the corners should remain unchanged.
+    await page.locator('main input[type="file"]').setInputFiles("public/newave/slides/night.webp");
+    assert(await generate.isDisabled());
+    await page.getByRole("combobox", { name: "순서", exact: true }).selectOption("1");
+    await page.getByRole("combobox", { name: "타이머", exact: true }).selectOption("left");
+    await page.getByRole("button", { name: "내용과 타이머 위치 확인", exact: true }).click();
+    assert(await generate.isEnabled());
     const supported = await page.evaluate(async () => {
       if (typeof VideoEncoder === "undefined") return false;
       for (const codec of ["avc1.420028","avc1.42E028"]) {
@@ -72,10 +80,15 @@ await withRoutingServer(async () => {
     assert.equal(track.avg_frame_rate,"30/1"); assert.equal(track.nb_frames,"18000");
     assert.equal(Number(ffprobe.format.duration),600);
     // Decode frames from the actual exported MP4, not just its headers.
-    for (const [time,label] of [[0,"start"],[419.9,"before-timer"],[420,"timer-start"],[421,"timer-next"],[599.966,"end"]]) {
+    for (const [time,label] of [[0,"start"],[419.9,"before-timer"],[420,"timer-start"],[421,"timer-next"],[430,"video-only"],[440,"qr"],[599.966,"end"]]) {
       execFileSync("ffmpeg", ["-v","error","-ss",String(time),"-i",path,"-frames:v","1","-y",output+"/"+label+".png"]);
       assert(statSync(output+"/"+label+".png").size>0);
     }
+    const corner = label => execFileSync("ffmpeg", ["-v","error","-i",output+"/"+label+".png",
+      "-vf","crop=40:40:0:1040,scale=1:1","-pix_fmt","rgb24","-f","rawvideo","pipe:1"]);
+    const before = corner("start"), during = corner("timer-start");
+    assert.equal(during.length, 3);
+    assert(during.every((value, i) => Math.abs(value - before[i]) < 20), "Timer must not shrink the slide");
     const status = await page.locator("main [role=status]").allTextContents();
     const size = statSync(path).size;
     console.log("VIDEO_PROOF", JSON.stringify({duration:meta.duration,width:meta.width,height:meta.height,
