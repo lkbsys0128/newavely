@@ -1007,10 +1007,12 @@ async function loadAppPageData(options: AppPageDataOptions, mode?: "home" | "ope
       const individualAccess = page === "new-family" ? await renderAccess() : [];
       const canReadNewFamily = hasPermission(currentMember.role, "new-family:read") || individualAccess.includes("newFamily");
       const showApplicants = page === "new-family" && canReadNewFamily;
+      const canAssignRegisteredNewFamily = (hasPermission(currentMember.role, "new-family:write") || individualAccess.includes("newFamily")) &&
+        hasPermission(currentMember.role, "members:write") && currentMember.role !== "staff";
       const [name, groups, newFamilyApplicants, auditLogs, feedbackInbox, alerts, memberLinkRequests] = await Promise.all([
         page !== "audit" ? getViewerDisplayName(supabase, currentMember.id) : undefined,
-        showApplicants ? getGroupChoices(supabase) : [],
-        showApplicants ? getNewFamilyApplicants(supabase) : [],
+        showApplicants ? getGroupChoices(supabase, true) : [],
+        showApplicants ? getNewFamilyApplicants(supabase, canAssignRegisteredNewFamily) : [],
         page === "audit" && canManageRoles ? getAuditLogs(supabase) : undefined,
         page === "feedback" ? getAdminFeedbackMessages(supabase, currentMember.id, canManageRoles, options.feedbackWindow) : [],
         canManageRoles && page !== "feedback" ? getFeedbackAlerts(supabase) : [],

@@ -174,6 +174,7 @@ export type NewFamilyApplicant = {
   sourceData: Record<string, unknown>;
   convertedMemberId: string | null;
   convertedAt: string | null;
+  registeredMember?: Pick<Member, "groupId" | "status" | "role"> | null;
   lastSyncedAt: string;
   createdAt: string;
   updatedAt: string;
