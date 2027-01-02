@@ -252,7 +252,7 @@ test("primary navigation uses decorative line icons and keeps translated labels"
   }
   assert.match(mobileAwareNavSource, /<MinistryDisclosure className="nav-worship-teams" icon=\{ListChecks\}/);
   assert.match(mobileAwareNavSource, /<Icon className="nav-icon"[^>]*aria-hidden="true"/);
-  assert.match(mobileAwareNavSource, /messageKey = navMessageKeys\[href\]/);
+  assert.match(mobileAwareNavSource, /messageKey = navItemMessageKey\(item\)/);
   assert.match(mobileAwareNavSource, /t\(messageKey\)/);
   assert.doesNotMatch(mobileAwareNavSource, /getSectionEmoji/);
   assert.match(globalCssSource, /\.nav-list \.nav-icon\s*\{[^}]*color: var\(--accent\)/);
