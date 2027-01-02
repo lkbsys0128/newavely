@@ -19,6 +19,8 @@ import { SongSequence, TrackTitle } from "./worship-sequence";
 import sequence from "./worship-sequence.module.css";
 import { readWorshipMusicPlan, saveWorshipMusicPlan } from "./music-actions";
 import { WorshipFlowEditor } from "./worship-flow-editor";
+import { artistIndex, changeSongTitle, resolveArtists, type ArtistIndex, type ArtistIntent, type SongRow as Row } from "@/lib/worship-artist-choices";
+import { readWorshipSongArtists } from "./song-archive/actions";
 import { WorshipArchivePicker } from "./worship-archive-picker";
 import { MusicReview } from "./worship-music-review";
 import { TrackLink } from "../praise/track-link";
@@ -31,7 +33,11 @@ const fields = {
   scoreUrl: [2000, "worshipMusicScore"], referenceUrl: [2000, "worshipMusicReference"],
 } as const;
 const detailFields = ["scoreUrl", "referenceUrl"] as const;
-type Row = { id: string; song: WorshipSong };
+const previewArtists = [
+  { songKey: "주안에서", artist: "뉴웨이브", day: "2026-12-27" },
+  { songKey: "함께걷는길", artist: "뉴웨이브", day: "2026-12-20" },
+  { songKey: "함께걷는길", artist: "새벽 찬양팀", day: "2026-12-06" },
+];
 const toRows = (songs: WorshipSong[]): Row[] => songs.map((song, index) => ({ id: "saved-" + index, song }));
 type Props = {
   hideArchive?: boolean;
@@ -104,7 +110,41 @@ function CopySetlist({ day, songs, memo, disabled }: Pick<WorshipMusicPlan, "day
 export function WorshipMusicEditor({ initial, previous, preview, onChange, onSaved, hideArchive }: Props) {
   const { locale, t } = useLanguage();
   const [plan, setPlan] = useState(initial);
-  const [rows, setRows] = useState(() => toRows(initial.songs));
+  const [draftRows, setRows] = useState(() => toRows(initial.songs));
+  const [artists, setArtists] = useState<ArtistIndex | null>();
+  const [lookingUp, setLookingUp] = useState(false);
+  const request = useRef<symbol | null>(null);
+  const rows = draftRows.map(row => resolveArtists(row, hideArchive ? undefined : artists ?? undefined));
+
+  async function lookupArtists() {
+    if (hideArchive || artists !== undefined || request.current) return;
+    const token = Symbol();
+    request.current = token;
+    setLookingUp(true);
+    try {
+      const result = preview ? previewArtists : await readWorshipSongArtists();
+      if (request.current === token) setArtists(result ? artistIndex(result) : null);
+    } catch {
+      if (request.current === token) setArtists(null);
+    } finally {
+      if (request.current === token) {
+        request.current = null;
+        setLookingUp(false);
+      }
+    }
+  }
+
+  function titleChanged(id: string, title: string) {
+    if (worshipSongTitle(title).trim()) void lookupArtists();
+    setRows(current => current.map(row => row.id === id ? changeSongTitle(row, title) : row));
+    onChange(true, true);
+  }
+
+  function linkChanged(id: string, listen: WorshipSong["listen"], intent: ArtistIntent) {
+    if (intent === "artist") void lookupArtists();
+    setRows(current => current.map(row => row.id === id ? { ...row, intent, song: { ...row.song, listen } } : row));
+    onChange(true, true);
+  }
   const [responseNotice, setResponseNotice] = useState("");
   const response = rows.filter(row => isResponseSong(row.song)).slice(-1)[0];
   const candidates = rows.flatMap(({ id, song }, index) =>
@@ -125,6 +165,9 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
   const heading = useRef<HTMLHeadingElement>(null);
 
   function load(next: WorshipMusicPlan, keepEditing = false) {
+    request.current = null;
+    setLookingUp(false);
+    setArtists(undefined);
     setPlan(next);
     setRows(toRows(next.songs));
     setSelected(0);
@@ -290,7 +333,7 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
       }} /> : editing ? <form className={css.form} onChangeCapture={() => setResponseNotice("")} onSubmit={event => {
       event.preventDefault();
       const button = (event.nativeEvent as SubmitEvent).submitter;
-      save(button instanceof HTMLButtonElement && button.value === "ready");
+      if (!lookingUp) save(button instanceof HTMLButtonElement && button.value === "ready");
     }}>
       <fieldset disabled={pending} className={css.fieldset}>
         <div className={css.responsePicker}>
@@ -309,11 +352,14 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
           {response && <strong className={css.responseCurrent}>{worshipSongTitle(response.song.title) || t("worshipMusicUntitled")}</strong>}
           <span role="status" className={css.responseNotice}>{full ? t("worshipSongArchiveLimit") : responseNotice}</span>
         </div>
+        {!hideArchive && artists === null && <p role="status" className={css.feedback}>{locale === "ko"
+          ? "가수 정보를 불러오지 못했어요. 가수를 직접 입력할 수 있어요."
+          : "Artist suggestions are unavailable. You can still enter an artist."}</p>}
         {!hideArchive && <WorshipArchivePicker preview={preview} canAdd={rows.length < worshipSongLimit} onPick={appendSong} />}
         <ol className={css.songs}>
-          {rows.map(({ id, song }, index) => <li key={id}>
+          {rows.map(({ id, song, choices, suggestion }, index) => <li key={id}>
             <div className={css.songHeader}>
-              <SongTitleField index={index} title={song.title} onChange={title => update(id, "title", title)} />
+              <SongTitleField index={index} title={song.title} onChange={title => titleChanged(id, title)} />
               <div className={css.controls}>
                 {([[-1, ArrowUp, "worshipMusicUp"], [1, ArrowDown, "worshipMusicDown"]] as const).map(([direction, Icon, label]) =>
                   <button key={direction} className="secondary-button action-icon" type="button"
@@ -329,7 +375,8 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
               </div>
             </div>
             <label className={css.keyField}>{t("worshipMusicKey")}<input value={song.key} maxLength={fields.key[0]} onChange={event => update(id, "key", event.target.value)} /></label>
-            <TrackLink song={song} onChange={value => update(id, "listen", value)} />
+            <TrackLink song={song} choices={choices} suggestion={suggestion}
+              onChange={(value,intent) => linkChanged(id, value, intent)} />
             <WorshipFlowEditor key={plan.version} value={song.flow} lyrics={song.partLyrics} disabled={pending}
               editingPartId={openPart?.songId === id ? openPart.partId : undefined}
               onPartChange={partId => setOpenPart(current => {
@@ -373,8 +420,8 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
             if (JSON.stringify(rows.map(row => row.song)) === JSON.stringify(plan.songs) && memo === plan.memo
               || window.confirm(t("wwDiscard"))) { load(plan); setError(undefined); setNotice(undefined); }
           }}>{t("worshipMusicCancel")}</button>
-          <button type="submit" value="draft" className={`secondary-button ${css.textButton}`}><Save size={15} aria-hidden />{t("worshipMusicSaveDraft")}</button>
-          <button type="submit" value="ready" className={`primary-button ${css.textButton} ${css.confirmButton}`} disabled={!rows.length}><Check size={15} aria-hidden />{t("worshipMusicConfirm")}</button>
+          <button type="submit" value="draft" disabled={lookingUp} className={`secondary-button ${css.textButton}`}><Save size={15} aria-hidden />{t("worshipMusicSaveDraft")}</button>
+          <button type="submit" value="ready" className={`primary-button ${css.textButton} ${css.confirmButton}`} disabled={!rows.length || lookingUp}><Check size={15} aria-hidden />{t("worshipMusicConfirm")}</button>
         </div>
       </fieldset>
     </form> : <>

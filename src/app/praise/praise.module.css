@@ -46,3 +46,8 @@
 .tracks li { display: grid; grid-template-columns: minmax(0,1fr) 44px; align-items: center; }
 .tracks .history { display: flex; justify-content: center; color: var(--secondary-ink); padding: 8px; }
 .archive h2, .columns > section { scroll-margin-top: 90px; }
+.artists { min-width: 0; padding: 4px 0; }
+.artists button { display: flex; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; width: 100%; padding: 10px 4px; border-bottom: 1px solid var(--line); }
+.artists time { color: var(--secondary-ink); font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.artists button[aria-pressed=true] { font-weight: var(--font-weight-ui); background: var(--soft); }
+.artists button[aria-pressed=true] span::before { content: "✓ "; }

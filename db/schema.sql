@@ -17888,6 +17888,34 @@ begin
 end;
 $$;
 
+-- Only names already shared by the music team. Return the latest Sunday per
+-- song and artist, including distinct arrangements sung on the same Sunday.
+create function public.read_worship_song_artists()
+returns jsonb language plpgsql stable security definer set search_path='' as $$
+begin
+  if (app_private.worship_music_actor()).id is null then
+    raise exception 'forbidden' using errcode='42501';
+  end if;
+  return coalesce((
+    with appearances as (
+      select p.sunday, app_private.praise_key(t->>'title') as song_key,
+        btrim(t->>'artist') as artist
+      from app_private.praise_playlists p cross join lateral jsonb_array_elements(p.tracks) t
+      where btrim(t->>'artist')<>''
+    ), latest as (
+      select distinct on (song_key, lower(normalize(artist,NFKC))) song_key,artist,sunday
+      from appearances a where exists (
+        select from app_private.worship_song_archive v where v.song_key=a.song_key and v.day=a.sunday
+      )
+      order by song_key, lower(normalize(artist,NFKC)), sunday desc, artist
+    )
+    select jsonb_agg(jsonb_build_object('songKey',song_key,'artist',artist,'day',sunday)
+      order by sunday desc,artist,song_key) from latest
+  ),'[]'::jsonb);
+end $$;
+revoke all on function public.read_worship_song_artists() from public,anon,authenticated,service_role;
+grant execute on function public.read_worship_song_artists() to authenticated;
+
 -- Keep the existing editor checks and save contract. The optional choice is either
 -- a public video ID or a search artist (empty for title-only). Missing means automatic.
 create or replace function public.save_worship_music_plan(p_day date,p_version integer,p_ready boolean,p_songs jsonb,p_memo text)

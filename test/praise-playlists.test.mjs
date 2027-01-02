@@ -56,6 +56,7 @@ test("178 separates member playlists from music drafts and enforces roles, stale
     }
     const day=await get("app_private.duty_sunday()::text");
     const view=()=>get("read_praise_playlists($1)",[day]);
+    const artists=()=>get("read_worship_song_artists()");
     const save=(version,ready)=>get("save_worship_music_plan($1,$2,$3,$4,'private')",
       [day,version,ready,JSON.stringify([{title:"A",key:"C",flow:"Verse",scoreUrl:"",referenceUrl:"https://example.org/private"}])]);
     const share=(version,expected=null,publish=true,links=["abcD_0-1234"])=>get("share_praise_playlist($1,$2,$3,$4,$5,$6)",
@@ -63,10 +64,12 @@ test("178 separates member playlists from music drafts and enforces roles, stale
     for (const role of ["anon","service_role"]) {
       await db.exec("reset role; set role "+role);
       await assert.rejects(view(),/permission denied/);
+      await assert.rejects(artists(),/permission denied/);
       await assert.rejects(share(1),/permission denied/);
     }
     await login(pending);
     await assert.rejects(view(),/forbidden/);
+    await assert.rejects(artists(),/forbidden/);
     await login(admin);
     await db.query("select set_worship_team_assignments($1,array['music'],'{}'::text[])",[music]);
     await login(music);
@@ -110,11 +113,13 @@ test("178 separates member playlists from music drafts and enforces roles, stale
     const set=[sample,{...sample,title:"B",listen:{artist:"밴드 & Co"}},{...sample,title:"C",listen:{videoId:"Video000001"}},
       {...sample,title:"설교 후 찬양: A",listen:{artist:""}}];
     await confirm(3,set,false);
+    assert.deepEqual(await artists(),[]);
     assert.equal((await view()).selected,null);
     await confirm(4,set);
     const live=(await view()).selected;
     assert.deepEqual(live.tracks,[{title:"A",videoId:"Reuse000001"},{title:"B",artist:"밴드 & Co",videoId:""},
       {title:"C",videoId:"Video000001"},{title:"설교 후 찬양: A",videoId:""}]);
+    assert.deepEqual(await artists(),[{artist:"밴드 & Co",day,songKey:"b"}]);
     await confirm(5,set);
     assert.equal((await view()).selected.edition,live.edition);
     const versions=async()=> (await get("read_worship_song_archive()")).versions;
@@ -126,6 +131,7 @@ test("178 separates member playlists from music drafts and enforces roles, stale
     assert.equal((await versions()).find(v=>v.title==="A").track.videoId,"Other000001");
     await login(member);
     await assert.rejects(versions(),/forbidden/);
+    await assert.rejects(artists(),/forbidden/);
     const history=await get("read_praise_playlists($1,null,' A ')",[day]);
     assert.equal(history.weeks.length,2);
     assert.equal(history.weeks[0].day,day);
@@ -133,12 +139,25 @@ test("178 separates member playlists from music drafts and enforces roles, stale
     await login(music);
     await share(7,history.selected.edition,false);
     assert.equal((await versions()).find(v=>v.title==="B").track,null);
+    assert.deepEqual(await artists(),[]);
     await login(member);
     const weeks=(await view()).weeks;
     assert.equal(weeks.length,13);
     const older=await get("read_praise_playlists($1,$2)",[weeks[12].day,weeks[11].day]);
     assert.equal(older.weeks.length,4);
     assert.equal(older.weeks[0].day,older.selected.day);
+    await db.exec("reset role");
+    await db.query("insert into app_private.worship_song_archive(day,title,musical_key,flow) select $1::date-i*7,'One song','D','Verse' from generate_series(1,2) i",[day]);
+    const tracks=[
+      {title:"One Song",videoId:"",artist:"Artist One"},
+      {title:"설교 후 찬양: OneSong",videoId:"",artist:"Second"},
+      {title:"Missing",videoId:"",artist:"No archived song"},
+    ];
+    await db.query("update app_private.praise_playlists set tracks=$1 where sunday=$2::date-7",[JSON.stringify(tracks),day]);
+    await db.query("update app_private.praise_playlists set tracks=$1 where sunday=$2::date-14",
+      [JSON.stringify([{...tracks[0],artist:"ARTIST ONE"}]),day]);
+    await login(music);
+    assert.deepEqual(await artists(),["Artist One","Second"].map(artist=>({artist,day:weeks[0].day,songKey:"onesong"})));
   } finally { await db.close(); }
 });
 
@@ -215,4 +234,28 @@ test("copying a dated archive version carries its public video or artist without
     assert.equal(song.referenceUrl,"");
   }
   assert.equal(songFromArchive(base).listen,undefined);
+});
+
+test("artist hints require normalized full titles and never overwrite explicit choices", () => {
+  const {artistIndex, changeSongTitle, resolveArtists}=loadTsModule("../src/lib/worship-artist-choices.ts");
+  const index=artistIndex([
+    {songKey:"onesong", artist:"Only",day:"2027-01-03"},
+    {songKey:"여러버전", artist:"New",day:"2027-01-03"},
+    {songKey:"여러버전", artist:"Old",day:"2026-12-27"},
+  ]);
+  const blank={song:{title:""},id:"new"};
+  const first=changeSongTitle(blank,"설교 후 찬양: Ｏne SONG");
+  assert.equal(resolveArtists(first).song.listen,undefined);
+  assert.equal(resolveArtists(first,index).song.listen.artist,"Only");
+  const next=changeSongTitle(first,"여러 버전");
+  assert.equal(resolveArtists(next,index).song.listen,undefined);
+  assert.deepEqual(Array.from(resolveArtists(next,index).choices,x=>x.artist),["New","Old"]);
+  assert.equal(resolveArtists(changeSongTitle(first,"one"),index).choices.length,0);
+  for(const [intent,listen] of [["manual",{artist:"Direct"}],["fixed",{artist:""}],["fixed",{videoId:"Video000001"}],["fixed",undefined]]) {
+    const row=changeSongTitle({...blank,intent,song:{title:"previous",listen}},"OneSong");
+    assert.equal(resolveArtists(row,index).song.listen,listen);
+  }
+  const selected={...next,intent:"selected",song:{...next.song,listen:{artist:"Old"}}};
+  assert.equal(resolveArtists(selected,index).song.listen.artist,"Old");
+  assert.equal(resolveArtists(changeSongTitle(selected,"New Title"),index).song.listen,undefined);
 });
