@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { ClipboardList, ChevronRight } from "lucide-react";
+import { ClipboardList } from "lucide-react";
 import { LocalizedText } from "@/components/language-provider";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { isSunday, labels, states, stateLabels, steps, type Step, type Progress } from "@/lib/weekly-worship";
-import { cueHref, worshipTeamHomeHref, worshipTeams, type WorshipTeam, type WorshipPreviewParams } from "@/lib/worship-workspaces";
+import { cueHref, tasksForWorshipView, worshipTeamHomeHref, worshipTeams, type WorshipTeam, type WorshipPreviewParams } from "@/lib/worship-workspaces";
+import { PrepSections } from "./prep-sections";
 import { WorshipProgressShare } from "./worship-progress-share";
 import css from "./worship.module.css";
 
@@ -32,6 +33,10 @@ export function SharedWorshipDashboard({ data, teams, preview }: { data: Dashboa
     </div>
     <div className={css.workspaceMeta}>
       <Link href={cueHref(data.day, preview)} prefetch={false}><ClipboardList size={18} aria-hidden /><LocalizedText id="cueTitle" /></Link>
+      {teams.filter(team => !tasksForWorshipView(team).length).map(team =>
+        <Link key={team} href={worshipTeamHomeHref(team, data.day)} prefetch={false}>
+          <LocalizedText id={worshipTeams[team].title} />
+        </Link>)}
       <small><LocalizedText id="wwReadOnly" /></small>
     </div>
     <div className={css.progressCard}>
@@ -39,19 +44,14 @@ export function SharedWorshipDashboard({ data, teams, preview }: { data: Dashboa
         <strong>{done} / {steps.length} <LocalizedText id="wwDone" /></strong></div>
       <progress aria-labelledby="shared-worship-progress" value={done} max={steps.length} />
     </div>
-    <section className={css.workspaceSection}>
-      <h2><LocalizedText id="wwTaskDetails" /></h2>
-      {steps.map(key => <div key={key} className={css.sharedTask}>
+    <PrepSections
+      teamHref={team => teams.includes(team) ? worshipTeamHomeHref(team, data.day) : undefined}
+      isDone={key => data.progress[key] === "done"}
+      renderTask={key => <div key={key} className={css.sharedTask}>
         <span className={css.detail}><strong><LocalizedText id={labels[key][0]} /></strong>
-          <small><LocalizedText id={labels[key][1]} /></small></span>
+          {key === "ads" && <small><LocalizedText id="wwAdsOwner" /></small>}</span>
         <small className={css.progressState} data-state={data.progress[key]}><LocalizedText id={stateLabels[data.progress[key]]} /></small>
-      </div>)}
-    </section>
-    {teams.length > 0 && <section className={css.workspaceSection}>
-      <h2><LocalizedText id="wwTeamPages" /></h2>
-      {teams.map(team => <Link key={team} href={worshipTeamHomeHref(team, data.day)} className={css.sharedTask} prefetch={false}>
-        <strong><LocalizedText id={worshipTeams[team].title} /></strong><ChevronRight size={16} aria-hidden />
-      </Link>)}
-    </section>}
+      </div>}
+    />
   </section>;
 }
