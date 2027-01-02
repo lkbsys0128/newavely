@@ -17,6 +17,7 @@ async function careLists(db: Client, today: string, viewer: Navigation) {
   ).in("status", ["active", "care", "new"])
     .or("email.is.null,email.not.ilike.%@merged.local")
     .or("custom_fields->>test_account.is.null,custom_fields->>test_account.neq.true")
+    .or("custom_fields->>ministry_account.is.null,custom_fields->>ministry_account.neq.true")
     .eq("attendance_records.attendance_events.title", "주일 예배")
     .gte("attendance_records.attendance_events.event_date", start)
     .lte("attendance_records.attendance_events.event_date", end);

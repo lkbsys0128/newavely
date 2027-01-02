@@ -94,5 +94,17 @@ test("personal edits preserve roster attributes; only explicit authorized edits 
     form.set("isTestAccount", "on");
     form.append("isTestAccount", "off");
     assert.equal((await save()).test_account, true);
+    form.set("accountKind", "ministry");
+    const team = await save();
+    const admin = ["owner", "admin"].includes(role);
+    assert.equal(team.test_account, admin ? undefined : true);
+    assert.equal(team.ministry_account, admin ? true : undefined);
+    before.custom_fields = { ministry_account: true };
+    form.delete("accountKind");
+    form.set("phone", "");
+    assert.equal((await save()).ministry_account, true);
+    form.set("accountKind", "member");
+    form.set("phone", "206-555-0100");
+    assert.equal((await save()).ministry_account, admin ? undefined : true);
   }
 });

@@ -18,6 +18,7 @@ import { DisclosurePanel } from "@/components/disclosure-panel";
 import { EditableForm } from "@/components/editable-form";
 import { memberCategory } from "@/lib/member-interface";
 import { roleViewLabels } from "@/lib/role-view";
+import { AccountKindField } from "@/components/account-kind";
 import { useLanguage } from "@/components/language-provider";
 import { Trash2 } from "lucide-react";
 import { MemberStatusComposer } from "@/components/member-status-composer";
@@ -36,7 +37,7 @@ import {
 import { hasPermission } from "@/lib/rbac";
 import { canManageMemberDetail } from "@/lib/member-management";
 import type { Role } from "@/lib/rbac";
-import { isMergedPlaceholderMember } from "@/lib/member-filters";
+import { getAccountKind, isMergedPlaceholderMember } from "@/lib/member-filters";
 import { isActionableLinkRequest } from "@/lib/member-link-requests";
 import {
   appendCurrentOption,
@@ -114,11 +115,12 @@ export function MemberDetailPageContent({
   const isOwnProfile = member.authUserId === user.id || Boolean(member.email && member.email === user.email);
   const canEditProfile = canManageMembers || isOwnProfile;
   const canManageDefinitions = hasPermission(user.role, "roles:manage");
+  const [accountKind, setAccountKind] = useState(() => getAccountKind(member.customFields));
   const canManageRoles = canManageMembers && hasPermission(user.role, "roles:manage");
   const assignableRoleEntries = getAssignableRoleEntries(user.role);
   const assignableMembers = members.filter((item) => item.status !== "inactive" && !isMergedPlaceholderMember(item));
   const additionalFieldDefinitions = customFieldDefinitions.filter(
-    (field) => !["english_name", "ministries", "ministry_1", "ministry_2"].includes(field.key),
+    (field) => !["english_name", "ministries", "ministry_1", "ministry_2", "test_account", "ministry_account"].includes(field.key),
   );
   const selectedMinistries = getMemberMinistryValues(member.customFields);
   const currentMemberId =
@@ -184,7 +186,7 @@ export function MemberDetailPageContent({
       </label>
       <label>
         {t("profilePhone")}
-        <input name="phone" required defaultValue={member.phone} disabled={!canEditProfile} />
+        <input name="phone" required={accountKind !== "ministry"} defaultValue={member.phone} disabled={!canEditProfile} />
       </label>
     </>
   );
@@ -367,11 +369,7 @@ export function MemberDetailPageContent({
               {!canManageMembers ? <input name="status" type="hidden" value={member.status} /> : null}
             </label>
             {canManageRoles ? (
-              <label className="toggle-field full-width">
-                <input name="isTestAccount" type="checkbox" defaultChecked={member.customFields.test_account === true} />
-                <input name="isTestAccount" type="hidden" value="off" />
-                {t("uiExclude")}
-              </label>
+              <AccountKindField fields={member.customFields} onKindChange={setAccountKind} />
             ) : null}
             <label>
               {t("uiAddress")}

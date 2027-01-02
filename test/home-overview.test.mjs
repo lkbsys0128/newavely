@@ -75,3 +75,13 @@ test("community overview shows four Sundays and shortcuts without transporting n
   assert.doesNotMatch(html, /Shared update/);
   assert.doesNotMatch(html, /insight-member-chip|id="birthday-overview"|id="group-summary"|id="member-status-board"/);
 });
+
+test("ministry and test identities never change member, role, birthday or attendance statistics", () => {
+  const { members, groups, attendanceEvents } = attendanceFixture({ size: 12, weeks: 2 });
+  members[0].customFields.ministries = ["찬양팀"];
+  const accounts = ["ministry_account", "test_account"].map(flag => ({
+    ...members[0], id: flag, present: true, role: "admin", customFields: { [flag]: true, birthdate: "2000-01-01" },
+  }));
+  const stats = list => buildGlobalAppStats(list, groups, attendanceEvents, attendanceEvents[0].id);
+  assert.deepEqual(stats([...members, ...accounts]), stats(members));
+});

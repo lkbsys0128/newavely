@@ -2,12 +2,19 @@ import { participationKindAt, type ParticipationKind } from "./member-participat
 import type { Role } from "@/lib/rbac";
 import type { Member } from "@/lib/types";
 
+export type AccountKind = "member" | "ministry" | "test";
+
+export function getAccountKind(fields: Record<string, unknown>): AccountKind {
+  if (fields.ministry_account === true) return "ministry";
+  return fields.test_account === true ? "test" : "member";
+}
+
 export type MemberFilters = {
   query: string;
   groupId: string;
   role: Role | "all";
   status: Member["status"] | "all";
-  account: "all" | "connected" | "unconnected";
+  account: "all" | "connected" | "unconnected" | AccountKind;
   participation?: ParticipationKind | "all";
   participationDate?: string;
 };
@@ -36,7 +43,7 @@ export function isTestAccountMember(member: Pick<Member, "customFields">) {
 }
 
 export function isStatsExcludedMember(member: Pick<Member, "email" | "customFields">) {
-  return isMergedPlaceholderMember(member) || isTestAccountMember(member);
+  return isMergedPlaceholderMember(member) || getAccountKind(member.customFields) !== "member";
 }
 
 export function isAttendanceRosterMember(member: Pick<Member, "status" | "groupId" | "email" | "customFields">) {
@@ -61,6 +68,9 @@ export function filterMembers(members: Member[], filters: MemberFilters) {
       (!member.participationHistory || !filters.participationDate || participationKindAt(member, filters.participationDate) !== filters.participation)) return false;
     if (filters.account === "connected" && !member.authUserId) return false;
     if (filters.account === "unconnected" && member.authUserId) return false;
+
+    if (["member", "ministry", "test"].includes(filters.account) &&
+        filters.account !== getAccountKind(member.customFields)) return false;
 
     if (!normalizedQuery) return true;
 

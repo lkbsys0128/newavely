@@ -199,10 +199,15 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
   if (view === "permissions") {
     const user = { id: "fixture-admin", name: "미리보기", role: state === "member" ? "member" : "admin", email: "preview@example.test" } as const;
     return <main className="main-content management-content"><PermissionCenter
-      me={user} members={sampleMembers.map((member) => ({ id: member.id, name: member.displayName, role: member.role, groupName: member.groupName }))}
+      linkCount={state === "accounts" ? 1 : 0} me={user} members={sampleMembers.map((member) => ({ id: member.id, name: member.displayName, role: member.role, groupName: member.groupName }))}
       requests={[]} counts={roles.map((role) => ({ role, count: sampleMembers.filter((member) => member.role === role).length }))}
       unavailable={state === "error"} inspector={null} accounts={user.role === "admin" ? <PermissionAccounts
-        user={user} members={sampleMembers} groups={sampleGroups} unregistered={null} /> : null} /></main>;
+        user={user} members={sampleMembers} groups={sampleGroups} unregistered={null}
+        memberLinkRequests={state === "accounts" ? [{
+          id: "demo", requesterMemberId: "pending-team", requesterName: "찬양팀", requesterEmail: "music@example.test",
+          requesterStatus: "new", targetMemberId: null, targetName: "", targetEmail: "", status: "pending",
+          note: "찬양팀 전용 계정", createdAt: "2027-01-01T10:00:00Z", resolvedAt: null,
+        }] : []} /> : null} /></main>;
   }
   if (view === "sermons" && (state === "groups" || state === "service" || state === "both")) {
     const kinds = state === "groups" ? ["group" as const] : state === "service" ? ["manuscript" as const] : ["group" as const, "manuscript" as const];
@@ -388,7 +393,11 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     <main className="main-content">
       <Preview
         user={{ id: "design-preview", name: view === "new-family" ? "Alex" : "미리보기", email: "preview@example.com", role: "admin" }}
-        members={state === "participation" ? sampleMembers.map(member => ({ ...member, participationHistory: [] })) : sampleMembers}
+        members={state === "accounts" ? [
+          { ...sampleMembers[0], name: "찬양팀", displayName: "찬양팀", email: "music@example.test", authUserId: "demo-music", role: "member", groupName: "", groupId: null, customFields: { ministry_account: true } },
+          { ...sampleMembers[1], name: "역할 체험", displayName: "역할 체험", email: "demo@example.test", authUserId: "demo-test", groupName: "", groupId: null, customFields: { test_account: true } },
+          ...sampleMembers.slice(2),
+        ] : state === "participation" ? sampleMembers.map(member => ({ ...member, participationHistory: [] })) : sampleMembers}
         groups={sampleGroups}
         attendanceEvents={[]}
         memberStatusMessages={state === "timestamp-hydration" ? [{
