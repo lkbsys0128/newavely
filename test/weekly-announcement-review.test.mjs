@@ -30,7 +30,8 @@ test("first Sunday guidance remains visible to editors all month and outside the
 
 test("the editor can hand off a saved draft, and an owner or pastoral approver can approve the current week",()=>{
   const editor=render();
-  assert.match(editor("section").text(),/adsAwait.*adsPass.*adsShare/);
+  assert.match(editor("section").text(),/adsAwait.*adsPass/);
+  assert.equal(editor('button[aria-label^="adsShare ·"]').length, 1);
   assert.doesNotMatch(editor("section").text(),/adsConfirm/);
   assert.equal(editor("textarea").length,0);
   assert.equal(editor("button").filter((_,button)=>editor(button).text()==="adsImportGraduates").length,1);
@@ -39,9 +40,10 @@ test("the editor can hand off a saved draft, and an owner or pastoral approver c
   assert.equal(editor("ol li details[open]").length, 0);
   const approver=render({approver:true});
   assert.match(approver("section").text(),/adsReview.*adsConfirm/);
-  assert.doesNotMatch(approver("section").text(),/adsShare/);
+  assert.equal(approver('button[aria-label^="adsShare ·"]').length, 0);
   const reader=render({editor:false});
   assert.match(reader("section").text(),/adsApprovalAccess/);
+  assert.equal(reader('button[aria-label^="adsShare ·"]').length, 0);
   assert.doesNotMatch(reader("body").text(),/adsShare|adsConfirm|adsAdd|adsImport|adsEdit/);
 });
 
@@ -53,11 +55,12 @@ test("approval is unavailable outside the current service, for empty or incomple
   ]) {
     const page=render({...overrides,approver:true});
     assert.ok(page("section").text().includes(reason),reason);
+    assert.equal(page('button[aria-label^="adsShare ·"]').length, 0);
     assert.doesNotMatch(page("body").text(),/adsConfirm|adsShare/);
   }
   const recheck=render({approvedAt:"2026-12-26T19:00:00Z",approver:true});
   assert.match(recheck("section").text(),/adsEditAgain.*adsConfirm/);
-  assert.doesNotMatch(recheck("section").text(),/adsShare/);
+  assert.equal(recheck('button[aria-label^="adsShare ·"]').length, 0);
 });
 
 test("weekly announcements group mixed rows by phase, retain category and restart numbering", () => {

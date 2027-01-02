@@ -82,30 +82,88 @@
   box-sizing: border-box;
 }
 
+:root .page-share-trigger.action-icon.secondary-button {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--highlight-ink);
+}
+.page-share-trigger.action-icon svg { width: 20px; height: 20px; }
+:root .page-share-trigger.action-icon.secondary-button:is(:hover, :focus-visible):not(:disabled) {
+  background: var(--soft);
+  color: var(--accent-dark);
+}
 .prayer-share-dialog {
-  width: min(480px, calc(100vw - 32px));
+  width: min(420px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
   padding: 0;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: var(--surface);
+  background: var(--control-face);
   color: var(--ink);
   overflow: auto;
+  overscroll-behavior: contain;
+  box-shadow: var(--shadow);
 }
-.prayer-share-dialog::backdrop { background: rgba(0, 0, 0, 0.65); }
+.prayer-share-dialog::backdrop { background: rgb(0 0 0 / 55%); }
 .prayer-share-dialog.is-expanded { width: min(900px, calc(100vw - 32px)); }
-.prayer-share-content { padding: 24px; display: grid; gap: 20px; }
-.prayer-share-content > p { margin: 0; }
+.prayer-share-content { padding: 24px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.prayer-share-content > p { margin: 0; overflow-wrap: anywhere; }
 .prayer-share-content > .management-form { grid-template-columns: minmax(0, 1fr); }
-.prayer-share-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.prayer-share-header h2 { margin: 0; font-size: 1.25rem; }
-.prayer-share-options { display: grid; gap: 12px; }
-.prayer-share-options button { min-height: 52px; justify-content: flex-start; gap: 12px; }
+.prayer-share-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.prayer-share-header h2 { margin: 0; font-size: 1.2rem; line-height: 1.4; overflow-wrap: anywhere; }
+.prayer-share-header h2 span { display: block; margin-bottom: 4px; font-size: .875rem; color: var(--highlight-ink); }
+.prayer-share-header .prayer-icon-button {
+  flex: 0 0 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+}
+.prayer-share-options { display: grid; grid-template-columns: minmax(0, 1fr); border-top: 1px solid var(--line); }
+.prayer-share-options button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 8px;
+  min-height: 54px;
+  text-align: start;
+  font: inherit;
+  font-weight: 500;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  overflow-wrap: anywhere;
+}
+.prayer-share-options button + button { border-top: 1px solid var(--line); }
+.prayer-share-options svg { flex-shrink: 0; color: var(--highlight-ink); }
+.prayer-share-options .lucide-check, .prayer-share-options .lucide-check + span { color: var(--accent-3); }
+.prayer-share-dialog button:hover:not(:disabled) { background: var(--soft); }
+.prayer-share-dialog button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .prayer-share-actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; }
 .prayer-share-qr { width: min(100%, 60dvh); aspect-ratio: 1; justify-self: center; background: #fff; }
 .prayer-share-qr svg { display: block; width: 100%; height: 100%; }
 .prayer-share-dialog.is-expanded .prayer-share-qr { width: min(100%, 65dvh); }
-@media (max-width: 480px) { .prayer-share-content { padding: 16px; gap: 16px; } }
+@media (max-width: 640px) {
+  .prayer-share-dialog, .prayer-share-dialog.is-expanded {
+    margin: auto 0 0;
+    width: 100%;
+    max-width: none;
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 16px);
+    border-radius: 8px 8px 0 0;
+    border-width: 1px 0 0;
+  }
+  .prayer-share-content {
+    padding: 20px max(20px, env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px));
+  }
+  .prayer-share-dialog:not(.is-expanded) .prayer-share-qr { max-width: 240px; }
+}
 
 .member-last-attendance {
   display: flex;
@@ -7689,10 +7747,10 @@ button.prayer-source-link::after { display: none; }
 .web-bulletin-worship .web-bulletin-row-content { margin-left: 28px; }
 .prayer-reader { max-width: var(--reading-width); margin-inline: auto; scroll-margin-block-start: calc(var(--mobile-app-bar-height) + env(safe-area-inset-top)); }
 .prayer-masthead .prayer-commands { flex-wrap: nowrap; gap: 0; margin-right: -8px; }
-:root .editorial-shell .prayer-masthead .prayer-commands .action-icon {
+:root .editorial-shell .prayer-masthead .prayer-commands .action-icon:not(.page-share-trigger) {
   border: 0; box-shadow: none; background: transparent; color: var(--muted);
 }
-:root .editorial-shell .prayer-masthead .prayer-commands .action-icon:hover { color: var(--ink); background: var(--interaction-hover); }
+:root .editorial-shell .prayer-masthead .prayer-commands .action-icon:not(.page-share-trigger):hover { color: var(--ink); background: var(--interaction-hover); }
 :root .prayer-masthead .web-bulletin-title > .wave-line { margin-top: 12px; }
 .prayer-masthead .web-bulletin-title h1 { margin: 0 0 6px; }
 .prayer-masthead .web-bulletin-date { gap: 8px; }

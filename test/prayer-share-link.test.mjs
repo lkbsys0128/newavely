@@ -8,9 +8,19 @@ import { QRCodeSVG } from "qrcode.react";
 const loadApp = appModuleLoader({ mocks: {
   "@/components/language-provider": { useLanguage: () => ({ t: key => key }) },
 } });
-const { PrayerShare, BulletinShare } = loadApp("src/components/prayer-share.tsx");
+const { PrayerShare, BulletinShare, PageShare } = loadApp("src/components/prayer-share.tsx");
 const canonical = "https://newavely.com/prayer";
 
+test("all share surfaces use the same named icon and mount no dialog or share payload until opened", () => {
+  for (const props of [{text: "private sample"}, {buildLink: () => canonical}, PrayerShare().props, BulletinShare().props]) {
+    const markup = renderToStaticMarkup(createElement(PageShare, { title: "item", ...props }));
+    assert.match(markup, /page-share-trigger/);
+    assert.match(markup, /aria-label="share · /);
+    assert.match(markup, /aria-haspopup="dialog"/);
+    assert.doesNotMatch(markup, /<dialog|private sample|https:\/\/newavely.com/);
+  }
+  assert.equal(renderToStaticMarkup(createElement(PageShare, {title:"item", text:"  "})), "");
+});
 test("bulletin sharing uses the stable public page, not an expiring image URL", () => {
   const share = readFileSync(new URL("../src/components/prayer-share.tsx", import.meta.url), "utf8");
   const bulletin = readFileSync(new URL("../src/components/bulletin-page.tsx", import.meta.url), "utf8");
