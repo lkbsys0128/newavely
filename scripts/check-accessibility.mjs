@@ -724,6 +724,9 @@ async function checkMobileActions(browser) {
       [standard, "group-years&state=board"],
       [wide, "member-home"],
       [compact, "member-home"],
+      [compact, "public-links"],
+      [standard, "public-links"],
+      [wide, "public-links"],
       [sideways(compact), "public-links", 44],
       [sideways(standard), "public-links", 47],
       [sideways(standard), "member-home", 47],
@@ -758,6 +761,9 @@ async function checkMobileActions(browser) {
         const sheet = page.locator(".prayer-share-dialog:modal");
         await sheet.waitFor();
         await checkTarget(sheet.getByRole("button", { name: "링크 복사" }), "copy shared link", inset);
+        const linkField = sheet.getByRole("textbox", { name: "공유 링크" });
+        await checkTarget(linkField, "manual share link", inset);
+        if (!await linkField.evaluate(el => el.readOnly && el.value.startsWith("https://"))) throw new Error("Share link must be visible and read-only");
         if (await sheet.getByRole("button", { name: "텍스트 복사" }).count()) throw new Error("Link has no copyable text");
         await page.keyboard.press("Escape");
         await sheet.waitFor({ state: "hidden" });
