@@ -70,3 +70,12 @@
     line-height:1.55;
   }
 }
+
+/* P13 — distinct from the application-stage pill; wraps on compact rosters. */
+.new-family-registration-note {
+  display: block;
+  color: var(--secondary-ink);
+  font-size: .8125rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
