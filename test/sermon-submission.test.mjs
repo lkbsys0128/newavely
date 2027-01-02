@@ -21,7 +21,7 @@ const generated = {
 const json = obj => JSON.parse(JSON.stringify(obj));
 
 function example(outputs = generated) {
-  const state = { access: true, draft: null, history: null, calls: [], writes: 0 };
+  const state = { access: true, draft: null, history: null, calls: [], writes: 0, paths: [] };
   const client = {
     from: table => ({
       select: () => ({ eq: () => ({
@@ -59,7 +59,7 @@ function example(outputs = generated) {
       BULLETIN_AI_ENABLED: "true", BULLETIN_AI_MODEL: "test", OPENAI_API_KEY: "test",
     } } },
     mocks: {
-      "next/cache": { revalidatePath() {} }, "@/app/bulletin/actions": {},
+      "next/cache": { revalidatePath(path) { state.paths.push(path); } }, "@/app/bulletin/actions": {},
       "@/lib/supabase/individual-access": { readIndividualAccess: () => state.access ? ["sermons"] : [] },
       "@/lib/supabase/request-auth": { getRequestAuth: () => ({ supabase: client, user: { id: "pastor" } }) },
       "@/lib/supabase/service-role": { createServiceRoleClient: () => db },
@@ -95,6 +95,7 @@ test("the two documents must agree and be for an open Sunday; no side effects wi
   assert.equal((await s.submit(pair)).error, "pairClosed");
   assert.equal(s.writes, 0);
   assert.equal(s.calls.length, 0);
+  assert.ok(!s.paths.includes("/worship"));
 });
 
 test("pasted and mixed sources share review, date checks and duplicate protection with PDFs", async () => {
@@ -110,6 +111,7 @@ test("pasted and mixed sources share review, date checks and duplicate protectio
     assert.equal((await s.submit({ ...pair, ...sources })).error, undefined);
   }
   assert.equal(s.writes, 1);
+  assert.equal(s.paths.filter(path => path === "/worship").length, 1);
   assert.deepEqual(s.calls, ["sermon", "sharing"]);
   assert.equal(s.saved.data.manuscript, pair.manuscript.text);
 });

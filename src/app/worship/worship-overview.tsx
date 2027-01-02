@@ -62,7 +62,7 @@ export function WorshipOverview({ week, current, hrefFor, taskHrefFor, beforeNav
         const body = <>
           <span className={css.detail}><strong>{t(key === "script" ? "wwScriptText" : labels[key][0])}</strong>
             <small>{week.editableSteps?.includes(key) && t("wwMine")+" · "}{week.tasks[key]?.assignee || t(labels[key][1])}</small>
-            {key === "sermon" && !week.overviewTeams && <span className={css.sermonSummary}>{week.sermonInfo?.title || t("wwSermonMissing")}{week.sermonInfo?.passage && <small>{week.sermonInfo.passage}</small>}</span>}
+            {key === "sermon" && !week.overviewTeams && (week.sermon !== "ready" || week.sermonInfo) && <span className={css.sermonSummary}>{week.sermonInfo?.title || t("wwSermonMissing")}{week.sermonInfo?.passage && <small>{week.sermonInfo.passage}</small>}</span>}
           </span>
           <span className={css.taskIndicators}>
             <TaskStatus status={status} />
