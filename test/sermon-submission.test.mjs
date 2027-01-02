@@ -20,7 +20,7 @@ const generated = {
 };
 const json = obj => JSON.parse(JSON.stringify(obj));
 
-function example() {
+function example(outputs = generated) {
   const state = { access: true, draft: null, history: null, calls: [], writes: 0 };
   const client = {
     from: table => ({
@@ -67,7 +67,7 @@ function example() {
       "@/lib/bulletin-generation-server": { generateBulletinPart: async (kind, payload) => {
         state.calls.push(kind);
         state.onCall?.(kind, payload);
-        return { raw: generated[kind], usage: {} };
+        return { raw: outputs[kind], usage: {} };
       } },
     },
   });
@@ -112,6 +112,40 @@ test("pasted and mixed sources share review, date checks and duplicate protectio
   assert.equal(s.writes, 1);
   assert.deepEqual(s.calls, ["sermon", "sharing"]);
   assert.equal(s.saved.data.manuscript, pair.manuscript.text);
+});
+
+test("plain guide statements and questions across a page break reach both draft languages without invented blanks", async () => {
+  const group = { ...pair.group, text: [
+    "주일 제목 (마태복음 2:1~12)", "도입: 함께 읽습니다.",
+    "1. 함께 기도합니다. 해설 속 ‘표현’입니다.",
+    "2. 함께 배웁니다. 둘째 해설입니다.",
+    "3. 함께 섬깁니다. 셋째 해설입니다.",
+    "나눔 질문", "", "1. 누구와 함께할까요?", "2. 어떻게 시작할까요?",
+  ].join("\n") };
+  const points = ["We pray.", "We learn.", "We serve."].map((before, i) =>
+    ({ number: i + 1, before, answer: "", after: "", note: bilingual }));
+  const s = example({ ...generated, sharing: { ...generated.sharing, points } });
+  const result = await s.submit({ ...pair, group });
+  assert.equal(result.error, undefined);
+  assert.equal(s.saved.data.reflections.length, 3);
+  assert.ok(s.saved.data.reflections.every(row => row.answer === ""));
+  assert.equal(s.saved.data.reflections[0].note, "해설 속 ‘표현’입니다.");
+  assert.equal(s.saved.data.applications, "1. 누구와 함께할까요?\n\n2. 어떻게 시작할까요?");
+  const row = s.draft.content.sections[2].rows[1];
+  assert.equal(row.body, "1. 함께 기도합니다.\n\n2. 함께 배웁니다.\n\n3. 함께 섬깁니다.");
+  assert.equal(row.en.body.value, "1. We pray.\n\n2. We learn.\n\n3. We serve.");
+  assert.deepEqual(s.calls, ["sermon", "sharing"]);
+});
+
+test("source errors identify the document without starting generation", async () => {
+  const s = example();
+  const bad = { filename: "", text: "내용" };
+  assert.equal((await s.submit({ ...pair, manuscript: bad })).error, "pairManuscriptFormat");
+  assert.equal((await s.submit({ ...pair, group: bad })).error, "pairGroupFormat");
+  const group = { ...pair.group, text: pair.group.text.split("나눔 질문")[0] };
+  assert.equal((await s.submit({ ...pair, group })).error, "pairGroupSections");
+  assert.equal(s.writes, 0);
+  assert.equal(s.calls.length, 0);
 });
 
 test("a delegated pastor can prepare a bilingual draft once without reading it or publishing", async () => {

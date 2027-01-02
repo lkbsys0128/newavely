@@ -5,6 +5,11 @@ import { BookOpen, X } from "lucide-react";
 import art from "@/components/bulletin-art.module.css";
 import { BulletinSongList } from "@/components/bulletin-song-list";
 import { HomeRecommendation } from "@/components/home-recommendation";
+import { SeedPicker } from "@/components/postcards/seeds";
+import { EdenGarden } from "@/components/postcards/eden-garden";
+import { GiftBoxes } from "@/components/postcards/gift-boxes";
+import { giftBit, type Seed } from "@/lib/daily-postcard";
+import { GrowthTimeline } from "@/components/postcards/growth-tree";
 import { DailyPostcard } from "@/components/postcards/daily-postcard";
 import { useLanguage } from "@/components/language-provider";
 import { TitleHelp } from "@/components/page-help-button";
@@ -22,7 +27,23 @@ const praise = {
   body: "시간을 뚫고\n하나님의 부르심\n너를 위해 기도해",
 };
 
-export function WeekPreview({ initialDay, prayerDemo = false }: { initialDay: number; prayerDemo?: boolean }) {
+function GiftDemo() {
+  const { t, locale } = useLanguage();
+  const [seed, choose] = useState<Seed>("apple");
+  const [opened, setOpened] = useState({ apple: 0, cherry: 0, star: 0 });
+  return <main className={`main-content ${home.home} ${styles.preview}`} lang={locale}>
+    <header><h1>{t("giftTitle")}</h1><p>{t("giftSample")}</p></header>
+    <div className={styles.rewardDemo}>
+      <SeedPicker choice={seed} choose={choose} gallery />
+      <GiftBoxes key={seed} current={25} seed={seed} opened={opened[seed]} count={5}
+        claim={async n => setOpened(prev => ({ ...prev, [seed]: prev[seed] | giftBit(n) }))} />
+      <EdenGarden seed={seed} opened={opened[seed]} count={5} />
+      <button type="button" className={styles.apply} onClick={() => setOpened(prev => ({ ...prev, [seed]: 0 }))}>{t("giftReset")}</button>
+    </div>
+  </main>;
+}
+
+export function WeekPreview({ initialDay, prayerDemo = false, treeDemo = false, giftDemo = false }: { initialDay: number; giftDemo?: boolean; treeDemo?: boolean; prayerDemo?: boolean }) {
   const { t, locale } = useLanguage();
   const [day, setDay] = useState(initialDay);
   const [open, setOpen] = useState(false);
@@ -48,6 +69,12 @@ export function WeekPreview({ initialDay, prayerDemo = false }: { initialDay: nu
     setOpen(false);
     trigger.current?.querySelector<HTMLButtonElement>("button[data-postcard]")?.focus();
   }
+
+  if (giftDemo) return <GiftDemo />;
+  if (treeDemo) return <main className={`main-content ${home.home} ${styles.preview}`} lang={locale}>
+    <header><h1>{t("treeTitle")}</h1></header>
+    <GrowthTimeline current={1} gallery />
+  </main>;
 
   return <main className={`main-content ${home.home} ${styles.preview}`} lang={locale}>
     <header>

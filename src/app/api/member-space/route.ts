@@ -1,3 +1,4 @@
+import { giftWeeks, isSeed } from "@/lib/daily-postcard";
 import { getRequestAuth } from "@/lib/supabase/request-auth";
 import { spaceEnabled, readViewer } from "@/lib/supabase/member-space";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
@@ -26,6 +27,21 @@ export async function POST(request: Request) {
     if (size > 192000) return denied();
     const { op, account, member, args } = await request.json();
     if (size > 64000 && !(op === "save" && Array.isArray(args?.applications))) return denied();
+    const gift = op === "postcard_gift";
+    const challenge = gift || op === "postcard_challenge";
+    const postcard = op === "postcard_save" || op === "postcard_delete" || op === "postcard_list";
+    if ((challenge || postcard) && (!args || typeof args !== "object" || Array.isArray(args) ||
+      typeof args.day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(args.day) ||
+      (challenge && (gift ? !giftWeeks.includes(args.gift) : !(args.done === null || typeof args.done === "boolean"))))) return denied();
+    if (challenge || postcard) {
+      if (challenge && "seed" in args && (args.done !== true || !isSeed(args.seed))) return denied();
+      const fields = gift ? ["day","gift"] : challenge ? ["day","done","seed"] : op === "postcard_save" ? ["day","topic","body"] :
+        op === "postcard_delete" ? ["day","id"] : ["day"];
+      if (Object.keys(args).some(key => !fields.includes(key))) return denied();
+      if (op === "postcard_delete" && (typeof args.id !== "string" || !spaceUuid.test(args.id))) return denied();
+      if (op === "postcard_save" && (typeof args.body !== "string" || !args.body.trim() || args.body.length > 1500 ||
+        !["greeting","thanks","prayer","rest","word","care"].includes(args.topic))) return denied();
+    }
     const notes = noteActions.includes(op);
     const worship = worshipActions.includes(op);
     const reopen = op === "reopen_group";
@@ -34,7 +50,7 @@ export async function POST(request: Request) {
     const prayerHistory = op === "my_shared_prayer_history";
     const noteHistory = op === "filtered_archive";
     const groupPrayer = groupPrayerActions.includes(op);
-    if (!notes && !worship && !reopen && !prayerAttendance && !dates && !prayerHistory && !groupPrayer && !meetingActions.includes(op)) return denied();
+    if (!challenge && !postcard && !notes && !worship && !reopen && !prayerAttendance && !dates && !prayerHistory && !groupPrayer && !meetingActions.includes(op)) return denied();
     if (groupPrayer) {
       if (!args || typeof args !== "object" || Array.isArray(args)) return denied();
       const allowed = op === "group_prayers" ? [] : op === "group_prayer_delete"
@@ -69,7 +85,11 @@ export async function POST(request: Request) {
     const { supabase } = auth;
     const identity = { expected_account: viewer.account, expected_member: viewer.member };
     const input = noteHistory ? { kind: args.kind, month: args.month, query: args.query, offset: args.offset } : args;
-    const { data, error } = groupPrayer
+    const { data, error } = challenge
+      ? await supabase.rpc("my_postcard_challenge", { ...identity, p_day: args.day, p_done: gift ? null : args.done, p_seed: args.seed ?? null, p_gift: gift ? args.gift : null })
+      : postcard
+      ? await supabase.rpc("my_postcard_notes", { ...identity, op, args })
+      : groupPrayer
       ? await supabase.rpc("my_group_prayers", { ...identity, op, args })
       : prayerHistory
       ? await supabase.rpc("my_shared_prayer_history", { ...identity, p_kind: args.kind, p_offset: args.offset, p_month: args.month ?? null })

@@ -10,6 +10,14 @@ const helperNames = [
   "current_member_id", "current_member_role", "current_member_status", "current_member_group_id",
   "can_manage_attendance", "can_manage_attendance_events", "can_manage_members", "can_read_members",
 ].sort();
+test("169 requires identical helper grants in production and Role Lab", () => {
+  const exceptions = JSON.parse(read("scripts/db-drift-exceptions.json"));
+  for (const name of helperNames) {
+    const key = `routine ACL:public.${name}()`;
+    assert.equal(Object.hasOwn(exceptions, key), false, key);
+  }
+});
+
 const expectedPublic = [
   "get_latest_prayer_meeting", "get_public_bulletin", "get_public_important_links",
   "get_seasonal_setting", "is_public_bulletin_asset",

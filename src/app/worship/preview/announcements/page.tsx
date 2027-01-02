@@ -13,6 +13,11 @@ export const metadata={robots:{index:false,follow:false}};
 export default async function Page({searchParams}:{searchParams:Promise<{date?:string;role?:string;view?:string;first?:string;teamOnly?:string}>}) {
   if (process.env.NODE_ENV!=="development" && process.env.VERCEL_ENV!=="preview") notFound();
   const {date,role,view,first,teamOnly}=await searchParams;
+  if (view === "video") {
+    if (process.env.ROLE_LAB_ENABLED === "true") notFound();
+    const { VideoDemo } = await import("./video-demo");
+    return <VideoDemo />;
+  }
   if (view === "weekly") return <WeeklyDemo />;
   if (view === "ideas") return <IdeasDemo />;
   if (view === "layers") return <StudioDemo key={view} layers />;

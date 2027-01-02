@@ -118,7 +118,7 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     const editionDate = date && validBulletinDate(date) ? date : undefined;
     if (viewer === "guest") return <main className="main-content"><GuestCover edition={<WeeklyEditionLink date={editionDate ?? "2026-12-13"} />} /></main>;
     if (viewer === "pending") return <OnboardingPanel user={{ id: "preview", name: "미리보기", email: "", role: "member" }} memberLinkRequests={[]} />;
-    return <CommunityHome
+    return <CommunityHome challengeDemo
       widgets={{ memberId: "demo-home", attendance: state === "attendance" ? { canCheck: true, canManageExtraCounts: true }
         : state === "attendance-welcome" ? { canCheck: false, canManageExtraCounts: true } : null, teams: state === "teams" ? [
         { team: "service", assigned: true, shortcuts: [] },

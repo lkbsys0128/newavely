@@ -126,6 +126,10 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
   const preview = useRef<HTMLCanvasElement>(null);
   const codes = useRef<HTMLDivElement>(null);
   const exporting = useRef(false);
+  const videoAbort = useRef<AbortController | null>(null);
+  const [videoProgress, setVideoProgress] = useState<number | null>(null);
+  const [videoStatus, setVideoStatus] = useState("");
+  useEffect(() => () => videoAbort.current?.abort(), []);
   // Keep the working deck across saves on this page. Wait for in-flight file
   // operations before switching editions so late results cannot replace it.
   if (edition.revision !== revision && !busy && !staging) {
@@ -141,6 +145,7 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
     setDownloaded(undefined);
     setPosition(diff.affected[0] ?? 0);
     setApproved(false);
+    setVideoStatus("");
     setFault("");
     setStatus("");
   }
@@ -326,6 +331,7 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
         save(json, prefix + ".json");
         setDownloaded({slides,large:sanctuary,revision});
         setApproved(true);
+        setVideoStatus("");
         try {
           const history = JSON.parse(localStorage.getItem(historyKey) ?? "{}");
           for (const s of slides) history[s.theme] = { day, composition: s.composition ?? "print" };
@@ -341,6 +347,52 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
       setStatus(failure);
     } finally {
       canvas.width = 0;
+      exporting.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function downloadVideo() {
+    if (demo || !confirmed || !approved || locked || exporting.current ||
+        !slides.length || slides.length > 60 || slides.some(slide => !slide.checked)) return;
+    exporting.current = true;
+    setBusy(true);
+    setVideoProgress(0);
+    setVideoStatus("");
+    const controller = new AbortController();
+    videoAbort.current = controller;
+    const mount = preview.current;
+    try {
+      const first = await checkSlideApproval(day, revision);
+      if (first !== "ok") {
+        setVideoStatus(t(first === "changed" ? "slideChanged" : "slideDenied"));
+        return;
+      }
+      if (controller.signal.aborted || !mount?.isConnected) return;
+      // Dynamic import: no encoder/mux code on ordinary studio visits.
+      const { makePreServiceVideo } = await import("./pre-service-video");
+      const file = await makePreServiceVideo({
+        count: slides.length, signal: controller.signal, progress: setVideoProgress,
+        drawSlide: (canvas, i) => render(canvas, slides[i], sanctuary,
+          codes.current?.querySelector<SVGSVGElement>('[data-qr="' + i + '"] svg')),
+      });
+      if (controller.signal.aborted || !mount?.isConnected) return;
+      // A long local render cannot export a changed or revoked approval.
+      const latest = await checkSlideApproval(day, revision);
+      if (latest !== "ok") {
+        setVideoStatus(t(latest === "changed" ? "slideChanged" : "slideDenied"));
+        return;
+      }
+      if (controller.signal.aborted || !mount?.isConnected) return;
+      save(file, "Newave-" + day + "-r" + revision + "-pre-service-10min.mp4");
+      setVideoStatus(t("preServiceReady"));
+    } catch (error) {
+      setVideoStatus(t(controller.signal.aborted ? "preServiceCancelled" :
+        error instanceof Error && error.message === "unsupported" ? "preServiceUnsupported" : "preServiceFailed"));
+    } finally {
+      if (controller.signal.aborted && mount?.isConnected) setVideoStatus(t("preServiceCancelled"));
+      videoAbort.current = null;
+      setVideoProgress(null);
       exporting.current = false;
       setBusy(false);
     }
@@ -584,6 +636,24 @@ export default function SlideStudio({ demo, replay, idea, day, revision, rows, t
         </button>
         <button type="button" className={ui.action} disabled={locked} onClick={() => download(true)}>{!approved && (ko ? "검토용 · " : "Proof · ")}{t("slideZip")}</button>
       </div>
+      <section className={css.videoExport} aria-labelledby="pre-service-video-heading">
+        <h3 id="pre-service-video-heading">{t("preServiceTitle")}</h3>
+        <p>{t("preServiceDetails")}</p>
+        <p>{t("preServiceHint")}</p>
+        {!approved && <p>{t("preServiceReview")}</p>}
+        {slides.length > 60 && <p role="alert">{t("preServiceLimit")}</p>}
+        <div className={css.actions}>
+          <button type="button" className={ui.action} disabled={locked || !approved || checked !== slides.length || slides.length > 60}
+            onClick={downloadVideo}>{t("preServiceGenerate")}</button>
+          {videoProgress !== null && <button type="button" className={ui.compactAction}
+            onClick={() => videoAbort.current?.abort()}>{t("preServiceCancel")}</button>}
+        </div>
+        {videoProgress !== null && <div className={css.videoProgress}>
+          <span>{t("preServiceProgress")} · {videoProgress}%</span>
+          <progress max={100} value={videoProgress} aria-label={t("preServiceProgress")} />
+        </div>}
+        {approved && videoStatus && <p role="status">{videoStatus}</p>}
+      </section>
       </>}
       {localRequested && <div>
         <p role="status">{ko ? "다운로드 폴더에서 파일을 확인하세요. 확인 전까지 작업을 보호합니다." : "Check the file in Downloads. Your work stays protected until you confirm."}</p>

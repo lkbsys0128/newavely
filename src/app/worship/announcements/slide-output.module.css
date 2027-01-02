@@ -318,3 +318,12 @@
 .copyComparison h4 { margin: 0 0 6px; font-size: .875rem; color: var(--secondary-ink); }
 .copyComparison p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .copyComparison section:last-child { border-color: var(--interaction-selected-border); }
+
+.videoExport {
+  display: grid; gap: 10px; min-width: 0;
+  border-block-start: 1px solid var(--line); padding-block: 16px;
+}
+.videoExport h3 { margin: 0; font-size: 1rem; font-weight: var(--font-weight-ui); }
+.videoExport button { min-height: 48px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.videoProgress { min-width: 0; display: grid; gap: 6px; font-variant-numeric: tabular-nums; }
+.videoProgress progress { width: 100%; accent-color: var(--interaction-solid); }
