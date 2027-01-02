@@ -497,7 +497,10 @@ export function Archive({ actor, recent = false, children, initialKind = "all" }
     <>
       {!recent && children}
       {recent ? (
-        <h2 className="mx-recent-title">{t("mxRecent")}</h2>
+        <>
+          <CollectionHeading title={t("mxRecords")} />
+          <h2 className="mx-recent-title">{t("mxRecent")}</h2>
+        </>
       ) : (
         <>
           <CollectionHeading title={t("mxAllNotes")} headingRef={listHeading}>

@@ -1,4 +1,4 @@
-import { checkSermonHelp } from "./check-sermon-help.mjs";
+import { checkMobileHelp } from "./check-mobile-help.mjs";
 import { checkColdPhoto, checkMediaLoading } from "./check-media-loading.mjs";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
@@ -1600,7 +1600,7 @@ async function checkGuestLandscapeHelp(page) {
 await withRoutingServer(async () => {
   const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE, args: ["--no-sandbox", "--disable-dev-shm-usage"] } : { channel: "chrome" });
   try {
-    await checkSermonHelp(browser);
+    await checkMobileHelp(browser);
     await checkCompactFilters(browser);
     await checkP3CompactTargets(browser);
     await checkP9MobileLayout(browser);
