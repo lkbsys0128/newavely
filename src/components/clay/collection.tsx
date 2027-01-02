@@ -10,7 +10,7 @@ import { ListEmptyState } from "../list-empty-state";
 import type { Actor } from "@/lib/member-space";
 import type { Edit, Room, Spot } from "@/lib/clay-room";
 import { gifts, order, stories, chapter, found } from "./catalog";
-import { ClayCutout, Figure, GiftFrame, nameOf } from "./art";
+import { Figure, GiftFrame, nameOf } from "./art";
 import { Garden } from "./garden";
 import { firstFurnishedZone, SavedRoomCover } from "./room-cover";
 import { MemberAvatar } from "../member-avatar";
@@ -34,11 +34,14 @@ function Loaded({ actor, garden }: { actor: Actor; garden: boolean }) {
 }
 
 const empty: Room = { day: "2027-01-04", revision: 0, owned: [], layout: [], eligible: false, claimed: false, canRestore: false, restores: 0 };
-export function SampleRoom({ compare = false, previewCard = false, profile = false }: { compare?: boolean; previewCard?: boolean; profile?: boolean }) {
-  if (!compare) return <Collection initial={empty} />;
+export function SampleRoom({ compare = false, previewCard = false, profile = false, quality = false, stress = false }: { compare?: boolean; previewCard?: boolean; profile?: boolean; quality?: boolean; stress?: boolean }) {
+  if (!compare && !quality && !stress) return <Collection initial={empty} />;
 
   // An opt-in scene for comparing scale. Never seed an actual member's room.
-  const layout: Spot[] = [
+  const layout: Spot[] = stress ? gifts.map(({id}) => [id, 0, 150 + (id % 6) * 140, 200 + (Math.floor(id / 6) % 4) * 200, false]) : quality ? [
+    [17, 0, 225, 255, false], [64, 0, 730, 255, false],
+    [88, 0, 240, 750, false], [149, 0, 740, 750, false],
+  ] : [
     [1, 0, 65, 235, false],
     [149, 0, 824, 154, false], [3, 0, 400, 385, false],
     [25, 0, 863, 526, false], [4, 0, 508, 708, false],
@@ -171,7 +174,6 @@ function Collection({ initial, actor, garden, reload, previewCard, profile }: {
 
   return <main className="main-content" lang={en?"en":"ko"}>
     <div className={css.room} data-editor-active="true" data-compare={tab===1 && card}>
-      <ClayCutout />
       <header ref={head}>
         <h1>{t("나의 성경 마을","My Bible village")}</h1>
         {actor ? <Link href="/profile" prefetch={false}>{t("내 프로필","Profile")}</Link> :
@@ -200,7 +202,7 @@ function Collection({ initial, actor, garden, reload, previewCard, profile }: {
           <DailyPostcard today={data.day} sample onSampleMark={practice} />
         </details>}
         {results.length>0 && <div className={css.hero}>
-          <div className={css.stage}><span><Figure id={picked} /></span></div>
+          <div className={css.stage}><span><Figure id={picked} detail /></span></div>
           <div className={css.detail}>
             <button type="button" onClick={()=>navigate(2)}>{en?stories[chapter(picked)].english:stories[chapter(picked)].topic} ›</button>
             <h2 aria-live="polite">{name(picked)}</h2>
@@ -239,7 +241,7 @@ function Collection({ initial, actor, garden, reload, previewCard, profile }: {
             {stories.map((s,i)=><option key={i} value={i}>{i+1}. {en?s.english:s.topic}{found(i,owned)?" ✓":""}</option>)}
           </select>
         </label>
-        <div className={css.stage}>{story.pair.map(i=><span key={i}><Figure id={i} /></span>)}</div>
+        <div className={css.stage}>{story.pair.map(i=><span key={i}><Figure id={i} detail /></span>)}</div>
         <div className={css.pager}>{story.pair.map(i=><button key={i} type="button" onClick={()=>reveal(i)}>{name(i)} {owned.includes(i)?"✓":"›"}</button>)}</div>
         <article className={css.reading}>
           <small>{found(scene,owned)?t("수집 완료","Collected"):t("미리보기 · 두 선물을 모으면 완성","Preview · collect both gifts")} · {en?story.reference:story.ref}</small>

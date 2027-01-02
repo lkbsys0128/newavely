@@ -4,7 +4,7 @@ import type { Actor } from "@/lib/member-space";
 import type { Room, Spot } from "@/lib/clay-room";
 import { useLanguage } from "../language-provider";
 import { PrivateBoundary, usePrivate } from "../member-space/common";
-import { ClayCutout, Figure, nameOf } from "./art";
+import { Figure, nameOf } from "./art";
 import { depth, footprints, place } from "./placement";
 import css from "./room.module.css";
 
@@ -40,7 +40,6 @@ export function SavedRoomCover({ layout }: { layout: Spot[] }) {
   const zone = firstFurnishedZone(layout);
   const shown = layout.filter(p=>p[1]===zone).map(p=>place(...p)).sort((a,b)=>depth(a)-depth(b));
   return <div className={css.profileCover}>
-    <ClayCutout />
     <RoomScene shown={shown} zone={zone} en={en} />
   </div>;
 }
