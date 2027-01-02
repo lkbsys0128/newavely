@@ -84,7 +84,7 @@
 }
 
 @media screen {
-  :global(html:is([data-season="christmas"], [data-season="easter"])) .home .heading {
+  :global(html:is([data-season="christmas"], [data-season="easter"], [data-season="monthly"])) .home .heading {
     .numeric { display: none; }
     .localized { display: inline; }
     h1 {
