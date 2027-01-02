@@ -15,14 +15,14 @@ type Props = {
   songExports?: WorshipSongExportList;
   previewSongs?: readonly WorshipSongExport[];
   studioHref?: string;
-  adsHref?: string;
+  hasAdsReviewRow: boolean;
   preview: boolean;
   beforeNavigate: (event: { preventDefault: () => void }) => void;
 };
 
 // Reuse the authenticated week payload, Drive folder links and lyrics
 // manifest. A file-check hash is not a Drive file ID or a download URL.
-export function WorshipMaterialDownloads({ week, songExports, previewSongs, studioHref, adsHref, preview, beforeNavigate }: Props) {
+export function WorshipMaterialDownloads({ week, songExports, previewSongs, studioHref, hasAdsReviewRow, preview, beforeNavigate }: Props) {
   const { t } = useLanguage();
   const confirmed = adsConfirmed(week);
   const sermonFile = worshipSlideFile(week, "sermonSlides");
@@ -66,9 +66,9 @@ export function WorshipMaterialDownloads({ week, songExports, previewSongs, stud
         </a>}
         {studioHref ? <Link className={css.action} href={confirmed && exportHref ? exportHref : studioHref} prefetch={false} onNavigate={beforeNavigate}>
           {t(confirmed ? "worshipMaterialPng" : "slideHead")}<ArrowRight size={16} aria-hidden />
-        </Link> : adsHref && !confirmed ? <Link className={css.action} href={adsHref} prefetch={false} onNavigate={beforeNavigate}>
+        </Link> : hasAdsReviewRow && !confirmed ? <a className={css.action} href="#prep-ads">
           {t("wwReviewAdsAction")}<ArrowRight size={16} aria-hidden />
-        </Link> : null}
+        </a> : null}
       </div>
     </div>
     <div className={css.row}>

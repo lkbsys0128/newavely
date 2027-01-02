@@ -772,7 +772,7 @@ a.workspaceLink:hover { background: var(--interaction-hover); }
   .statusChoice { border: 0; padding: 8px 12px; }
   .statusChoice:not(:has(:checked)) { background: transparent; }
   .closeTask, .save { padding: 8px 12px; }
-  [id="worship-material-files"], [id="worship-song-files"] {
+  [id="worship-material-files"], [id="worship-song-files"], [id="prep-ads"] {
     scroll-margin-block-start: 104px;
   }
   .prepSources { margin-top: 16px; border: 0; }

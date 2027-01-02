@@ -8,7 +8,7 @@ const hub = read("src/app/worship/worship-material-downloads.tsx");
 const studio = read("src/app/worship/announcements/slide-studio.tsx");
 
 test("service downloads are grouped under one date-scoped heading; the existing song exporter is reused", () => {
-  assert.match(board, /\{service && <WorshipMaterialDownloads week=\{week\}/);
+  assert.match(board, /\{showMaterialDownloads && <WorshipMaterialDownloads week=\{week\}/);
   assert.match(board, /href="#worship-material-files"/);
   assert.doesNotMatch(board, /<WorshipSongDownloads/);
   assert.match(hub, /id="worship-material-files"/);
@@ -36,4 +36,11 @@ test("embedded song list is a separate disclosure, with ZIP accessible outside i
   assert.match(song, /<details className=\{css.songDetails\}>/);
   assert.match(song, /worshipMaterialIndividualSongs/);
   assert.ok(song.indexOf("onClick={downloadAll}") < song.indexOf("<details className={css.songDetails}>"));
+});
+
+test("pending ads link to the existing prep row without duplicating the destination", () => {
+  assert.match(board, /hasAdsReviewRow=\{directAds && !!adsPage && shownTasks.includes\("ads"\)\}/);
+  assert.match(hub, /hasAdsReviewRow && !confirmed \? <a className=\{css.action\} href="#prep-ads"/);
+  assert.doesNotMatch(hub, /href=\{adsHref\}/);
+  assert.match(board, /showMaterialDownloads = service && \(!week.overviewTeams \|\| week.overviewTeams.includes\("service"\)\)/);
 });
