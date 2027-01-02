@@ -414,6 +414,27 @@ async function checkLargeTextLayout(browser) {
         }
       }
     }
+
+    // Include the operations breadcrumb, owner label and bottom navigation.
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto(base + "/design-preview?view=members&state=owner");
+    const search = page.locator(".member-filter-search input");
+    await page.locator("#member-list tbody tr").first().waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    await search.fill("no-matching-member");
+    await search.blur();
+    const notice = page.locator(".empty-table-state:visible");
+    await notice.waitFor();
+    const fits = await notice.evaluate(el => {
+      const dock = document.querySelector(".mx-bottom").getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      return scrollY === 0 && box.top >= 0 && box.bottom <= dock.top - 32 &&
+        box.left >= 0 && box.right <= document.documentElement.clientWidth &&
+        [...el.children].every(line => line.scrollWidth <= line.clientWidth + 1 && line.scrollHeight <= line.clientHeight + 1);
+    });
+    if (!fits) throw new Error("Empty search must fit above the mobile landscape and navigation without scrolling");
+    await search.fill("");
+    await page.locator("#member-list tbody tr").first().waitFor();
   } finally {
     await page.close();
   }
