@@ -19,12 +19,14 @@ test("first paint and active page agree at Seattle midnight on each campaign day
     ["2027-01-01T07:59:59Z", "eve"],
     ["2027-01-01T08:00:00Z", "dawn"],
     ["2027-01-02T07:59:59Z", "dawn"],
-    ["2027-01-02T08:00:00Z", "none"],
+    ["2027-01-02T08:00:00Z", "dawn"],
+    ["2027-02-01T07:59:59Z", "dawn"],
+    ["2027-02-01T08:00:00Z", "none"],
     ["2027-12-29T07:59:59Z", "none"],
     ["2027-12-29T08:00:00Z", "eve"],
     ["2027-12-31T08:00:00Z", "eve"],
     ["2028-01-01T08:00:00Z", "dawn"],
-    ["2028-01-02T08:00:00Z", "none"],
+    ["2028-01-02T08:00:00Z", "dawn"],
   ]) {
     for (const preference of ["auto", "on", "off"]) {
       const scene = resolveSeasonalScene(new Date(instant), preference);
@@ -77,7 +79,13 @@ test("the bilingual greeting omits dates and stays out of other guest sign-in ga
     assert.doesNotMatch($("body").text(), /2026|2027/);
     const christmas = lang === "ko" ? "누가복음 2장 11절" : "Luke 2:11";
     const easter = lang === "ko" ? "마태복음 28장 6절" : "Matthew 28:6";
-    assert.deepEqual($("span").map((_, el) => $(el).text()).get(), [christmas, easter, eve, dawn]);
+    assert.equal($("[data-month]").length, 10);
+    for (let month = 2; month <= 11; month++) {
+      const card = $('[data-month="' + String(month).padStart(2, "0") + '"]');
+      assert.ok(card.find("strong").text().trim());
+      assert.match(card.find("span").text(), lang === "ko" ? /절$/ : /[0-9]:[0-9]/);
+    }
+    assert.deepEqual($("span").filter((_, el) => !$(el).closest("[data-month]").length).map((_, el) => $(el).text()).get(), [christmas, easter, eve, dawn]);
   }
   pathname = "/members";
   assert.equal(render(), "");
@@ -112,7 +120,7 @@ test("Easter Sunday through Saturday uses Seattle dates, including March/April a
   for (const sunday of ["1954-04-18", "1981-04-19", "2026-04-05", "2027-03-28", "2028-04-16", "2038-04-25", "2100-03-28"]) {
     for (const offset of [-1, 0, 6, 7]) {
       const instant = Date.parse(sunday + "T12:00:00Z") + offset * 86400000;
-      const expected = offset === 0 || offset === 6 ? "easter" : "none";
+      const expected = offset === 0 || offset === 6 ? "easter" : "monthly";
       for (const preference of ["auto", "on", "off"]) {
         const scene = resolveSeasonalScene(new Date(instant), preference);
         assert.equal(scene.season, preference === "off" ? "none" : expected, sunday + " " + offset);
@@ -128,7 +136,22 @@ test("Easter Sunday through Saturday uses Seattle dates, including March/April a
     }
   }
   for (const [instant, season] of [
-    ["2027-03-28T06:59:59Z", "none"], ["2027-03-28T07:00:00Z", "easter"],
-    ["2027-04-04T06:59:59Z", "easter"], ["2027-04-04T07:00:00Z", "none"],
+    ["2027-03-28T06:59:59Z", "monthly"], ["2027-03-28T07:00:00Z", "easter"],
+    ["2027-04-04T06:59:59Z", "easter"], ["2027-04-04T07:00:00Z", "monthly"],
   ]) assert.equal(resolveSeasonalScene(new Date(instant), "on").season, season);
+});
+
+test("every day of a normal and leap year has a home scene without resetting the chosen mode again", () => {
+  for (let t = Date.UTC(2027, 0, 1, 12); t < Date.UTC(2029, 0, 1); t += 86400000) {
+    const date = new Date(t);
+    const day = date.toISOString().slice(0, 10);
+    const scene = resolveSeasonalScene(date);
+    assert.equal(scene.seattleDate, day);
+    assert.equal(scene.holidayScheme, day === "2027-01-01" ? "light" : "none");
+    const winter = [0, 11].includes(date.getUTCMonth());
+    const easter = (day >= "2027-03-28" && day <= "2027-04-03") || (day >= "2028-04-16" && day <= "2028-04-22");
+    assert.equal(scene.season, winter ? "christmas" : easter ? "easter" : "monthly", day);
+    if (date.getUTCMonth() === 0) assert.equal(scene.newYear, "dawn", day);
+    assert.equal(resolveSeasonalScene(date, "off").season, "none", day);
+  }
 });
