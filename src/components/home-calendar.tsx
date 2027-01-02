@@ -24,6 +24,7 @@ function useSelectedDayOnRotation(selected: string) {
     let width = window.innerWidth;
     let landscape = width > window.innerHeight;
     let frame = 0;
+    let finalCheck = 0;
     const observer = new IntersectionObserver(entries => {
       // WebKit can report the new layout before it delivers the resize event.
       if (window.innerWidth !== width && (window.innerWidth > window.innerHeight) !== landscape) return;
@@ -31,6 +32,10 @@ function useSelectedDayOnRotation(selected: string) {
     }, { threshold: 0.5 });
     observer.observe(button);
 
+    const cancel = () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(finalCheck);
+    };
     const resize = () => {
       const next = window.innerWidth > window.innerHeight;
       const rotated = next !== landscape && width !== window.innerWidth;
@@ -38,7 +43,7 @@ function useSelectedDayOnRotation(selected: string) {
       width = window.innerWidth;
       if (!rotated) return;
       // Ignore intermediate frames, including a second turn before the next sample.
-      cancelAnimationFrame(frame);
+      cancel();
       observer.disconnect();
       if (!visible || document.hidden || document.querySelector("dialog[open]")) {
         observer.observe(button);
@@ -46,15 +51,32 @@ function useSelectedDayOnRotation(selected: string) {
       }
       frame = requestAnimationFrame(() => {
         frame = requestAnimationFrame(() => {
-          button.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+          const centerDay = () => button.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+          centerDay();
           observer.observe(button);
+          // Browser scroll anchoring and the widgets above can settle after the rotation.
+          finalCheck = window.setTimeout(() => {
+            if (document.hidden || document.querySelector("dialog[open]")) return;
+            const bounds = button.getBoundingClientRect();
+            const x = bounds.left + bounds.width / 2;
+            if (![bounds.top + 2, bounds.bottom - 2].every(y => button.contains(document.elementFromPoint(x, y)))) {
+              centerDay();
+            }
+          }, 250);
         });
       });
     };
+    const stopCorrection = () => {
+      cancel();
+      observer.observe(button);
+    };
+    const inputs = ["pointerdown", "touchstart", "wheel", "keydown"];
+    for (const event of inputs) window.addEventListener(event, stopCorrection, { passive: true });
     window.addEventListener("resize", resize);
     return () => {
       observer.disconnect();
-      cancelAnimationFrame(frame);
+      cancel();
+      for (const event of inputs) window.removeEventListener(event, stopCorrection);
       window.removeEventListener("resize", resize);
     };
   }, [selected]);

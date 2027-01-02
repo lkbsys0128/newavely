@@ -32,18 +32,21 @@ export async function checkHomeCalendarLayout(browser) {
       await settle();
       assert.equal(await selected.innerText(), "16");
       // Wait for rotation and scroll anchoring to finish, without Playwright scrolling to the button.
-      await page.waitForFunction(({ width, height }) => {
-        const el = document.querySelector('section[aria-labelledby="home-calendar-title"] button[aria-pressed="true"]');
-        if (!el || innerWidth !== width || innerHeight !== height) return false;
+      // Allow the browser's delayed anchoring pass before measuring the final position.
+      await page.waitForTimeout(350);
+      const position = await selected.evaluate(el => {
         const r = el.getBoundingClientRect();
-        return [r.top + 2, r.bottom - 2].every(y => el.contains(document.elementFromPoint(r.x + r.width / 2, y)));
-      }, viewport, { timeout: 5000 });
-      await settle();
+        const hits = [r.top + 2, r.bottom - 2].map(y => document.elementFromPoint(r.x + r.width / 2, y));
+        return { visible: hits.every(target => el.contains(target)), top: r.top, bottom: r.bottom,
+          width: innerWidth, height: innerHeight, scroll: scrollY, hits: hits.map(target => target?.tagName) };
+      });
+      assert.ok(position.visible, "Calendar rotation " + JSON.stringify({ viewport, position }));
     }
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     await settle();
     await page.setViewportSize(landscape);
     await settle();
+    await page.waitForTimeout(350);
     assert.equal(await page.evaluate(() => scrollY), 0, "An offscreen calendar must not move the page");
 
     for (const width of [320, 360, 390]) {
