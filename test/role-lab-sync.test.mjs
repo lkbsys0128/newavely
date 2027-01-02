@@ -174,6 +174,28 @@ test("role sync reports a rejected branch update or unsuccessful preview even on
   await assert.rejects(fixture({ current: sha, preview: [] }).run(), /No successful/);
 });
 
+test("role sync recognizes project-scoped Vercel statuses without trusting sibling projects", async () => {
+  const app = { ...success, context: "Vercel \u2013 newavehub" };
+  const sibling = { ...success, context: "Vercel \u2013 ministry-login-kind",
+    target_url: "https://vercel.com/newave-hub/ministry-login-kind/example" };
+  const { run, writes } = fixture({
+    production: [sibling, app, { ...app, state: "pending" }],
+    preview: [sibling, app],
+  });
+  await run();
+  assert.equal(writes.length, 2);
+
+  const blocked = fixture({ production: [sibling, { ...app, state: "failure" }, success] });
+  await assert.rejects(blocked.run(), /Vercel failed/);
+  assert.deepEqual(blocked.writes, []);
+
+  await assert.rejects(fixture({ production: [
+    sibling,
+    { ...app, target_url: sibling.target_url },
+    { ...app, creator: { login: "someone-else" } },
+  ] }).run(), /No successful/);
+});
+
 const labEnv = {
   VERCEL_ENV: "preview", VERCEL_GIT_COMMIT_REF: lab, ROLE_LAB_ENABLED: "true",
   ROLE_LAB_PROJECT_REF: "xghrctxjtjnnhnpqvzav", NEXT_PUBLIC_SUPABASE_URL: "https://xghrctxjtjnnhnpqvzav.supabase.co",
