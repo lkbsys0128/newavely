@@ -41,7 +41,7 @@ function subscribeToSeattleDate(onChange: () => void) {
 }
 
 export function CommunityHome({
-  today: initialDate, edition, editionState, recommendationSource, events, announcements, notes, birthdays, showCommunity, widgets, prayerReader, challengeActor, challengeProgress, challengeDemo, bulletinHref = "/bulletin", previewContext, yearEndPhotoEnabled = false,
+  today: initialDate, edition, editionState, recommendationSource, events, announcements, notes, birthdays, showCommunity, roomEnabled, widgets, prayerReader, challengeActor, challengeProgress, challengeDemo, bulletinHref = "/bulletin", previewContext, yearEndPhotoEnabled = false,
 }: {
   widgets: HomeWidgets;
   previewContext?: ReactNode;
@@ -60,6 +60,7 @@ export function CommunityHome({
   notes: MemberStatusMessage[] | null;
   birthdays: DashboardBirthdayList | null;
   showCommunity: boolean;
+  roomEnabled?: boolean;
 }) {
   const { t, locale } = useLanguage();
   const [allEvents, setAllEvents] = usePageDisclosure("events", true);
@@ -133,7 +134,7 @@ export function CommunityHome({
               <small>{t(edition ? "communityHomeContents" : "communityHomeReadBulletin")}</small>
             </Link>
           </div>
-          {showPostcard && <DailyPostcard today={today} actor={challengeActor} challengeDemo={challengeDemo}
+          {showPostcard && <DailyPostcard today={today} actor={challengeActor} challengeDemo={challengeDemo} roomEnabled={roomEnabled}
             initialProgress={challengeActor && today === initialDate ? challengeProgress : undefined}
             prayerReader={showCommunity && today === initialDate ? prayerReader : undefined}>
             {recommendation && <HomeRecommendation item={recommendation} />}

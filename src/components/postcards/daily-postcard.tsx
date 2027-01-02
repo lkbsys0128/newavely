@@ -88,7 +88,7 @@ function PostcardNote({ item, save, privacy }: {
 const previewKey = "newavely:design-preview:postcard-day";
 const noSubscription = () => () => {};
 
-type Props = { today: string; actor?: Actor; initialProgress?: PostcardProgress; challengeDemo?: boolean; children?: ReactNode; prayerReader?: ReactNode; sample?: boolean };
+type Props = { roomEnabled?: boolean; today: string; actor?: Actor; initialProgress?: PostcardProgress; challengeDemo?: boolean; children?: ReactNode; prayerReader?: ReactNode; sample?: boolean; onSampleMark?: (checked: boolean) => void };
 
 export function DailyPostcard(props: Props) {
   // A late home refresh may add the reader after today's draft was started.
@@ -98,7 +98,7 @@ export function DailyPostcard(props: Props) {
   </PrivateBoundary> : content;
 }
 
-function Postcard({ today, actor, initialProgress, challengeDemo, children, prayerReader, sample = false }: Props) {
+function Postcard({ today, roomEnabled, actor, initialProgress, challengeDemo, children, prayerReader, onSampleMark, sample = false }: Props) {
   const { locale, t } = useLanguage();
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
@@ -142,6 +142,7 @@ function Postcard({ today, actor, initialProgress, challengeDemo, children, pray
     stage: sample ? (bit === 1 ? 0 : 3) : previewSeed ? 1 : 0,
   };
   function marked(next: PostcardProgress) {
+    if (sample && !actor) onSampleMark?.(!!(next.marks & bit));
     setExploring(false);
     if (!preview) return;
     try {
@@ -379,7 +380,7 @@ function Postcard({ today, actor, initialProgress, challengeDemo, children, pray
             })}
           </div>
           {enabled && open && <div data-week-section tabIndex={-1} className={styles.weekSection}>
-            <WeeklyChallenge today={today} actor={actor} demo={progress} update={setProgress}
+            <WeeklyChallenge today={today} actor={actor} roomEnabled={roomEnabled} demo={progress} update={setProgress}
               moment={quick ? copy.moment : undefined} celebrate={celebrate}
               choice={choice} choose={setChoice} onMark={marked} finish={() => dialog.current?.close()}
               entries={entries} remove={id => setEntries(items => items.filter(item => item.id !== id))} version={version} />

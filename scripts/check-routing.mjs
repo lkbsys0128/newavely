@@ -1536,6 +1536,32 @@ async function checkSeasonalBrand(page) {
   }
 }
 
+async function checkJanuaryClearance(page, theme) {
+  const original = page.viewportSize();
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    await page.clock.setFixedTime(new Date("2027-01-15T20:00:00Z"));
+    await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+    await page.locator('html[data-theme="' + theme + '"] header time[datetime="2027-01-15"]').waitFor();
+    await page.locator(".christmas-foreground").waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [780, 800]) {
+      await page.setViewportSize({ width, height: 360 });
+      await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { left: 24, right: 24, bottom: 20 } });
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      const gap = await page.locator("main header [data-member] > div > div > span:visible").evaluate(reference => {
+        const shore = document.querySelector(".christmas-foreground").getBoundingClientRect();
+        return shore.top - reference.getBoundingClientRect().bottom;
+      });
+      assert.ok(gap >= 12, theme + " " + width + "px January clearance: " + gap);
+    }
+  } finally {
+    await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: {} });
+    await cdp.detach();
+    await page.setViewportSize(original);
+  }
+}
+
 async function checkHomeGreeting(page, mobile) {
   const date = mobile ? "2026-12-31" : "2027-01-01";
   const initial = "light";
@@ -1579,6 +1605,11 @@ async function checkHomeGreeting(page, mobile) {
   }
   await page.reload();
   await check(other);
+  if (mobile) {
+    await checkJanuaryClearance(page, other);
+    await page.clock.setFixedTime(new Date(date + "T12:00:00Z"));
+    await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+  }
   const reopened = await page.context().newPage();
   try {
     await visit(reopened, path, 'html[data-theme="' + other + '"] ' + today);
@@ -1590,6 +1621,7 @@ async function checkHomeGreeting(page, mobile) {
   } finally {
     await reopened.close();
   }
+  if (mobile) await checkJanuaryClearance(page, initial);
   await checkSeasonalBrand(page);
   await page.clock.setFixedTime(new Date(date + "T12:00:00Z"));
   await page.evaluate(() => localStorage.setItem("newavely-seasonal-personal-v1", "off"));

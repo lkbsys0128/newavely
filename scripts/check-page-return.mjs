@@ -97,10 +97,59 @@ export async function checkPageReturn(browser) {
       assert.ok(Math.abs(after.y - expected) <= 5, JSON.stringify({ path, mode, before, after }));
       assert.ok(after.overflow <= 1, path + " overflow");
     }
+    await checkCalendarReturn(page, paint);
     await checkNestedReturn(page, paint, measure);
     console.log("Page return passed", browser.browserType().name());
   } finally {
     await context.close();
+  }
+}
+
+async function checkCalendarReturn(page, paint) {
+  const calendar = base + "/design-preview?view=calendar&state=member";
+  const day = date => calendar + "&date=" + date + "#calendar-selected-date";
+  const agenda = date => page.locator(`#calendar-selected-date time[datetime="${date}"]`);
+  const selected = page.locator("#calendar-month button[data-tab-swipe][aria-pressed=true]");
+  await page.goto(day("2027-01-03"));
+  await page.locator("main h1 button:enabled").first().waitFor();
+  const before = await page.evaluate(() => [history.length, performance.timeOrigin]);
+
+  await page.locator("#calendar-month button[data-tab-swipe]").last().tap();
+  await agenda("2027-01-31").waitFor();
+  await selected.press("ArrowRight");
+  await agenda("2027-02-01").waitFor();
+  await paint();
+  assert.equal(page.url(), day("2027-02-01"));
+  assert.ok(await selected.evaluate(el => document.activeElement === el), "Focus follows the new month");
+  assert.deepEqual(await page.evaluate(() => [history.length, performance.timeOrigin]), before);
+
+  await page.locator(".page-view-tabs:visible button").last().tap();
+  await page.locator("#calendar-list").waitFor();
+  await page.locator("#calendar-list header").getByRole("button", { name: /^(다음 달|Next month)$/ }).tap();
+  const list = calendar + "&date=2027-03-01#calendar-list";
+  await page.waitForURL(list);
+  await page.goBack();
+  await agenda("2027-02-01").waitFor();
+  assert.equal(page.url(), day("2027-02-01"));
+  await page.goForward();
+  await page.locator("#calendar-list").waitFor();
+  assert.equal(page.url(), list);
+  await page.locator("#calendar-list header").getByRole("button", { name: /^(오늘|Today)$/ }).tap();
+  await page.waitForURL(calendar + "&date=2026-12-20#calendar-list");
+
+  await page.locator(".page-view-tabs:visible button").first().tap();
+  await agenda("2026-12-20").waitFor();
+  await page.locator("#calendar-month button[data-tab-swipe]").first().tap();
+  await agenda("2026-12-01").waitFor();
+  await page.reload();
+  await agenda("2026-12-01").waitFor();
+  assert.equal(page.url(), calendar + "&date=2026-12-01#calendar-month");
+  assert.equal(await selected.innerText(), "1");
+
+  for (const query of ["2027-02-29", "2027-01-03&date=2027-01-04"]) {
+    await page.goto(day(query));
+    await agenda("2026-12-20").waitFor();
+    assert.equal(await selected.getAttribute("aria-current"), "date");
   }
 }
 

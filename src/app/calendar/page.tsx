@@ -1,4 +1,3 @@
-import { validBulletinDate } from "@/lib/bulletin";
 import { renderAccess } from "@/lib/supabase/individual-access";
 import { AppPageGate } from "@/components/app-page-gate";
 import { CalendarPageContent } from "@/components/dashboard";
@@ -8,16 +7,15 @@ import { readPublicBulletinCalendar } from "@/lib/public-bulletin-calendar";
 
 export const dynamic = "force-dynamic";
 
-export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ date?: string | string[] }> }) {
-  const [data, { date }] = await Promise.all([getAppPageData({ page: "calendar" }), searchParams]);
-  const selectedDate = typeof date === "string" && validBulletinDate(date) ? date : undefined;
+export default async function CalendarPage() {
+  const data = await getAppPageData({ page: "calendar" });
   const delegated = data.status === "ready" && (await renderAccess()).includes("calendar");
   const bulletin = data.status === "ready" ? await readPublicBulletinCalendar() : { source: null, unavailable: false };
 
   return (
     <AppPageGate data={data}>
       {(readyData) => (
-        <CalendarPageContent key={selectedDate ?? "today"} delegated={delegated} today={pacificCalendarToday()} selectedDate={selectedDate}
+        <CalendarPageContent delegated={delegated} today={pacificCalendarToday()}
           user={readyData.user}
           members={readyData.members}
           groups={readyData.groups}
