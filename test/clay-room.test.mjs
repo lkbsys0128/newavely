@@ -302,3 +302,59 @@ test("production room routes only mount the signed-in member's own private room"
     assert.equal((await open(...args)).type,AppPageGate);
   }
 });
+
+test("the profile cover shows the first furnished area, without exposing the inventory or editing controls", () => {
+  const load = appModuleLoader({ mocks: {
+    "../language-provider": { useLanguage: () => ({ locale:"ko" }) },
+    "../member-space/common": {},
+  } });
+  const { SavedRoomCover, firstFurnishedZone } = load("src/components/clay/room-cover.tsx");
+  function cover(layout) {
+    return html(renderToStaticMarkup(createElement(SavedRoomCover, {layout})));
+  }
+  const empty = cover([]);
+  assert.equal(empty("[data-zone]").attr("data-zone"),"0");
+  assert.equal(empty("[role=img]>span").length,0);
+  const layout = [[5,4,330,520,false],[2,2,510,550,false],[0,2,0,1000,true]];
+  assert.equal(firstFurnishedZone(layout),2);
+  const saved = cover(layout);
+  assert.equal(saved("[data-zone]").attr("data-zone"),"2");
+  assert.equal(saved("[role=img]").attr("aria-label"),"왕의 정원, 아기 양, 등불");
+  assert.equal(saved("[role=img] > span").length,2);
+  assert.equal(saved("[data-overhang=true] [data-inset=true]").length,1);
+  assert.equal(saved("[data-piece],[data-frame],button").length,0);
+  assert.equal(firstFurnishedZone([...layout,[1,0,430,610,false]]),0);
+});
+
+test("only the linked owner receives a private profile cover, independently of staff privileges", async () => {
+  const me = {id:id(1),email:"fixture@example.test",role:"admin"};
+  const PrivateProfileCover = () => null;
+  async function render(status, authUserId=me.id, enabled=true, lab=false) {
+    const member = {id:id(11),authUserId,email:me.email,status};
+    const ready = {status:"ready",members:[member],user:me};
+    const load = appModuleLoader({
+      globals:{process:{env:{ROLE_LAB_ENABLED:String(lab)}}},
+      mocks:{
+        "@/components/language-provider":{}, "@/components/page-help-button":{},
+        "@/components/app-page-gate":{AppPageGate:()=>null},
+        "@/components/account-withdrawal":{AccountWithdrawalPanel:()=>null},
+        "@/components/clay/room-cover":{PrivateProfileCover},
+        "@/components/member-detail":{MemberDetailPageContent:()=>null},
+        "@/lib/account-withdrawal":{withdrawalRequestSchema:{nullable:()=>({safeParse:()=>({success:true})})}},
+        "@/lib/app-page-data":{getAppPageData:async()=>ready},
+        "@/lib/supabase/member-space":{spaceEnabled:enabled},
+        "@/lib/supabase/request-auth":{getRequestAuth:async()=>({supabase:{rpc:async()=>({data:null})}})},
+      },
+    });
+    const gate = await load("src/app/profile/page.tsx").default({searchParams:Promise.resolve({})});
+    return gate.props.children(ready).props.roomCover;
+  }
+  for(const status of ["active","care"]) {
+    const cover = await render(status);
+    assert.equal(cover.type,PrivateProfileCover);
+    assert.deepEqual(structuredClone(cover.props.actor),{account:me.id,member:id(11)});
+  }
+  for(const params of [["new"],["inactive"],["active",null],["active",id(2)],["active",me.id,false],["active",me.id,true,true]]) {
+    assert.equal(await render(...params),null);
+  }
+});

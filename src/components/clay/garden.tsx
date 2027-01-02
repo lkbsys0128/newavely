@@ -2,26 +2,10 @@ import { useRef, useState, type PointerEvent } from "react";
 import { ContactRound } from "lucide-react";
 import { ProfilePreview } from "./profile-preview";
 import type { Edit, Spot } from "@/lib/clay-room";
-import { Figure, GiftFrame, nameOf } from "./art";
-import { crossesEdge, depth, footprints, nearby, place } from "./placement";
+import { Pieces, RoomScene, zoneNames } from "./room-cover";
+import { GiftFrame, nameOf } from "./art";
+import { depth, nearby, place } from "./placement";
 import css from "./room.module.css";
-
-// At the narrowest card width the portrait overlaps the left 32% and
-// bottom 18% of the cover. Keep every piece visible, even at that edge.
-function nearPortrait([id, , x, y]: Spot) {
-  const { width, height } = footprints[id];
-  return x - width / 2 < 320 && y + height / 2 > 820;
-}
-
-function Pieces({ shown, selected }: { shown: Spot[]; selected?: number | null }) {
-  return <>
-    {shown.map(([id,,x,y,flip])=><span key={id} data-piece={selected===undefined ? undefined : id}
-      data-selected={selected===id} style={{
-        left:x/10+"%",top:y/10+"%",width:footprints[id].width/10+"%",
-        height:footprints[id].height/10+"%",transform:"translate(-50%, -50%) scaleX("+(flip?-1:1)+")",
-      }}><Figure id={id} placed /></span>)}
-  </>;
-}
 
 export function Garden({ en, memberId, card, setCard, owned, layout, update, saved, selected, select, zone, changeZone, changed, disabled, canRestore, restores, apply, reveal }: {
   memberId?: string; card: boolean; setCard: (open: boolean) => void;
@@ -37,8 +21,7 @@ export function Garden({ en, memberId, card, setCard, owned, layout, update, sav
   const [page, turn] = useState(0);
   const [drag, show] = useState<Spot | null>(null);
   const gesture = useRef<{pointer: number; id:number; dx:number; dy:number; flip:boolean} | null>(null);
-  const zones = en ? ["Shepherd’s hill","Field of promise","Royal garden","Sea of Galilee","Our village"] :
-    ["목자의 언덕","약속의 들판","왕의 정원","갈릴리 호숫가","우리의 마을"];
+  const zones = zoneNames(en);
   // Reproject older edge placements without rewriting any stored coordinates.
   const projected = layout.map(spot => place(...spot));
   const current = projected.find(p=>p[0]===selected);
@@ -91,12 +74,7 @@ export function Garden({ en, memberId, card, setCard, owned, layout, update, sav
       </button>
     </div>
     {card && <ProfilePreview memberId={memberId} dismiss={dismiss}>
-      <div className={css.lawn} data-zone={zone} data-overhang={shown.some(crossesEdge)}>
-        <div className={css.coverScene} role="img" data-inset={shown.some(nearPortrait)}
-          aria-label={[zones[zone], ...shown.map(p=>name(p[0]))].join(", ")}>
-          <Pieces shown={shown} />
-        </div>
-      </div>
+      <RoomScene shown={shown} zone={zone} en={en} />
     </ProfilePreview>}
     <div className={css.editArea}>
       <div className={css.playfield} data-active={selected!==null}

@@ -203,19 +203,50 @@
 .coverScene { position: relative; aspect-ratio: 3/2; margin-inline: auto; }
 /* Scale the 3:2 scene as a unit without moving the saved pieces. */
 .coverScene[data-inset=true] { width: calc(100% - var(--portrait) * .6 - 6px); }
+.sampleAvatar { display: inline-flex; padding: 4px; vertical-align: top; }
+.profileCover, .waitCover { width: 100%; min-width: 0; position: relative; }
+.profileCover > .lawn { pointer-events: none; }
+.waitCover {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 3/2;
+  background: var(--surface);
+  border-radius: 18px;
+}
+.waitCover button {
+  min-height: 44px;
+  padding: 8px 12px;
+  color: var(--interaction-ink);
+  background: var(--interaction-selected);
+  border-radius: 12px;
+  cursor: pointer;
+}
 /* Reserve room for an overhanging silhouette, keeping the avatar clear. */
-.coverCard .lawn[data-overhang=true] {
+:is(.coverCard, .profileCover) .lawn[data-overhang=true] {
   box-sizing: border-box;
   aspect-ratio: 300 / 214;
   padding-top: 7%;
   background: none;
 }
+/* Overlap the visible grass instead of the empty bottom gutter. Keep the
+   gutter when a piece is near the portrait, so the portrait cannot hide it. */
+.profileCover .lawn[data-overhang=true]:has([data-inset=false]) { aspect-ratio: 300 / 193; }
 .lawn[data-overhang=true] .coverScene {
   width: 86%;
   background: var(--grass);
   border-radius: 16px;
 }
 .lawn[data-overhang=true] .coverScene[data-inset=true] { width: calc(86% - var(--portrait) * .6 - 6px); }
+/* When the figures need to move up, extend the grass behind the avatar. */
+.profileCover .lawn[data-overhang=true]:has([data-inset=true])::before {
+  content: "";
+  position: absolute;
+  inset: 0 7%;
+  margin-top: 7%;
+  background: var(--grass);
+  border-radius: 16px;
+}
+.profileCover .lawn[data-overhang=true] .coverScene[data-inset=true] { background: none; }
 .workbench .coverCard header {
   position: relative;
   grid-template-columns: var(--portrait) minmax(0,1fr) 44px;

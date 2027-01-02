@@ -12,6 +12,9 @@ import type { Edit, Room, Spot } from "@/lib/clay-room";
 import { gifts, order, stories, chapter, found } from "./catalog";
 import { ClayCutout, Figure, GiftFrame, nameOf } from "./art";
 import { Garden } from "./garden";
+import { firstFurnishedZone, SavedRoomCover } from "./room-cover";
+import { MemberAvatar } from "../member-avatar";
+import { ProfileIdentity } from "../profile-identity";
 import css from "./room.module.css";
 
 export function PrivateRoom({ actor, garden }: { actor: Actor; garden: boolean }) {
@@ -31,25 +34,25 @@ function Loaded({ actor, garden }: { actor: Actor; garden: boolean }) {
 }
 
 const empty: Room = { day: "2027-01-04", revision: 0, owned: [], layout: [], eligible: false, claimed: false, canRestore: false, restores: 0 };
-export function SampleRoom({ compare = false, previewCard = false }: { compare?: boolean; previewCard?: boolean }) {
+export function SampleRoom({ compare = false, previewCard = false, profile = false }: { compare?: boolean; previewCard?: boolean; profile?: boolean }) {
   if (!compare) return <Collection initial={empty} />;
 
   // An opt-in scene for comparing scale. Never seed an actual member's room.
   const layout: Spot[] = [
     [1, 0, 65, 235, false],
     [149, 0, 824, 154, false], [3, 0, 400, 385, false],
-    [25, 0, 863, 526, false], [4, 0, 444, 708, false],
+    [25, 0, 863, 526, false], [4, 0, 508, 708, false],
     [5, 0, 438, 586, false], [2, 0, 595, 691, true],
-    [0, 0, 288, 715, false], [8, 0, 784, 993, false],
+    [0, 0, 288, 676, false], [8, 0, 784, 993, false],
     [6, 0, 126, 626, false],
   ];
-  return <Collection garden previewCard={previewCard} initial={{
+  return <Collection garden profile={profile} previewCard={previewCard} initial={{
     ...empty, layout, owned: layout.map(p=>p[0]), day: "2027-01-14", revision: 11,
   }} />;
 }
 
-function Collection({ initial, actor, garden, reload, previewCard }: {
-  initial: Room; actor?: Actor; garden?: boolean; reload?: () => void; previewCard?: boolean;
+function Collection({ initial, actor, garden, reload, previewCard, profile }: {
+  initial: Room; actor?: Actor; garden?: boolean; reload?: () => void; previewCard?: boolean; profile?: boolean;
 }) {
   const en = useLanguage().locale === "en";
   const t = (ko: string, english: string) => en ? english : ko;
@@ -64,7 +67,8 @@ function Collection({ initial, actor, garden, reload, previewCard }: {
   const [page, turn] = useState(0);
   const [layout, update] = useState(initial.layout);
   const [selected, select] = useState<number | null>(null);
-  const [zone, changeZone] = useState(0);
+  const [zone, changeZone] = useState(() => firstFurnishedZone(initial.layout));
+  const [sampleProfile, setSampleProfile] = useState(!!profile);
   const [busy, wait] = useState(false);
   const [error, fail] = useState(false);
   const [notice, say] = useState("");
@@ -151,12 +155,27 @@ function Collection({ initial, actor, garden, reload, previewCard }: {
   const date = new Intl.DateTimeFormat(en ? "en-US":"ko-KR",{ month:"short", day:"numeric",weekday:"short",timeZone:"UTC" }).format(new Date(data.day+"T12:00Z"));
   const labels = [t("전체","All"),t("인물","People"),t("동물","Animals"),t("자연","Nature"),t("소품","Decor"),t("건물","Buildings")];
 
+  if (!actor && sampleProfile) return <main className="main-content" lang={en?"en":"ko"}>
+    <div className="editor-workspace profile-workspace self-profile">
+      <ProfileIdentity
+        cover={<SavedRoomCover layout={data.layout} />}
+        avatar={<div className="profile-avatar-editor"><span className={css.sampleAvatar}>
+          <MemberAvatar size="large" value={{kind:"preset", preset:"bible-david"}} />
+        </span></div>}
+        name={t("김하늘","Haneul Kim")} affiliation={t("올리브순 · 찬양팀","Olive group · Worship team")}
+        onSampleEdit={()=>{changeZone(firstFurnishedZone(data.layout));setSampleProfile(false);}}
+      />
+      <p className="meta">{t("내 프로필 예시 · 새로고침하면 초기화돼요","Sample profile · resets on reload")}</p>
+    </div>
+  </main>;
+
   return <main className="main-content" lang={en?"en":"ko"}>
     <div className={css.room} data-editor-active="true" data-compare={tab===1 && card}>
       <ClayCutout />
       <header ref={head}>
         <h1>{t("나의 성경 마을","My Bible village")}</h1>
         {actor ? <Link href="/profile" prefetch={false}>{t("내 프로필","Profile")}</Link> :
+          profile ? <button type="button" onClick={()=>{setSampleProfile(true);setCard(false);}}>{t("내 프로필 예시","Sample profile")}</button> :
           <small>{t("체험용 · 새로고침하면 초기화돼요","Demo · resets on reload")}</small>}
       </header>
       <nav aria-label={t("마이룸 메뉴","Room views")}>
