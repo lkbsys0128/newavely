@@ -73,7 +73,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <div className="app-shell editorial-shell">
           <PageHelpProvider>
             <NavigationMenu items={visibleNavItems} signedIn={signedIn} authEnabled={authEnabled}
-              inboxMember={navRole ? inboxMember : undefined}
+              role={navRole} inboxMember={navRole ? inboxMember : undefined}
               initialTextSize={textSize} canManageSeasonal={navRole === "owner"} />
 
             <Suspense fallback={null}>

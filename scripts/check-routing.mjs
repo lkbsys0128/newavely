@@ -1314,10 +1314,21 @@ async function checkMemberNotes(page, mobile) {
 async function checkAttendanceHomeWidget(page) {
   const path = "/design-preview?view=member-home";
   const card = page.locator('main nav:has(a[href="/attendance#attendance-stats"])');
+  const shortcuts = page.locator('main nav[aria-label="바로가기"], main nav[aria-label="Quick links"]');
+  const checkShortcuts = async expected => {
+    assert.deepEqual(await shortcuts.locator("a").evaluateAll(links => links.map(link => link.getAttribute("href"))), expected);
+    assert.equal(await shortcuts.count(), 1);
+    assert.ok(await shortcuts.locator("a").evaluateAll(links => links.every(link => {
+      const rect = link.getBoundingClientRect();
+      return rect.height >= 44 && rect.width >= 44 && link.scrollWidth <= link.clientWidth + 1;
+    })));
+    assert.ok(await shortcuts.evaluate(el => el.getBoundingClientRect().top < document.querySelector("#home-agenda-title").getBoundingClientRect().top));
+  };
   const edit = page.locator('button[aria-controls="home-options"]');
   const toggle = page.locator("#home-options button").filter({ hasText: /^(출석|Attendance)$/ });
   await visit(page, path + "&state=attendance", 'main nav a[href="/attendance#attendance-members"]');
   assert.equal(await card.locator("a").count(), 4);
+  await checkShortcuts(["/attendance#attendance-checklist", "/groups", "/members"]);
   assert.ok(await card.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
   await edit.click();
   assert.equal(await toggle.getAttribute("aria-pressed"), "true");
@@ -1339,6 +1350,7 @@ async function checkAttendanceHomeWidget(page) {
   await visit(page, path + "&state=attendance-welcome", 'main nav a[href="/attendance#attendance-stats"]');
   assert.equal(await card.locator('a[href="/attendance#attendance-members"]').count(), 0);
   assert.equal(await card.locator('a[href="/attendance?focus=extras"]').count(), 1);
+  await checkShortcuts(["/new-family", "/attendance?focus=extras", "/operations/overview"]);
   await visit(page, path, 'button[aria-controls="home-options"]');
   assert.equal(await card.count(), 0);
   await edit.click();

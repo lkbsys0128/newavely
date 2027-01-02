@@ -23,6 +23,7 @@ import { buildBibleLink } from "@/lib/bible-links";
 import { PrayerMeetingPage } from "@/components/prayer-meeting-page";
 import { AttendanceManager, CalendarPageContent, DashboardOverview, GroupsPageContent, LinksPageContent, MembersManager, NewFamilyPageContent, PermissionAccounts } from "@/components/dashboard";
 import { CommunityHome } from "@/components/community-home";
+import { getHomeShortcuts, getVisibleNavItems } from "@/lib/navigation";
 import { MemberDetailPageContent } from "@/components/member-detail";
 import { sampleGroups, sampleMembers } from "@/lib/sample-data";
 import { WorshipTeamAssignmentForm } from "@/components/worship-team-assignment-form";
@@ -123,9 +124,15 @@ export default async function DesignPreviewPage({ searchParams }: { searchParams
     const editionDate = date && validBulletinDate(date) ? date : undefined;
     if (viewer === "guest") return <main className="main-content"><GuestCover edition={<WeeklyEditionLink date={editionDate ?? "2026-12-13"} />} /></main>;
     if (viewer === "pending") return <OnboardingPanel user={{ id: "preview", name: "미리보기", email: "", role: "member" }} memberLinkRequests={[]} />;
+    const homeRole = state === "attendance" ? "staff" : state === "attendance-welcome" ? "welcome"
+      : state === "home-admin" ? "admin" : state === "home-assistant" ? "assistant" : "member";
+    const homeAttendance = state === "attendance" ? { canCheck: true, canManageExtraCounts: true }
+      : state === "attendance-welcome" ? { canCheck: false, canManageExtraCounts: true }
+      : state === "home-assistant" || state === "home-admin" ? { canCheck: true, canManageExtraCounts: homeRole === "admin" } : null;
+    const homeNavigation = getVisibleNavItems(homeRole, [], true, state === "teams" ? ["service", "welcome"] : []);
     return <CommunityHome challengeDemo
-      widgets={{ memberId: "demo-home", attendance: state === "attendance" ? { canCheck: true, canManageExtraCounts: true }
-        : state === "attendance-welcome" ? { canCheck: false, canManageExtraCounts: true } : null, teams: state === "teams" ? [
+      widgets={{ memberId: "demo-home", attendance: homeAttendance,
+        workShortcuts: getHomeShortcuts(homeRole, homeNavigation, homeAttendance), teams: state === "teams" ? [
         { team: "service", assigned: true, shortcuts: [] },
         { team: "welcome", assigned: true, shortcuts: ["/new-family", "/attendance"] },
         { team: "music", assigned: false, shortcuts: [] },
