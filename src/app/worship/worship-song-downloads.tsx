@@ -159,7 +159,7 @@ export function WorshipSongDownloads({ day, source, previewSongs, embedded = fal
     <header>
       <div className={css.heading}>
         <Heading id={heading}>{t(embedded ? "worshipMaterialLyrics" : "worshipMusicExports")}</Heading>
-        {source.version > 0 && <small data-ready={source.ready}>{t(source.ready ? "worshipMusicReady" : "worshipMusicDraft")}</small>}
+        {source.version > 0 && <small data-ready={source.ready && indices.length === source.songs.length && indices.length > 0}>{t(source.ready ? embedded && indices.length === source.songs.length && indices.length > 0 ? "worshipMaterialReady" : "worshipMusicReady" : "worshipMusicDraft")}</small>}
       </div>
       {indices.length > 0 && <button type="button" className={`secondary-button ${css.archive}`}
         disabled={busy} onClick={downloadAll}>

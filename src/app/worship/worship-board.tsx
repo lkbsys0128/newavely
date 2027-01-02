@@ -34,13 +34,13 @@ import { ScriptEditor, ScriptReader } from "./script-editor";
 import { saveAndPublishScript } from "./script-publication";
 import { WorshipMusicEditor } from "./worship-music-editor";
 import { ServiceIllustration } from "./service-illustration";
+import type { MaterialFiles } from "./material-files";
 import { WorshipMaterialDownloads } from "./worship-material-downloads";
 import type { WorshipMusicPlan } from "@/lib/worship-music";
 import type { WorshipSongExport, WorshipSongExportList } from "@/lib/worship-song-export";
 import css from "./worship.module.css";
 
 import type { Slot } from "@/lib/worship-duties";
-import { PrayerPrepLink } from "@/components/prayer-prep-link";
 import { PrayerEditor } from "./prayer-assignment";
 import type { PrayerAssignment } from "./prayer-actions";
 import { MinistryTeamRoster } from "./ministry-team-roster";
@@ -70,6 +70,7 @@ type BoardProps = {
   songExports?: WorshipSongExportList;
   previewSongs?: readonly WorshipSongExport[];
   slidePreview?: boolean;
+  materialFiles?: MaterialFiles;
   canSyncBulletin?: boolean;
   canDiagnose?: boolean;
 };
@@ -84,7 +85,7 @@ function taskFields(week: Week, key: Step) {
 }
 
 export function WorshipBoard({ initial, current, tips, roster, teamRoster, prayer, team, task, musicPlan, songExports, previewSongs,
-  preview, previewParams, scriptSample, permittedTeams, canDiagnose = false, slidePreview = false, canSyncBulletin = false, canOpenAds = false }: BoardProps) {
+  preview, previewParams, scriptSample, permittedTeams, materialFiles, canDiagnose = false, slidePreview = false, canSyncBulletin = false, canOpenAds = false }: BoardProps) {
   const { locale, t } = useLanguage();
   const [savedTask, setSavedTask] = useState<Step>();
   const taskButtons = useRef<Partial<Record<Step, HTMLButtonElement | null>>>({});
@@ -201,7 +202,7 @@ export function WorshipBoard({ initial, current, tips, roster, teamRoster, praye
       ...(scopedTeam && { teamOnly: "1" }),
     })
     : canOpenAds ? announcementWorkspaceHref(day) : undefined;
-  const studioHref = service && !preview && slidePreview && adsPage
+  const studioHref = service && (slidePreview || !!preview) && adsPage
     ? adsPage + "&studio=1#approved-slides" : undefined;
   function bulletinHref() {
     if (preview) return editor ? "/worship/preview/bulletin-sync" : undefined;
@@ -465,14 +466,10 @@ export function WorshipBoard({ initial, current, tips, roster, teamRoster, praye
         {team === "music" && availableTeams.includes("music") &&
           <Link href={preview ? worshipHref({team}, day, {...previewParams,view:"space"}) : ministryTeamHref(team, day)}
             prefetch={false} onNavigate={beforeNavigate}><Music2 size={17} aria-hidden />{t("navTeamPages")}</Link>}
-        {studioHref && <Link className={css.studioLink} href={studioHref} prefetch={false} onNavigate={beforeNavigate}>
-          <GalleryHorizontalEnd size={18} aria-hidden />{t("slideHead")}
-        </Link>}
         {!teamMasthead && teamPicker}
         {showMaterialDownloads && <a href="#worship-material-files">
           <CloudDownload size={17} aria-hidden />{t("worshipMaterialDownloads")}
         </a>}
-        {showPrayer && service && <PrayerPrepLink day={day} preview={previewParams} name={t("cuePrayer")} onNavigate={beforeNavigate} />}
         {!editor && <small className={canEditSetlist ? css.setlistAccess : undefined}>
           {t(canEditSetlist ? "worshipMusicCanEdit" : localEdit ? "wwAssignedEdit" : showPrayer ? "prepPrayerAccess" : day < current ? "wwPast" : "wwReadOnly")}
         </small>}
@@ -518,10 +515,6 @@ export function WorshipBoard({ initial, current, tips, roster, teamRoster, praye
     </header>
 
     {!showMaterialDownloads && teamNames}
-    {showMaterialDownloads && <WorshipMaterialDownloads week={week} songExports={songExports}
-      previewSongs={preview ? previewSongs : undefined} studioHref={studioHref}
-      hasAdsReviewRow={directAds && !!adsPage && shownTasks.includes("ads")}
-      preview={!!preview} beforeNavigate={beforeNavigate} />}
     {dashboard && <WorshipOverview week={week} current={current} hrefFor={hrefFor} taskHrefFor={taskHrefFor}
       canOpenAds={!!adsPage && (day >= current || materials?.managedAds)} beforeNavigate={beforeNavigate} />}
     {dashboard && week.canManageOpening && day >= current && (preview || roster !== undefined) &&
@@ -615,7 +608,7 @@ export function WorshipBoard({ initial, current, tips, roster, teamRoster, praye
         const autoComplete = key === "sermon" && week.sermon === "ready";
         const actionLabel = t(canEditTask && !slide && !autoComplete ? "wwChangeStatus" : key === "ads" && adsPage ? "wwReviewAdsAction" : "wwOpenTask");
 
-        const passiveSlide = slide && !canEditTask && !blocked && !link && !task?.note;
+        const passiveSlide = slide && !canEditTask && !blocked && !link && !task?.note && !(key === "sermonSlides" && studioHref);
         if (key === "bulletin" || (directAds && adsPage && key === "ads") || passiveSlide) {
           const confirmed = shownState === "done";
           const href = key === "ads" ? adsPage : key === "bulletin" ? bulletinHref() : undefined;
@@ -669,6 +662,9 @@ export function WorshipBoard({ initial, current, tips, roster, teamRoster, praye
               {canEditTask && !blocked && needsReview(week, key) && <p>{t("wwSlideChanged")}</p>}
               {error && <p role="alert">{t(error)}</p>}
               <div className={css.slideActions}>
+                {key === "sermonSlides" && studioHref && <Link href={studioHref} prefetch={false} onNavigate={beforeNavigate}>
+                  <GalleryHorizontalEnd size={17} aria-hidden />{t("slideHead")}<ChevronRight size={16} aria-hidden />
+                </Link>}
                 {link && <a href={link} target="_blank" rel="noopener noreferrer">
                   <FolderOpen size={17} aria-hidden />{t("worshipMaterialDrive")}
                 </a>}
@@ -710,6 +706,11 @@ export function WorshipBoard({ initial, current, tips, roster, teamRoster, praye
       })}
     </section>}
 
+    {showMaterialDownloads && <WorshipMaterialDownloads week={week} songExports={songExports}
+      files={materialFiles && { ...materialFiles, deck: week.sourceRevision === initial.sourceRevision && week.materials?.digest === initial.materials?.digest ? materialFiles.deck : null }}
+      previewSongs={preview ? previewSongs : undefined} studioHref={studioHref}
+      hasAdsReviewRow={directAds && !!adsPage && shownTasks.includes("ads")}
+      preview={!!preview} beforeNavigate={beforeNavigate} />}
     {showMaterialDownloads && teamNames}
     {dashboard && <details className={css.prepSources}>
       <summary>{t("wwPrepSources")}</summary>
