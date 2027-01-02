@@ -1822,14 +1822,16 @@ async function checkWorshipMaterialDownloads(page, mobile) {
   assert.equal(await details.getAttribute("open"), null);
   await page.evaluate(() => document.fonts.ready);
   const layout = await hub.evaluate(el => {
-    const prep = [...el.parentElement.children].find(child => child !== el &&
-      child.tagName === "SECTION" && child.querySelector("h2"));
+    const prep = el.parentElement.querySelector(":scope > [data-worship-tasks]");
+    const roster = el.parentElement.querySelector(':scope > [aria-labelledby="ministry-roster-title"]');
     const a = el.getBoundingClientRect();
     const b = prep.getBoundingClientRect();
     return { widthFits: document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1,
       target: el.querySelector("summary").getBoundingClientRect().height,
+      afterTasks: !!roster && roster.getBoundingClientRect().top >= Math.max(a.bottom, b.bottom) - 1,
       above: a.bottom <= b.top + 1, alongside: a.left > b.right };
   });
+  assert.ok(layout.afterTasks, "Team roster must follow materials and preparation tasks");
   assert.ok(layout.widthFits, "Material hub must fit viewport");
   assert.ok(layout.target >= 44, "Disclosure must have a 44px touch target");
   assert.ok(mobile ? layout.above : layout.alongside, "Material hub must precede tasks on mobile and sit alongside on desktop");

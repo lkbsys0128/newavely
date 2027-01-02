@@ -423,6 +423,7 @@ export function WorshipBoard({ initial, current, tips, roster, teamRoster, praye
   </label>;
   const heading = team ? worshipTeams[team].title : task ? (task === "script" ? "wwScriptText" : labels[task][0]) : "wwProgressTitle";
   const localEdit = hostPage ? scriptEditor && isCurrent : team ? shownTasks.some(assigned) : task ? assigned(task) : !!week.editableSteps?.length;
+  const teamNames = team && !task && teamRoster !== undefined && <MinistryTeamRoster names={teamRoster} />;
   const helpEditable = team === "music" ? canEditSetlist : localEdit || (editor && (!hostPage || isCurrent));
   return <div className={`${css.board} ${dashboard ? css.dashboard : ""}`} lang={locale}
     data-team={team} data-with-songs={service && songExports ? true : undefined} data-with-materials={showMaterialDownloads ? true : undefined}
@@ -514,7 +515,7 @@ export function WorshipBoard({ initial, current, tips, roster, teamRoster, praye
       {error && (!open || (hostPage && !scriptEditor)) && <p role="alert">{t(error)}</p>}
     </header>
 
-    {team && !task && teamRoster !== undefined && <MinistryTeamRoster names={teamRoster} />}
+    {!showMaterialDownloads && teamNames}
     {showMaterialDownloads && <WorshipMaterialDownloads week={week} songExports={songExports}
       previewSongs={preview ? previewSongs : undefined} studioHref={studioHref}
       hasAdsReviewRow={directAds && !!adsPage && shownTasks.includes("ads")}
@@ -574,7 +575,7 @@ export function WorshipBoard({ initial, current, tips, roster, teamRoster, praye
         </fieldset>
       </form> : null}
     </section>}
-    {!hostPage && shownTasks.length > 0 && <section className={css.section}>
+    {!hostPage && shownTasks.length > 0 && <section data-worship-tasks className={css.section}>
       <div className={css.teamSectionHeading}>
         <h2>{t(service ? "wwServiceTasks" : team ? "wwTeamTasks" : "wwTaskDetails")}</h2>
         {team && <small>{service ? <b>{teamDone}</b> : teamDone} / {shownTasks.length} {t("wwDone")}</small>}
@@ -707,6 +708,7 @@ export function WorshipBoard({ initial, current, tips, roster, teamRoster, praye
       })}
     </section>}
 
+    {showMaterialDownloads && teamNames}
     {dashboard && <details className={css.prepSources}>
       <summary>{t("wwPrepSources")}</summary>
       {sources}
