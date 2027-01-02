@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath, updateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { emptyBulletinContent, isPrayerRow, validBulletinContent } from "@/lib/bulletin-content";
 import { prayerName, setPrayerName } from "@/lib/bulletin-prayer-roster";
@@ -8,7 +8,7 @@ import type { BulletinSyncSnapshot } from "@/lib/bulletin-worship-sync-server";
 import type { MessageKey } from "@/lib/i18n";
 import { seattleDate } from "@/lib/prayer-meetings";
 import { upcomingSunday } from "@/lib/sermons";
-import { bulletinEditionTag } from "@/lib/supabase/cached-public-read";
+import { revalidatePublicBulletin } from "../../lib/supabase/revalidate-public-bulletin";
 import { canManageBulletin } from "@/lib/bulletin";
 import { readCurrentMemberRow } from "@/lib/supabase/current-member-row";
 import { readIndividualAccess } from "@/lib/supabase/individual-access";
@@ -121,7 +121,7 @@ export async function savePrepPrayer(input: z.input<typeof assignment>): Promise
     revalidatePath("/bulletin");
     revalidatePath("/worship/cue");
     if (publish) {
-      updateTag(bulletinEditionTag);
+      revalidatePublicBulletin();
       revalidatePath("/");
       revalidatePath("/calendar");
     }
