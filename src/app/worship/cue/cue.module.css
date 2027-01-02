@@ -57,7 +57,8 @@
 .notices ol { counter-reset:item; }
 .notices li { counter-increment:item; border-top:1px solid var(--line); }
 .notices li::before { content:counter(item,decimal-leading-zero); font-size:.8125rem; color:var(--gold); }
-.legend { display:flex; align-items:center; gap:8px; margin:0; padding:12px 0; border-top:1px solid var(--line); color:var(--muted); font-size:.8125rem; line-height:1.6; }
+.legend > span { display:flex; align-items:center; gap:8px; }
+.legend { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0 16px; margin:0; padding:6px 0; border-top:1px solid var(--line); color:var(--muted); font-size:.8125rem; line-height:1.6; }
 .legend svg, .gear svg { flex:none; }
 .columns, .row { display:grid; grid-template-columns:var(--cue-cols); gap:6px var(--cue-gap); border-top:1px solid var(--line); }
 .columns { padding-block:10px; color:var(--muted); font-size:.8125rem; }
@@ -389,6 +390,7 @@
   .audio > div { column-gap: 8px; }
 }
 @container (max-width: 20rem) {
+  .row > .gear { grid-column: 1/-1; }
   .audio > div { grid-template-columns: minmax(0, 1fr); }
   .audio > div > :not(:first-child) { grid-column: 1; }
 }
@@ -452,3 +454,44 @@
 .cueNavigator label { display:grid; gap:6px; flex:1 1 180px; min-width:0; font-size:var(--ui-meta-size); }
 .cueNavigator select { min-height:44px; min-width:0; width:100%; }
 .cueNavigator button { min-width:44px; min-height:44px; display:grid; place-items:center; color:var(--accent); background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-control); }
+
+/* Team prompts sit below the timing and equipment columns, outside the notes disclosure. */
+.point {
+  --point-ink: var(--music-verse);
+  grid-column: 2/-1;
+  display: grid;
+  grid-template-columns: 8rem minmax(0,1fr) minmax(0, 15rem);
+  align-items: baseline;
+  gap: 3px 14px;
+  margin-block-start: 4px;
+  border-inline-start: 2px solid var(--point-ink);
+  padding: 5px 12px;
+  font-size: .875rem;
+  line-height: 1.55;
+  color: var(--ink);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.point[data-point=check] { --point-ink: var(--danger); }
+.point[data-point=standby] { --point-ink: var(--music-chorus); }
+.point strong { display: flex; gap: 6px; align-items: center; color: var(--point-ink); font-weight: var(--font-weight-ui); }
+.point svg { flex: none; }
+.point time { font-weight: var(--font-weight-ui); white-space: nowrap; }
+.pointTeams { color: var(--secondary-ink); text-align: end; }
+.point[data-related] { background: var(--surface); background: color-mix(in srgb, var(--point-ink) 7%, transparent); }
+.point[data-related] .pointAction { font-weight: var(--font-weight-ui); }
+@container (max-width: 925px) {
+  .row > .point { grid-column: 1/-1; grid-template-columns: auto minmax(0,1fr); gap: 4px 12px; }
+  .pointAction { grid-column: 1/-1; grid-row: 2; }
+}
+@container (max-width: 24rem) {
+  .row > .point { grid-template-columns: minmax(0,1fr); gap: 3px; padding-inline: 10px; }
+  .pointTeams { text-align: start; }
+}
+@supports not (container-type: inline-size) {
+  @media screen and (max-width: 1100px) {
+    .row > .point { grid-column: 1/-1; grid-template-columns: minmax(0,1fr); }
+    .pointTeams { text-align: start; }
+  }
+}
+@media print { .legend label { display: none; } }

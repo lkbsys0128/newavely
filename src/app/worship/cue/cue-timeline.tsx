@@ -1,11 +1,12 @@
 import { MemberNames } from "@/components/member-name";
-import { ChevronDown, Mic, Monitor, Piano, Volume2 } from "lucide-react";
+import { CircleAlert, Clock3, Play, ChevronDown, Mic, Monitor, Piano, Volume2 } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import { PrayerPrepLink } from "@/components/prayer-prep-link";
 import { formatClockTime } from "@/lib/clock-time";
 import { announcementAudio } from "@/lib/announcement-audio";
 import { announcementCues, cueFocusKey, type CueEdits, type CueSources, type worshipCueFocus, type worshipCues } from "@/lib/worship-cue";
 import type { WorshipPreviewParams } from "@/lib/worship-workspaces";
+import { cueRunPoints } from "@/lib/worship-cue-points";
 import css from "./cue.module.css";
 
 type Focus = ReturnType<typeof worshipCueFocus>;
@@ -49,7 +50,7 @@ function NoticeList({ rows, other=false }: {rows: CueSources["ads"]; other?: boo
   </details>;
 }
 
-export function CueTimeline({ data, cues, focus, preview, canEditPrayer, draft, selectedCue }: {
+export function CueTimeline({ data, cues, focus, preview, canEditPrayer, draft, selectedCue, showPoints = true }: {
   data: CueSources;
   cues: ReturnType<typeof worshipCues>;
   focus: Focus;
@@ -57,9 +58,11 @@ export function CueTimeline({ data, cues, focus, preview, canEditPrayer, draft, 
   canEditPrayer?: boolean;
   draft?: boolean;
   selectedCue?: string;
+  showPoints?: boolean;
 }) {
   const { day, current, team } = data;
   const { t, locale } = useLanguage();
+  const points = showPoints ? cueRunPoints(cues, focus) : null;
   const clock = (value?: string) => formatClockTime(value, locale, "cue");
   return <>
     <div className={css.columns} aria-hidden>
@@ -93,6 +96,15 @@ export function CueTimeline({ data, cues, focus, preview, canEditPrayer, draft, 
           {(cue.noteText || cue.note) && <details className={css.note}><summary>{t("uiCueNote")}<ChevronDown size={15} aria-hidden /></summary><p>
             {cue.noteText ?? (cue.note && t(cue.note).replace("{timer}",clock(cue.lines?.[0])).replace("{stage}",clock(cue.lines?.[1])))}
           </p></details>}
+          {points?.get(cue.id)?.map(point => {
+            const Icon = point.tone === "check" ? CircleAlert : point.tone === "standby" ? Clock3 : Play;
+            return <div className={css.point} key={point.label} data-point={point.tone} data-related={point.related || undefined}>
+              <strong><Icon size={15} aria-hidden />{t(point.label)}</strong>
+              <span className={css.pointAction}>{point.time && <time dateTime={point.time}>{clock(point.time)} </time>}
+                {t(point.text).replace("{mic}", () => point.mic ?? "")}</span>
+              <span className={css.pointTeams}>{t(point.teams)}</span>
+            </div>;
+          })}
           <AudioCues items={cue.audio} />
           <NoticeList rows={cue.notices} />
         </li>;

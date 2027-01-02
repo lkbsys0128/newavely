@@ -29,6 +29,7 @@ export function CueSheet({ initial, preview, canEditPrayer, myNames = [] }: {ini
   const [data,setData] = useState(initial);
   const [failed,setFailed] = useState(false);
   const [focusValue,setFocusValue] = useState<string>();
+  const [showPoints, setShowPoints] = useState(true);
   const [selectedCue,setSelectedCue] = useState<string>();
   const [editing,setEditing] = useState<"order" | "view" | false>(false);
   const [dirty,setDirty] = useState(false);
@@ -150,8 +151,14 @@ export function CueSheet({ initial, preview, canEditPrayer, myNames = [] }: {ini
       <button type="button" aria-label={t("uiCuePrev")} disabled={currentCueIndex<=0} onClick={()=>selectCue(currentCueIndex-1)}><ChevronLeft size={18} aria-hidden /></button>
       <button type="button" aria-label={t("uiCueNext")} disabled={currentCueIndex>=cues.length-1} onClick={()=>selectCue(currentCueIndex+1)}><ChevronRight size={18} aria-hidden /></button>
     </div>}
-    <p className={css.legend}><Mic aria-hidden size={15}/>{t("cueMicRoles")}</p>
-    <CueTimeline data={data} cues={cues} focus={focus} preview={preview} canEditPrayer={canEditPrayer} selectedCue={selectedCue} />
+    <div className={css.legend}>
+      <span><Mic aria-hidden size={15}/>{t("cueMicRoles")}</span>
+      <label className={board.opening}>
+        <input type="checkbox" role="switch" checked={showPoints} onChange={event => setShowPoints(event.target.checked)} />
+        {t("cueRunPoints")}
+      </label>
+    </div>
+    <CueTimeline showPoints={showPoints} data={data} cues={cues} focus={focus} preview={preview} canEditPrayer={canEditPrayer} selectedCue={selectedCue} />
     </>}
   </section>;
 }
