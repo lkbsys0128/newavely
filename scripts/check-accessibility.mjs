@@ -372,6 +372,18 @@ async function checkLargeTextLayout(browser) {
         if (rows.length !== 5 || rows[0] !== rows[1] || rows[2] !== rows[3]) {
           throw new Error("Expected paired mobile filters and a participation filter");
         }
+        await elements.fill("no-matching-member");
+        const empty = page.locator("#member-list [role=status]");
+        await empty.waitFor({ state: "visible" });
+        const fits = await empty.evaluate(el => {
+          const bounds = el.getBoundingClientRect();
+          return bounds.left >= 0 && bounds.right <= document.documentElement.clientWidth + 1 &&
+            el.scrollWidth <= el.clientWidth + 1 && Array.from(el.children).every(child =>
+              child.scrollWidth <= child.clientWidth + 1 && child.scrollHeight <= child.clientHeight + 1);
+        });
+        if (!fits) throw new Error("Empty member search message is clipped");
+        await elements.fill("");
+        await page.locator("#member-list tbody tr").first().waitFor({ state: "visible" });
         await selects.last().selectOption("away");
         const selected = await selects.last().boundingBox();
         if (!selected || selected.width < 180 || selected.x + selected.width > width) {

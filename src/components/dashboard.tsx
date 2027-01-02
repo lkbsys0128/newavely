@@ -1389,19 +1389,25 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
               (locale === "ko" ? "계정" : otherAccounts === 1 ? " account" : " accounts")}
           </span></h2>
         </div>
-        <div className="table-wrap">
-          <table className="member-list-table">
-            <thead>
-              <tr>
-                <th>{t("uiName")}</th>
-                <th className="member-directory-group">{t("uiGroup")}</th>
-                {!isSoonjang ? <th>{t("uiRole")}</th> : null}
-                {!isSoonjang ? <th>{t("uiStatus")}</th> : null}
-                {!isSoonjang ? <th>{t("uiAccount")}</th> : null}
-                {!isSoonjang ? <th className="member-directory-contact">{t("uiPhone")}</th> : null}
-                <th>{t("uiDetails")}</th>
-              </tr>
-            </thead>
+        {filteredMembers.length === 0 ? (
+          <div className="empty-table-state" role="status" lang={locale}>
+            <strong>{t("uiNoMatch")}</strong>
+            <span>{t("uiBroaden")}</span>
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table className="member-list-table">
+              <thead>
+                <tr>
+                  <th>{t("uiName")}</th>
+                  <th className="member-directory-group">{t("uiGroup")}</th>
+                  {!isSoonjang ? <th>{t("uiRole")}</th> : null}
+                  {!isSoonjang ? <th>{t("uiStatus")}</th> : null}
+                  {!isSoonjang ? <th>{t("uiAccount")}</th> : null}
+                  {!isSoonjang ? <th className="member-directory-contact">{t("uiPhone")}</th> : null}
+                  <th>{t("uiDetails")}</th>
+                </tr>
+              </thead>
               <tbody>
                 {filteredMembers.map((member) => (
                   <tr
@@ -1455,19 +1461,10 @@ export function MembersManager({ user, members, groups, attendanceEvents = [] }:
                     </td>
                   </tr>
                 ))}
-                {filteredMembers.length === 0 ? (
-                  <tr>
-                    <td colSpan={isSoonjang ? 3 : 7}>
-                      <div className="empty-table-state">
-                        <strong>{t("uiNoMatch")}</strong>
-                        <span>{t("uiBroaden")}</span>
-                      </div>
-                    </td>
-                  </tr>
-                ) : null}
               </tbody>
             </table>
           </div>
+        )}
         </section>
 
         {selectedMember && (
