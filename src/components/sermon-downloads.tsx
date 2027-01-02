@@ -13,7 +13,7 @@ import styles from "./sermon-workflow.module.css";
 
 const labels = { manuscript: "pdfManuscript", group: "pdfGroup" } as const;
 
-function DownloadButton({ file }: { file: SermonPdfRow }) {
+export function DownloadButton({ file }: { file: SermonPdfRow }) {
   const { t } = useLanguage();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -74,7 +74,9 @@ export function SermonDownloads({ files, kinds, failed, day }: {
   </div>;
 }
 
-export function AttachOriginals({ sermon, disabled }: { sermon: Sermon; disabled: boolean }) {
+export function AttachOriginals({ sermon, disabled, onStored }: {
+  sermon: Sermon; disabled: boolean; onStored: (kind: PdfMode) => void;
+}) {
   const { t } = useLanguage();
   const [stored, setStored] = useState<PdfMode[]>();
   const [busy, setBusy] = useState(false);
@@ -90,7 +92,7 @@ export function AttachOriginals({ sermon, disabled }: { sermon: Sermon; disabled
         return;
       }
       if (!window.confirm(t("pdfConfirmShare"))) return;
-      await archiveOriginals(sermon, { [kind]: file });
+      await archiveOriginals(sermon, { [kind]: file }, onStored);
       setStored(old => [...(old ?? []), kind]);
       setMessage("pdfOriginalSaved");
     } catch { setMessage("pdfOriginalError"); }

@@ -1,14 +1,19 @@
 "use client";
 
 import { MemberNames } from "@/components/member-name";
-import { BookOpen, ChevronRight, CircleCheck, PencilLine, Search } from "lucide-react";
+import { BookOpen, CircleCheck, FileText, Pencil, PencilLine, Search } from "lucide-react";
 import type { SermonSummary } from "@/app/sermons/actions";
 import { useLanguage } from "./language-provider";
+import type { PdfMode } from "@/lib/sermon-pdf";
+import { DownloadButton } from "./sermon-downloads";
 import { WaveLine } from "./wave-line";
 import styles from "./sermon-workflow.module.css";
 
-export function SermonLibrary({ list, query, onQuery, onOpen, pending, selectedId, loadError }: {
-  list: SermonSummary[];
+export type LibrarySermon = SermonSummary & { originals?: PdfMode[] };
+
+export function SermonLibrary({ list, query, onQuery, onOpen, pending, selectedId, loadError, pdfLoadError }: {
+  list: LibrarySermon[];
+  pdfLoadError?: boolean;
   query: string;
   onQuery: (query: string) => void;
   onOpen: (id: string) => void;
@@ -32,8 +37,29 @@ export function SermonLibrary({ list, query, onQuery, onOpen, pending, selectedI
       <Icon size={14} aria-hidden />{t(ready ? "sermonReady" : "sermonDraft")}
     </span>;
   }
-  function openProps(item: SermonSummary) {
-    return { disabled: pending, "aria-current": selectedId === item.id, onClick: () => onOpen(item.id) };
+  function edit(item: SermonSummary) {
+    return <button type="button" className={styles.editSermon} disabled={pending}
+      aria-label={[t("edit"), item.title, item.date].join(" · ")} onClick={() => onOpen(item.id)}>
+      <Pencil size={15} aria-hidden />{t("edit")}
+    </button>;
+  }
+  function downloads(item: LibrarySermon) {
+    if (item.state !== "ready" || !item.originals) return null;
+    if (!item.originals.length) return <span className={styles.noOriginals}>
+      <FileText size={15} aria-hidden />{t("pdfNotAttached")}
+    </span>;
+    return <div className={styles.libraryFiles} role="group" aria-label={item.title + " · " + t("pdfOriginals")}>
+      {(["manuscript", "group"] as const).map(kind => item.originals?.includes(kind) &&
+        <DownloadButton key={item.id + "/" + item.version + "/" + kind} file={{
+          id: item.id, version: item.version, day: item.date, title: item.title, preacher: item.preacher, kind,
+        }} />)}
+    </div>;
+  }
+  function credit(item: SermonSummary) {
+    return <span className={styles.meta}>
+      <span className={styles.byline}><MemberNames names={item.preacher} freeText inline /></span>
+      {status(item)}
+    </span>;
   }
   return <section className={styles.library} aria-label={t("sermonRecent")} aria-busy={pending}>
     {list.length > 0 && <label className={styles.search}>
@@ -41,30 +67,30 @@ export function SermonLibrary({ list, query, onQuery, onOpen, pending, selectedI
       <input type="search" aria-label={t("sermonSearch")} placeholder={locale === "en" ? "Date, title or preacher" : t("sermonSearch")}
         value={query} onChange={event => onQuery(event.target.value)} />
     </label>}
-    {featured && <button type="button" className={styles.featured} {...openProps(featured)}>
+    {pdfLoadError && <p role="alert">{t("pdfListFailed")}</p>}
+    {featured && <article className={styles.featured} aria-current={selectedId === featured.id}>
       <WaveLine />
-      <span className={styles.featuredMeta}>
+      <div className={styles.featuredMeta}>
         <time dateTime={featured.date}><BookOpen size={18} aria-hidden />{date.format(new Date(featured.date))}</time>
-        {status(featured)}
-      </span>
+        {edit(featured)}
+      </div>
       <strong>{featured.title}</strong>
-      <span className={styles.byline}><MemberNames names={featured.preacher} freeText inline /></span>
-      <ChevronRight className={styles.arrow} size={19} aria-hidden />
-    </button>}
+      {credit(featured)}
+      {downloads(featured)}
+    </article>}
     {rows.length > 0 && <div>
       <h2 className={styles.archiveTitle}>{t(term ? "sermonResults" : "sermonEarlier")}</h2>
       <ul className={styles.libraryList}>
-        {rows.map(item => <li key={item.id}>
-          <button type="button" className={styles.entry} {...openProps(item)}>
-            <time dateTime={item.date} aria-label={date.format(new Date(item.date))}>
-              {item.date.slice(5).replace("-", ".")}<small>{item.date.slice(0, 4)}</small>
-            </time>
-            <span className={styles.details}>
-              <strong>{item.title}</strong>
-              <span className={styles.meta}><span className={styles.byline}><MemberNames names={item.preacher} freeText inline /></span>{status(item)}</span>
-            </span>
-            <ChevronRight className={styles.arrow} size={17} aria-hidden />
-          </button>
+        {rows.map(item => <li key={item.id} className={styles.entry} aria-current={selectedId === item.id}>
+          <time dateTime={item.date} aria-label={date.format(new Date(item.date))}>
+            {item.date.slice(5).replace("-", ".")}<small>{item.date.slice(0, 4)}</small>
+          </time>
+          <div className={styles.details}>
+            <strong>{item.title}</strong>
+            {credit(item)}
+          </div>
+          {edit(item)}
+          {downloads(item)}
         </li>)}
       </ul>
     </div>}

@@ -31,8 +31,20 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       files={rows.filter(file => kinds.includes(file.kind))} failed={!!error} /></main>;
   }
   const [result, requested] = await Promise.all([listSermons(), day ? getSermonForWorshipDate(day) : null]);
+  // Read only availability for the visible library, with the same grants as team downloads.
+  const readyIds = result.sermons.filter(item => item.state === "ready").map(item => item.id);
+  const pdfs = readyIds.length
+    ? await supabase.rpc("list_sermon_pdfs").select("id,version,kind").in("id", readyIds)
+    : { data: [], error: null };
+  const files = (pdfs.data ?? []) as Pick<SermonPdfRow, "id" | "version" | "kind">[];
+  const library = result.sermons.map(item => ({
+    ...item,
+    originals: item.state === "ready" && !pdfs.error
+      ? files.filter(file => file.id === item.id && file.version === item.version).map(file => file.kind)
+      : undefined,
+  }));
   return <main className="main-content">
-    <SermonManager key={day} initial={result.sermons} worshipDate={day} initialSermon={requested?.sermon}
+    <SermonManager key={day} initial={library} pdfLoadError={!!pdfs.error} worshipDate={day} initialSermon={requested?.sermon}
       loadError={result.error || Boolean(requested?.error)} today={seattleDate()} />
   </main>;
 }
