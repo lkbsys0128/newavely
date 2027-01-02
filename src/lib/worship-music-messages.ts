@@ -1,5 +1,10 @@
 export const worshipMusicKo = {
   praiseLink: "성도용 YouTube 링크",
+  praiseAutoReference: "확정하면 이 참고 영상을 성도에게 공개해요.",
+  praiseAutoSearch: "참고 영상이 없으면 곡명으로 검색해요.",
+  praiseAutoHint: "자동 모드에서 YouTube 영상은 성도에게 공개돼요.",
+  praiseConfirmHint: "확정하면 성도에게 곡 목록이 공개돼요. 자동 모드에서는 YouTube 참고 영상을 공유하고, 없으면 곡명으로 검색해요.",
+  praiseCheckVideo: "영상 확인",
   praiseTitle: "찬양 플레이리스트",
   praiseLogin: "교적이 연결된 계정으로 로그인하면 주일별 찬양을 볼 수 있어요.",
   praiseScope: "공개된 주일별 찬양 목록 열람",
@@ -175,6 +180,11 @@ export const worshipMusicKo = {
 
 export const worshipMusicEn: Record<keyof typeof worshipMusicKo, string> = {
   praiseLink: "YouTube link for members",
+  praiseAutoReference: "Confirming shares this reference video with members.",
+  praiseAutoSearch: "Without a reference video, members search by title.",
+  praiseAutoHint: "Automatic shares YouTube videos with members.",
+  praiseConfirmHint: "Confirming shares the setlist with members. Automatic uses the YouTube reference video or searches by title.",
+  praiseCheckVideo: "Check video",
   praiseTitle: "Worship playlists",
   praiseLogin: "Sign in with your linked member account to see Sunday playlists.",
   praiseScope: "View shared Sunday playlists",
