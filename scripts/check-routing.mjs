@@ -1032,6 +1032,33 @@ async function checkRotation(page) {
           await reachable(save, size);
           assert.equal(await field.inputValue(), "Rotation draft");
         }
+        if (view === "new-family") {
+          const status = content.locator('select[name="status"]');
+          const group = content.locator('select[name="expectedGroup"]');
+          await status.selectOption("contacted");
+          const [picked] = await group.selectOption({ index: 1 });
+          const writes = [];
+          const track = request => { if (request.method() === "POST") writes.push(request.method()); };
+          page.on("request", track);
+          try {
+            await page.context().setOffline(true);
+            await save.click();
+            await content.getByRole("alert").filter({ hasText: /연결이 끊겼습니다|offline/i }).waitFor();
+          } finally {
+            await page.context().setOffline(false);
+            page.off("request", track);
+          }
+          assert.deepEqual(writes, [], "Offline saves must not send a request");
+          const prompts = [];
+          page.once("dialog", prompt => { prompts.push(prompt.type()); return prompt.dismiss(); });
+          await close.click();
+          assert.deepEqual(prompts, ["confirm"]);
+          assert.ok(await content.isVisible());
+          assert.equal(await field.inputValue(), "Rotation draft");
+          assert.equal(await status.inputValue(), "contacted");
+          assert.equal(await group.inputValue(), picked);
+          page.once("dialog", prompt => prompt.accept());
+        }
       }
       await close.click();
       await content.waitFor({ state: "hidden" });
