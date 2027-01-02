@@ -1772,7 +1772,7 @@ async function checkCompactEnglish(page) {
   // Restore the seasonal fixture for setlist controls above the waterfront.
   await page.clock.setFixedTime(new Date("2026-12-31T12:00:00Z"));
   await visit(page, "/worship/preview?team=music&view=team", "#worship-music-heading");
-  await page.getByRole("heading", { name: "Worship team prep", exact: true }).waitFor();
+  assert.equal((await page.locator("main [data-help-row] h1:visible").first().textContent()).trim(), "Worship team prep");
   await page.getByRole("button", { name: /Edit confirmed setlist/ }).click();
   await page.locator(".christmas-foreground").waitFor();
   await checkLabel(page.getByRole("combobox", { name: "Song of Response", exact: true }));
@@ -1823,9 +1823,9 @@ async function checkCompactHome(page) {
 async function checkWorshipMaterialDownloads(page, mobile) {
   const response = await page.goto(base + "/worship/preview?ready=1&team=service&first=1");
   assert.equal(response.status(), 200);
-  await page.getByRole("heading", { name: mobile ? "예배운영팀 준비" : "Service team prep", exact: true }).waitFor();
   const hub = page.locator("#worship-material-files");
   await hub.waitFor();
+  assert.equal((await page.locator("main [data-help-row] h1:visible").first().textContent()).trim(), mobile ? "예배운영팀 준비" : "Service team prep");
   const headings = await hub.locator("h3").allTextContents();
   assert.deepEqual(headings, mobile
     ? ["설교 자료", "찬양 텍스트", "광고 슬라이드", "광고 영상"]
