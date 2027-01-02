@@ -814,7 +814,7 @@ const calendarEventTypeLabels: Record<CalendarEvent["eventType"], MessageKey> = 
 
 function useCalendarSelection(today: string) {
   const params = useSearchParams();
-  const dates = params.getAll("date");
+  const dates = params?.getAll("date") ?? [];
   const linkedDate = dates.length === 1 && validBulletinDate(dates[0]) ? dates[0] : today;
   // Move keyboard focus immediately. On Back/Forward the new URL takes precedence.
   const [pending, setPending] = useState<{ source: typeof params; date: string }>();
