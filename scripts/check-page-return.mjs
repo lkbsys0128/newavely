@@ -137,6 +137,24 @@ async function checkCalendarReturn(page, paint) {
   await page.locator("#calendar-list header").getByRole("button", { name: /^(오늘|Today)$/ }).tap();
   await page.waitForURL(calendar + "&date=2026-12-20#calendar-list");
 
+  // A date in the list opens its own agenda, independently of the selected day.
+  const dateLink = '#calendar-list a[href="/calendar?date=2026-12-27#calendar-selected-date"]';
+  const origin = await page.evaluate(() => performance.timeOrigin);
+  await page.locator(dateLink).press("Enter");
+  await agenda("2026-12-27").waitFor();
+  await page.locator("#calendar-selected-date:focus").waitFor();
+  assert.equal(page.url(), day("2026-12-27"));
+  assert.equal(await selected.innerText(), "27");
+  assert.equal(await page.evaluate(() => performance.timeOrigin), origin);
+  await page.goBack();
+  await page.locator(dateLink + ":focus").waitFor();
+  assert.equal(page.url(), calendar + "&date=2026-12-20#calendar-list");
+  await page.goForward();
+  await agenda("2026-12-27").waitFor();
+  await page.locator("#calendar-selected-date:focus").waitFor();
+  await page.goBack();
+  await page.locator(dateLink + ":focus").waitFor();
+
   await page.locator(".page-view-tabs:visible button").first().tap();
   await agenda("2026-12-20").waitFor();
   await page.locator("#calendar-month button[data-tab-swipe]").first().tap();
