@@ -34,11 +34,11 @@ export function changeSongTitle(row: SongRow, title: string): SongRow {
   return { ...row, song, intent: explicit ? "artist" : "suggest" };
 }
 
-// Resolve against the current title at render and save time. A delayed response
+// In automatic mode show archive choices without changing the link. A delayed response
 // cannot write to a removed row, replace a manual choice or use an older title.
 export function resolveArtists(row: SongRow, index?: ArtistIndex) {
   const choices = index?.get(songKey(row.song.title)) ?? [];
-  const suggestion = (row.intent === "suggest" || row.intent === "artist") && choices.length === 1
+  const suggestion = row.intent === "artist" && choices.length === 1
     ? choices[0] : undefined;
   const song = suggestion ? { ...row.song, listen: { artist: suggestion.artist } } : row.song;
   return { ...row, song, choices, suggestion };

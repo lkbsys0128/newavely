@@ -388,16 +388,18 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
               <summary>{t("worshipMusicDetails")}</summary>
               <div className={css.fields}>
                 {detailFields.map(field => <label key={field}>{t(fields[field][1])}
-                  <input type={field.endsWith("Url") ? "url" : "text"} value={song[field]} maxLength={fields[field][0]}
+                  <input aria-describedby={field === "referenceUrl" && !song.listen ? "reference-note-" + id : undefined}
+                    type={field.endsWith("Url") ? "url" : "text"} value={song[field]} maxLength={fields[field][0]}
                     onChange={event => update(id, field, event.target.value)} />
                 </label>)}
               </div>
+              {!song.listen && <small id={"reference-note-" + id}>{t("praiseAutoHint")}</small>}
             </details>
             {index < rows.length - 1 && <button type="button" role="switch" aria-checked={!!song.segue}
               aria-label={t("worshipSeguePair").replace("{from}", String(index + 1)).replace("{to}", String(index + 2))}
               className={css.segueSwitch} onClick={() => {
                 setRows(current => current.map(row => row.id === id ? {
-                  id, song: row.song.segue ? withoutSegue(row.song) : { ...row.song, segue: true },
+                  ...row, song: row.song.segue ? withoutSegue(row.song) : { ...row.song, segue: true },
                 } : row));
                 onChange(true, true);
               }}>
@@ -412,9 +414,7 @@ export function WorshipMusicEditor({ initial, previous, preview, onChange, onSav
           setMemo(event.target.value); onChange(true, true);
         }} /></label>
         <CopySetlist day={plan.day} songs={rows.map(row => row.song)} memo={memo} disabled={pending} />
-        <p className={css.feedback}>{locale === "ko"
-          ? "확정하면 곡명과 선택한 YouTube 링크가 성도에게 공개돼요. 초안은 공개되지 않아요."
-          : "Confirming shares song titles and YouTube links with members. Drafts stay private."}</p>
+        <p className={css.feedback}>{t("praiseConfirmHint")}</p>
         <div className={css.actions}>
           <button type="button" className={`secondary-button ${css.textButton}`} onClick={() => {
             if (JSON.stringify(rows.map(row => row.song)) === JSON.stringify(plan.songs) && memo === plan.memo

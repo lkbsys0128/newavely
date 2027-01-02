@@ -5,7 +5,7 @@ import { useLanguage } from "@/components/language-provider";
 import type { ArtistVersion, ArtistIntent } from "@/lib/worship-artist-choices";
 import type { WorshipSong } from "@/lib/worship-music";
 import { worshipSongTitle } from "@/lib/worship-music";
-import { songSearch, videoUrl, youtubeId } from "@/lib/praise-playlist";
+import { referenceVideoId, songSearch, videoUrl } from "@/lib/praise-playlist";
 import css from "./praise.module.css";
 
 export function TrackLink({ song, choices, suggestion, onChange }: {
@@ -19,7 +19,8 @@ export function TrackLink({ song, choices, suggestion, onChange }: {
   const mode = !choice ? "auto" : "videoId" in choice ? "video" : choice.artist || editingArtist ? "artist" : "title";
   const artist = choice && "artist" in choice ? choice.artist : "";
   const video = choice && "videoId" in choice ? choice.videoId : "";
-  const ref = youtubeId(song.referenceUrl, "video");
+  const ref = referenceVideoId(song.referenceUrl);
+  const shownVideo = mode === "auto" ? ref : video;
   const name = worshipSongTitle(song.title).trim();
   return <div className={css.choice}>
     <label>{t("praiseLink")}
@@ -49,11 +50,11 @@ export function TrackLink({ song, choices, suggestion, onChange }: {
       <input required maxLength={80} pattern=".*\S.*" value={artist}
         onChange={e => { setEditingArtist(true); onChange({artist: e.target.value}, "manual"); }} />
     </label>}
-    {mode === "auto" && <small>{ko ? "지난 공개 영상이 없으면 곡명으로 검색해요." : "Uses a previously shared video or searches by title."}</small>}
-    {name && mode !== "auto" && (mode !== "artist" || artist.trim()) && <a href={videoUrl(video) || songSearch(name,artist)} target="_blank" rel="noopener noreferrer">
-      {video ? (ko ? "지정 영상 확인" : "Check video") : [name,artist.trim(),"찬양"].filter(Boolean).join(" ")} ↗
+    {mode === "auto" && <small role="status">{t(ref ? "praiseAutoReference" : "praiseAutoSearch")}</small>}
+    {name && (mode !== "auto" || ref) && (mode !== "artist" || artist.trim()) && <a href={videoUrl(shownVideo) || songSearch(name,artist)} target="_blank" rel="noopener noreferrer">
+      {shownVideo ? t("praiseCheckVideo") : [name,artist.trim(),"찬양"].filter(Boolean).join(" ")} ↗
     </a>}
-    {ref && ref !== video && <button type="button" onClick={() => { setEditingArtist(false); onChange({videoId:ref}, "fixed"); }}>
+    {ref && ref !== shownVideo && <button type="button" onClick={() => { setEditingArtist(false); onChange({videoId:ref}, "fixed"); }}>
       {ko ? "참고 영상을 성도용으로 지정" : "Use reference video for members"}
     </button>}
   </div>;

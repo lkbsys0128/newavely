@@ -1,6 +1,6 @@
 import type { Bulletin } from "./bulletin";
 import { bulletinSongs } from "./bulletin-week";
-import { worshipSongTitle } from "./worship-music";
+import { worshipSongTitle, type WorshipSong } from "./worship-music";
 
 export type PraiseTrack = { title: string; videoId: string; artist?: string };
 export type PraisePlaylist = {
@@ -27,6 +27,26 @@ export function youtubeId(input: string, kind: "video" | "list") {
       : url.pathname.match(/^\/(?:shorts|embed|live)\/([\w-]+)\/?$/)?.[1];
     return id && /^[\w-]{11}$/.test(id) ? id : "";
   } catch { return ""; }
+}
+
+// Mirror app_private.praise_link_choice. Use the raw path and a single v
+// parameter so URL normalization cannot turn an ambiguous reference into a share.
+export function referenceVideoId(input: string) {
+  const url = input.trim();
+  if (url.length > 2000 || /[\s\\\p{Cc}]/u.test(url)) return "";
+  const match = /^https:\/\/([A-Za-z0-9.-]+)(\/[^?#]*)(?:\?([^#]*))?(?:#.*)?$/.exec(url);
+  if (!match) return "";
+  const [, host, path, query = ""] = match;
+  if (host.toLowerCase() === "youtu.be") return /^\/([\w-]{11})\/?$/.exec(path)?.[1] ?? "";
+  if (!/^(?:(?:www|m|music)\.)?youtube\.com$/i.test(host)) return "";
+  if (path !== "/watch") return /^\/(?:shorts|embed|live)\/([\w-]{11})\/?$/.exec(path)?.[1] ?? "";
+  const videos = query.split("&").filter(param => param.startsWith("v="));
+  return videos.length === 1 && /^v=[\w-]{11}$/.test(videos[0]) ? videos[0].slice(2) : "";
+}
+
+export function memberVideoId(song: WorshipSong) {
+  if (song.listen) return "videoId" in song.listen ? song.listen.videoId : "";
+  return referenceVideoId(song.referenceUrl);
 }
 
 export const videoUrl = (id: string) => id ? "https://www.youtube.com/watch?v=" + encodeURIComponent(id) : "";

@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useLanguage } from "@/components/language-provider";
 import { worshipSongTitle, type WorshipMusicPlan } from "@/lib/worship-music";
-import { listUrl, previousVideo, videoUrl, youtubeId } from "@/lib/praise-playlist";
+import { listUrl, memberVideoId, previousVideo, referenceVideoId, videoUrl, youtubeId } from "@/lib/praise-playlist";
 import { loadPraiseEditor, sharePraisePlaylist } from "./actions";
 import css from "./praise.module.css";
 
@@ -27,13 +27,16 @@ export function PraiseShare({ plan, sample }: { plan: WorshipMusicPlan; sample?:
       const data = sample ? { published: plan.ready ? {
         day: plan.day, edition: "sample", version: plan.version, listId: "",
         tracks: plan.songs.map(song => ({ title: song.title,
-          videoId: song.listen && "videoId" in song.listen ? song.listen.videoId : "" })),
+          videoId: memberVideoId(song) })),
       } : null, suggestions: [] } : await loadPraiseEditor(plan.day);
       if (!data) { setError(failed); return; }
       setPublished(data.published);
       setPlaylist(listUrl(data.published?.listId ?? ""));
-      setVideos(plan.songs.map((song,i) => videoUrl(data.published ? previousVideo(song.title,i,data.published,[])
-        : song.listen ? ("videoId" in song.listen ? song.listen.videoId : "") : previousVideo(song.title,i,null,data.suggestions))));
+      setVideos(plan.songs.map((song,i) => {
+        if (data.published) return videoUrl(previousVideo(song.title,i,data.published,[]));
+        const selected = memberVideoId(song);
+        return videoUrl(song.listen || selected ? selected : previousVideo(song.title,i,null,data.suggestions));
+      }));
       setLoaded(true);
     } catch { setError(failed); } finally { setBusy(false); }
   }
@@ -85,7 +88,7 @@ export function PraiseShare({ plan, sample }: { plan: WorshipMusicPlan; sample?:
           {invalidList && <span role="alert">{ko ? "재생목록의 공유 링크를 넣어 주세요." : "Enter a YouTube playlist URL."}</span>}
           {plan.songs.map((song,i) => {
             const artist = song.listen && "artist" in song.listen ? song.listen.artist : "";
-            const ref = youtubeId(song.referenceUrl,"video");
+            const ref = referenceVideoId(song.referenceUrl);
             const id = youtubeId(videos[i],"video");
             return <div key={i}>
               <label>{i+1}. {worshipSongTitle(song.title) !== song.title && !ko ? "After the sermon · " + worshipSongTitle(song.title) : song.title}

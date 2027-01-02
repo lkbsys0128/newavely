@@ -32,7 +32,7 @@ test("suggest links only for the same Sunday, visible single-song rows and exact
   assert.equal(bulletinVideos(day,{...bulletin,published:false}).length,0);
 });
 
-test("178 separates member playlists from music drafts and enforces roles, stale writes, history and removal", {timeout:90000}, async () => {
+test("178–179 separate member playlists from music drafts and enforce roles, stale writes, history and removal", {timeout:90000}, async () => {
   const db = new PGlite();
   const get = async (expr,params=[]) => (await db.query("select "+expr+" as value",params)).rows[0].value;
   const [admin,music,member,pending] = Array.from({length:4},()=>crypto.randomUUID());
@@ -158,6 +158,64 @@ test("178 separates member playlists from music drafts and enforces roles, stale
       [JSON.stringify([{...tracks[0],artist:"ARTIST ONE"}]),day]);
     await login(music);
     assert.deepEqual(await artists(),["Artist One","Second"].map(artist=>({artist,day:weeks[0].day,songKey:"onesong"})));
+
+    // Upgrade in place. No existing Sunday may be published or rewritten by the migration.
+    await db.exec("reset role");
+    const snapshots=()=>get("(select jsonb_agg(p order by sunday) from app_private.praise_playlists p)");
+    const snapshot=await snapshots();
+    const upgrade=read("db/179_praise_reference_default.sql");
+    assert.ok(read("db/schema.sql").split("-- 179_praise_reference_default.sql")[1].trim().startsWith(upgrade.split("end $newavely_once$;")[1].trim()));
+    await db.exec(upgrade);
+    assert.deepEqual(await snapshots(),snapshot);
+    const {referenceVideoId, memberVideoId}=loadTsModule("../src/lib/praise-playlist.ts");
+    const id="abcD_0-1234";
+    const good=["https://youtu.be/"+id+"?si=private","https://www.youtube.com/watch?v="+id+"&t=25",
+      "https://music.youtube.com/watch?list=test&v="+id+"#private","https://m.youtube.com/shorts/"+id,
+      "https://youtube.com/live/"+id+"/","https://youtube.com/embed/"+id+"?start=1"];
+    const bad=["", "https://youtube.com.evil/watch?v="+id,"http://youtu.be/"+id,"https://youtu.be/"+id+"/private",
+      "https://youtube.com/watch?x=v="+id,"https://youtube.com/watch#?v="+id,"https://youtube.com/watch?v="+id+"&v="+id,
+      "https://youtube.com/watch?v="+id+"b","https://youtu.be/short","https://youtube.com/playlist?list="+id,
+      "https://example.org/private","https://youtube.com:5000/watch?v="+id,"https://youtube.com/watch?v=%41bcD_0-1234"];
+    for (const url of [...good,...bad]) {
+      const expected=good.includes(url)?id:"";
+      assert.equal(referenceVideoId(url),expected,url);
+      assert.deepEqual(await get("app_private.praise_link_choice($1)",[JSON.stringify({referenceUrl:url})]),{reference:expected},url);
+    }
+    for (const role of ["anon","authenticated","service_role"]) {
+      assert.equal(await get("has_function_privilege($1,'app_private.praise_link_choice(jsonb)','execute')",[role]),false);
+    }
+    await db.query("update app_private.praise_playlists set tracks=$1 where sunday=$2::date-21",
+      [JSON.stringify([{title:"A",videoId:"Reuse000001"},{title:"E",videoId:"Reuse000002"}]),day]);
+    await login(music);
+    const nextSet=[{...sample,referenceUrl:good[0]},...set.slice(1),{...sample,title:"E",referenceUrl:""}];
+    const ids=[id,"","Video000001","",""];
+    assert.deepEqual(nextSet.map(memberVideoId),ids);
+    await confirm(7,nextSet,false);
+    assert.equal((await view()).selected,null);
+    await confirm(8,nextSet);
+    const fresh=(await view()).selected;
+    assert.deepEqual(fresh.tracks.map(t=>t.videoId),ids);
+    assert.equal(fresh.tracks[1].artist,"밴드 & Co");
+    assert.equal((await versions()).find(v=>v.title==="A").track.videoId,id);
+    await login(member);
+    assert.equal((await view()).selected.tracks[0].videoId,id);
+    assert.doesNotMatch(JSON.stringify(await view()),/private|referenceUrl|scoreUrl|youtu[.]be/);
+    await assert.rejects(share(9,fresh.edition,true,ids),/forbidden/);
+    await login(music);
+    const override=await share(9,fresh.edition,true,["Other000001",...ids.slice(1)]);
+    await assert.rejects(share(9,fresh.edition,true,ids),/changed/);
+    await confirm(9,nextSet,false);
+    assert.equal((await view()).selected.edition,override);
+    await confirm(10,nextSet);
+    assert.equal((await view()).selected.tracks[0].videoId,"Other000001");
+    nextSet[0].referenceUrl="https://youtu.be/Other000002?si=private";
+    await confirm(11,nextSet,false);
+    await confirm(12,nextSet);
+    assert.equal((await view()).selected.tracks[0].videoId,"Other000002");
+    nextSet[0].referenceUrl="";
+    await confirm(13,nextSet);
+    assert.equal((await view()).selected.tracks[0].videoId,"");
+    assert.equal((await view()).selected.listId,"PLabcdefghij");
   } finally { await db.close(); }
 });
 
@@ -246,7 +304,9 @@ test("artist hints require normalized full titles and never overwrite explicit c
   const blank={song:{title:""},id:"new"};
   const first=changeSongTitle(blank,"설교 후 찬양: Ｏne SONG");
   assert.equal(resolveArtists(first).song.listen,undefined);
-  assert.equal(resolveArtists(first,index).song.listen.artist,"Only");
+  assert.equal(resolveArtists(first,index).song.listen,undefined);
+  assert.equal(resolveArtists(first,index).choices[0].artist,"Only");
+  assert.equal(resolveArtists({...first,intent:"artist"},index).song.listen.artist,"Only");
   const next=changeSongTitle(first,"여러 버전");
   assert.equal(resolveArtists(next,index).song.listen,undefined);
   assert.deepEqual(Array.from(resolveArtists(next,index).choices,x=>x.artist),["New","Old"]);
