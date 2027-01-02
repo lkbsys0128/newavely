@@ -20,7 +20,7 @@
   font-weight: var(--font-weight-ui);
 }
 .archive svg { flex: none; }
-.section header h2 { margin: 0; color: var(--ink); font-size: 1.18rem; letter-spacing: -.025em; font-weight: var(--font-weight-ui); }
+.section header :is(h2, h3) { margin: 0; color: var(--ink); font-size: 1.18rem; letter-spacing: -.025em; font-weight: var(--font-weight-ui); }
 .section small, .section p { color: var(--muted); font-size: .875rem; }
 .section p { margin: 16px 0 0; line-height: 1.6; }
 .songs { margin: 8px 0 0; padding: 0; list-style: none; }
@@ -63,4 +63,12 @@
 @media (max-width: 880px) {
   .section header { justify-content: start; gap: 12px; }
   .section button.download { margin-inline-end: 52px; }
+}
+
+.section[data-embedded] header { border: 0; padding-bottom: 0; }
+.section[data-embedded] header h3 { font-size: 1rem; letter-spacing: normal; }
+.section[data-embedded] .songs { margin-top: 10px; }
+.section[data-embedded] .songs > li:last-child { border-bottom: 0; }
+@media (max-width: 880px) {
+  .section[data-embedded] button.download { margin-inline-end: 0; }
 }

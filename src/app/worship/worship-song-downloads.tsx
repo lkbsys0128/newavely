@@ -68,13 +68,15 @@ function LyricOrder({ title, day, index, version, previewSongs }: {
   </>;
 }
 
-export function WorshipSongDownloads({ day, source, previewSongs }: {
+export function WorshipSongDownloads({ day, source, previewSongs, embedded = false }: {
   day: string;
   source: WorshipSongExportList;
   previewSongs?: readonly WorshipSongExport[];
+  embedded?: boolean;
 }) {
   const { locale, t } = useLanguage();
   const heading = useId();
+  const Heading = embedded ? "h3" : "h2";
   const [pending, start] = useTransition();
   const [preparing, startZip] = useTransition();
   const [error, setError] = useState<MessageKey>();
@@ -125,10 +127,10 @@ export function WorshipSongDownloads({ day, source, previewSongs }: {
     });
   }
 
-  return <section id="worship-song-files" className={css.section} aria-labelledby={heading} aria-busy={busy} lang={locale}>
+  return <section id="worship-song-files" className={css.section} data-embedded={embedded || undefined} aria-labelledby={heading} aria-busy={busy} lang={locale}>
     <header>
       <div className={css.heading}>
-        <h2 id={heading}>{t("worshipMusicExports")}</h2>
+        <Heading id={heading}>{t(embedded ? "worshipMaterialLyrics" : "worshipMusicExports")}</Heading>
         {source.version > 0 && <small data-ready={source.ready}>{t(source.ready ? "worshipMusicReady" : "worshipMusicDraft")}</small>}
       </div>
       {indices.length > 0 && <button type="button" className={`secondary-button ${css.archive}`}

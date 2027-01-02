@@ -33,7 +33,7 @@ import { ScriptEditor, ScriptReader } from "./script-editor";
 import { saveAndPublishScript } from "./script-publication";
 import { WorshipMusicEditor } from "./worship-music-editor";
 import { ServiceIllustration } from "./service-illustration";
-import { WorshipSongDownloads } from "./worship-song-downloads";
+import { WorshipMaterialDownloads } from "./worship-material-downloads";
 import type { WorshipMusicPlan } from "@/lib/worship-music";
 import type { WorshipSongExport, WorshipSongExportList } from "@/lib/worship-song-export";
 import css from "./worship.module.css";
@@ -410,7 +410,7 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
   const localEdit = hostPage ? scriptEditor && isCurrent : team ? shownTasks.some(assigned) : task ? assigned(task) : !!week.editableSteps?.length;
   const helpEditable = team === "music" ? canEditSetlist : localEdit || (editor && (!hostPage || isCurrent));
   return <div className={`${css.board} ${dashboard ? css.dashboard : ""}`} lang={locale}
-    data-team={team} data-with-songs={service && songExports ? true : undefined}
+    data-team={team} data-with-songs={service && songExports ? true : undefined} data-with-materials={service ? true : undefined}
     data-help-mode={dashboard && week.canManageOpening && day >= current ? "manage" : helpEditable ? "edit" : undefined}
     aria-busy={busy} data-pwa-blocked={musicDirty || prayerDirty || (editingStep && !!open)} data-editor-active={editingStep && open ? "true" : undefined}>
     <header>
@@ -450,8 +450,8 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
           <GalleryHorizontalEnd size={18} aria-hidden />{t("slideHead")}
         </Link>}
         {!teamMasthead && teamPicker}
-        {service && !!songExports?.songs.length && <a href="#worship-song-files">
-          <Music2 size={17} aria-hidden />{t("worshipMusicExports")}
+        {service && <a href="#worship-material-files">
+          <CloudDownload size={17} aria-hidden />{t("worshipMaterialDownloads")}
         </a>}
         {showPrayer && service && <PrayerPrepLink day={day} preview={previewParams} name={t("cuePrayer")} onNavigate={beforeNavigate} />}
         {!editor && <small className={canEditSetlist ? css.setlistAccess : undefined}>
@@ -498,6 +498,9 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
       {error && (!open || (hostPage && !scriptEditor)) && <p role="alert">{t(error)}</p>}
     </header>
 
+    {service && <WorshipMaterialDownloads week={week} songExports={songExports}
+      previewSongs={preview ? previewSongs : undefined} studioHref={studioHref} adsHref={adsPage}
+      preview={!!preview} beforeNavigate={beforeNavigate} />}
     {dashboard && <WorshipOverview week={week} current={current} hrefFor={hrefFor} taskHrefFor={taskHrefFor}
       canOpenAds={!!adsPage && (day >= current || materials?.managedAds)} beforeNavigate={beforeNavigate} />}
     {dashboard && week.canManageOpening && day >= current && (preview || roster !== undefined) &&
@@ -676,8 +679,6 @@ export function WorshipBoard({ initial, current, roster, prayer, team, task, mus
       })}
     </section>}
 
-    {team === "service" && songExports && <WorshipSongDownloads key={`${day}:${songExports.version}`} day={day} source={songExports}
-      previewSongs={preview ? previewSongs : undefined} />}
     {dashboard && <details className={css.prepSources}>
       <summary>{t("wwPrepSources")}</summary>
       {sources}
