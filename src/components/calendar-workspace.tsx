@@ -4,7 +4,7 @@ import { PageShare } from "@/components/prayer-share";
 
 import Link from "next/link";
 import { ArrowDownRight, ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
-import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import type { Locale, MessageKey } from "@/lib/i18n";
 import type { CalendarEvent } from "@/lib/types";
 import { useLanguage } from "./language-provider";
@@ -47,6 +47,27 @@ export function calendarDateKey(date: Date) {
 
 function formatDate(dateKey: string, locale: Locale, options: Intl.DateTimeFormatOptions) {
   return new Intl.DateTimeFormat(locale, options).format(calendarDate(dateKey));
+}
+
+function calendarDayPath(dateKey: string) {
+  return `/calendar?date=${encodeURIComponent(dateKey)}#calendar-selected-date`;
+}
+
+function openAgendaDay(event: MouseEvent<HTMLAnchorElement>, dateKey: string) {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  // Keep this list entry for Back. Only in-place navigation retains the current page's parameters.
+  const url = new URL(window.location.href);
+  url.searchParams.set("date", dateKey);
+  url.hash = "calendar-selected-date";
+  try {
+    history.replaceState({ ...history.state, calendarListDate: dateKey }, "");
+    history.pushState({ calendarAgendaDate: dateKey }, "", url);
+  } catch {
+    // Leave the ordinary date link usable if the browser limits history writes.
+    return;
+  }
+  event.preventDefault();
+  window.dispatchEvent(new Event("hashchange"));
 }
 
 export function CalendarMonthHeading({ month, onMove, onToday }: {
@@ -169,9 +190,9 @@ function CalendarEvents({ items, renderActions }: { items: CalendarEventItem[]; 
         </details> : <div className={styles.eventHeading}>{marker}<EventCopy item={item} /></div>}
         <div style={{display:"flex",alignItems:"flex-start",gap:4}}>
           {item.type !== "birthday" && !item.isPlanned && <div className={styles.eventActions}><PageShare title={item.title}
-            description={item.bulletin ? undefined : t("shareTeamText")}
+            description={item.bulletin ? undefined : [t("shareTeamText"), t("shareInternalLink")].join(" ")}
             text={[item.title,item.dateKey,item.time].filter(Boolean).join("\n")}
-            buildLink={item.bulletin ? origin=>new URL("/bulletin",origin).href : undefined} /></div>}
+            buildLink={origin => new URL(item.bulletin ? "/bulletin" : calendarDayPath(item.dateKey), origin).href} /></div>}
           {renderActions(item)}
         </div>
       </li>;
@@ -194,6 +215,9 @@ export function CalendarDayAgenda({ dateKey, items, nextDate, onSelect, renderAc
     if (moveFocus.current) {
       heading.current?.focus();
       moveFocus.current = false;
+    } else if (history.state?.calendarAgendaDate === dateKey && !history.state.newavelyView) {
+      heading.current?.focus({ preventScroll: true });
+      heading.current?.scrollIntoView({ block: "start", behavior: "instant" });
     }
   }, [dateKey]);
 
@@ -230,6 +254,13 @@ export function CalendarMonthAgenda({ events, renderActions }: {
   const counts = { worship: 0, custom: 0, birthday: 0 };
   for (const items of events.values()) for (const item of items) counts[item.type] += 1;
 
+  useLayoutEffect(() => {
+    const date = history.state?.calendarListDate;
+    if (date && events.has(date)) {
+      document.getElementById("calendar-agenda-" + date)?.querySelector("a")?.focus({ preventScroll: true });
+    }
+  }, [events]);
+
   return <div>
     <ul className={styles.monthCounts} aria-label={t("calendarMonthSummary")}>
       {(Object.keys(counts) as Array<keyof typeof counts>).map((kind) => <li key={kind}>
@@ -241,10 +272,13 @@ export function CalendarMonthAgenda({ events, renderActions }: {
       const date = calendarDate(dateKey);
       return <section className={styles.agendaDay} key={dateKey} aria-labelledby={"calendar-agenda-" + dateKey}>
         <h3 id={"calendar-agenda-" + dateKey}>
-          <time aria-label={fullDateFormat.format(date)} dateTime={dateKey}>
-            <strong>{date.getDate()}</strong>
-            <span>{weekdayFormat.format(date)}</span>
-          </time>
+          <a className={styles.dayLink} href={calendarDayPath(dateKey)} onClick={event => openAgendaDay(event, dateKey)}
+            aria-label={`${fullDateFormat.format(date)} · ${t("communityHomeOpenDate")}`}>
+            <time dateTime={dateKey}>
+              <strong>{date.getDate()}</strong>
+              <span>{weekdayFormat.format(date)}</span>
+            </time>
+          </a>
         </h3>
         <CalendarEvents items={items} renderActions={renderActions} />
       </section>;
