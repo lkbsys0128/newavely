@@ -48,10 +48,13 @@ for (const [route, identity] of [["bulletin", "anonymous"], ["bulletin", "admin"
       const start = performance.now();
       const result = await fixture.render(route);
       const elapsed = performance.now() - start;
-      assert.equal(result.error, "");
-      const plain = structuredClone(result);
+      assert.equal(result.error ?? "", "");
+      const plain = structuredClone(route === "bulletin" && identity === "anonymous"
+        ? (result.publicReader ?? { title: result.bulletin.title, date: result.bulletin.event_date,
+          content: result.bulletin.content, englishSermon: false, memberSpace: false,
+          links: result.links, linksError: result.linksError }) : result);
       // Compare rendered archive labels across both the full and compact formats.
-      if (route === "bulletin") plain.history = plain.history.map(item => ({
+      if (route === "bulletin" && identity !== "anonymous") plain.history = plain.history.map(item => ({
         event_date:item.event_date, published:item.published, title:item.draft_title || item.title,
         titleEn:item.titleEn ?? (item.draft_content || item.content)?.titleEn,
       }));

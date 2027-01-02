@@ -1,6 +1,6 @@
 import { appModuleLoader } from "./load-app-module.mjs";
 
-export const publishedBulletin = { event_date: "2026-12-06", title: "Synthetic public bulletin", image_path: "", content: { sections: [] } };
+export const publishedBulletin = { event_date: "2026-12-06", title: "Synthetic public bulletin", image_path: "", version: 1, published: true, content: { sections: [] } };
 export const draftBulletin = { ...publishedBulletin, draft_content: { sections: [{ title: "Private draft" }] } };
 export const olderBulletin = { ...draftBulletin, event_date: "2026-11-29" };
 export const latestMeeting = { id: "latest", event_date: "2026-12-06", version: 1, entries: [] };
@@ -49,17 +49,24 @@ export function publicPageFixture({ role = "member", status = "active", user = t
     "@/lib/supabase/cached-public-read": {
       cachedPublicRead: (_, project) => () => project({ rpc: supabase.rpc }),
     },
+    "@/lib/supabase/public-bulletin": {
+      getAnonymousBulletin: () => load("src/lib/supabase/public-bulletin.ts").getAnonymousBulletin(),
+    },
     "@/lib/supabase/individual-access": { renderAccess: async () => access },
     "@/lib/supabase/env": { hasSupabaseEnv: () => true },
     "@/lib/supabase/request-auth": { getRequestAuth: async () => ({ ...await invoke("auth"), supabase }) },
+    "@/lib/supabase/request-session": { hasRequestSessionCookie: async () => user },
+    "@/lib/supabase/server": { createClient: async () => supabase },
     "@/lib/prayer-agent-server": { getPrayerAgentConfig: () => null },
     "@/components/bulletin-page": { BulletinPage: "bulletin-view" },
+    "@/components/public-bulletin-reader": { PublicBulletinReader: "public-bulletin-reader" },
     "@/components/prayer-meeting-page": { PrayerMeetingPage: "prayer-view" },
     "@/components/prayer-api-usage": { PrayerApiUsage: "usage-view" },
   } });
   return { calls, async render(route, params = {}) {
     const tree = await load(`src/app/${route}/page.tsx`).default({ searchParams: Promise.resolve(params) });
     const children = Array.isArray(tree.props.children) ? tree.props.children : [tree.props.children];
-    return children.find(child => child?.type === `${route}-view`).props;
+    const child = children.find(child => child?.type === `${route}-view` || child?.type === "public-bulletin-reader");
+    return child.type === "public-bulletin-reader" ? { publicReader: child.props } : child.props;
   } };
 }

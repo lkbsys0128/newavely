@@ -20,6 +20,25 @@ const rejected = () => Response.json({
   code: "refresh_token_not_found", message: "Invalid Refresh Token: Refresh Token Not Found",
 }, { status: 400, headers: { "x-supabase-api-version": "2024-01-01" } });
 
+test("the server session hint fast-path only skips requests without this project's cookies", async () => {
+  let names = [];
+  const { hasRequestSessionCookie } = appModuleLoader({ mocks: {
+    "next/headers": { cookies: async () => ({ getAll: () => names.map(name => ({ name })) }) },
+    "@/lib/supabase/env": { getSupabaseEnv: () => ({ supabaseUrl: url }) },
+  } })("src/lib/supabase/request-session.ts");
+  for (const [name, expected] of [
+    ["newavely-locale", false],
+    ["sb-other-auth-token.0", false],
+    [key, true],
+    [key + ".1", true],
+    [key + "-" + "a".repeat(32) + ".0", true],
+    [key + "-code-verifier", true],
+  ]) {
+    names = [name];
+    assert.equal(await hasRequestSessionCookie(), expected, name);
+  }
+});
+
 // Use the actual SSR cookie adapter and auth client. Only the Auth HTTP API is simulated.
 function fixture(refresh) {
   const calls = [];
