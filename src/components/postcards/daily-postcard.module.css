@@ -551,11 +551,11 @@
 .days { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 4px; padding: 0; margin: 0 0 4px; list-style: none; }
 .days li { display: grid; justify-items: center; gap: 5px; color: var(--muted); }
 .days li[aria-current] { color: var(--accent); font-weight: var(--font-weight-ui); }
-.days span {
+.days [data-day-checked] {
   display: grid; place-items: center; width: min(100%, 36px); aspect-ratio: 1;
   font-variant-numeric: tabular-nums; border-radius: 50%; border: 1px solid var(--line);
 }
-.days [aria-current] span { border-color: currentColor; }
+.days [aria-current] [data-day-checked] { border-color: currentColor; }
 .days [data-day-checked="true"] { color: var(--accent-3); background: var(--positive-surface); border-color: transparent; }
 .progress button {
   display: flex; justify-content: center; align-items: center; gap: 8px;
@@ -674,7 +674,7 @@
 .moment small { margin-top: -6px; }
 .moment .undo { justify-self: center; color: var(--muted); margin: -12px auto -10px; }
 .moment .days { font-size: var(--ui-meta-size); margin: 0; }
-.moment .days span { width: min(100%, 31px); }
+.moment .days [data-day-checked] { width: min(100%, 31px); }
 .moment .days [data-day-checked="true"] { background: var(--accent-3); color: var(--control-face); }
 .tools {
   display: flex; padding: 4px 0 8px; margin: 0 5%; border-top: 1px solid var(--line);

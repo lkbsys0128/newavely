@@ -1,5 +1,6 @@
 import type { BulletinContent, BulletinRow } from "./bulletin-content";
 
+export const sundayWorshipTime = "14:00";
 const dayMs = 86400000;
 const weekdays = "일월화수목금토";
 export function calendarDate(year: number, month: number, day: number) {
@@ -16,6 +17,15 @@ export function calendarDays(month: string) {
   const first = new Date(`${calendarMonth(month)}T00:00:00Z`);
   const start = first.getTime() - first.getUTCDay() * dayMs;
   return Array.from({ length: 42 }, (_, index) => new Date(start + index * dayMs).toISOString().slice(0, 10));
+}
+// Keyboard navigation follows the visible Sunday–Saturday calendar in UTC.
+export function bulletinCalendarKeyboardDate(day: string, key: string): string | null {
+  const date = new Date(`${day}T00:00:00Z`);
+  const offset = key === "ArrowLeft" ? -1 : key === "ArrowRight" ? 1 :
+    key === "ArrowUp" ? -7 : key === "ArrowDown" ? 7 :
+    key === "Home" ? -date.getUTCDay() : key === "End" ? 6 - date.getUTCDay() : null;
+  if (offset === null || !Number.isFinite(date.getTime())) return null;
+  return new Date(date.getTime() + offset * dayMs).toISOString().slice(0, 10);
 }
 const pacificDay = new Intl.DateTimeFormat("en-CA", {
   timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit",

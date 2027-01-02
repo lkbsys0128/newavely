@@ -100,10 +100,12 @@ function Board({ actor, roomEnabled, choice, choose, moment, finish, celebrate, 
       {days.map((day, i) => {
         const date = new Date(day + "T12:00:00Z");
         const checked = !!(week.marks & (1 << i));
-        return <li key={day} aria-current={day === today ? "date" : undefined}
-          aria-label={dateLabel.format(date) + (checked ? " " + t("challengeDone") : "")}>
-          <time dateTime={day}>{weekday.format(date)}</time>
-          <span data-day-checked={checked}>{checked ? <Check size={18} strokeWidth={2.6} aria-hidden /> : date.getUTCDate()}</span>
+        return <li key={day} aria-current={day === today ? "date" : undefined}>
+          <time dateTime={day}>
+            <span className="visually-hidden">{dateLabel.format(date)}{checked && `, ${t("communityDone")}`}</span>
+            <span aria-hidden="true">{weekday.format(date)}</span>
+          </time>
+          <span aria-hidden="true" data-day-checked={checked}>{checked ? <Check size={18} strokeWidth={2.6} aria-hidden /> : date.getUTCDate()}</span>
         </li>;
       })}
     </ol>;

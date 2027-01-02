@@ -417,7 +417,7 @@ summary.eventHeading:hover {
 
 .agendaDay {
   display: grid;
-  grid-template-columns: 48px minmax(0, 1fr);
+  grid-template-columns: max(48px, 1.75rem) minmax(0, 1fr);
   gap: 10px;
   padding-block: 4px;
   border-top: 1px solid var(--line);

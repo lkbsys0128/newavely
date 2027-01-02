@@ -74,6 +74,26 @@ async function checkBulletinImagePreview(page, lang) {
   }
 }
 
+async function checkBulletinCalendarKeyboard(page) {
+  await visit(page, "/design-preview?view=bulletin-calendar#calendar", 'button[data-date][aria-pressed="true"]');
+  const selected = page.locator('button[data-date][aria-pressed="true"]');
+  const grid = selected.locator("..");
+  const first = grid.locator('button[data-date$="-01"][data-outside="false"]');
+  await first.click();
+  const start = await selected.getAttribute("data-date");
+  const prior = new Date(new Date(start + "T00:00:00Z").getTime() - 86400000).toISOString().slice(0, 10);
+  const address = page.url();
+  await selected.press("ArrowLeft");
+  await grid.locator(`button[data-date="${prior}"][aria-pressed="true"]:focus`).waitFor();
+  assert.equal(await grid.locator('button[data-date][tabindex="0"]').count(), 1);
+  await selected.press("ArrowRight");
+  await grid.locator(`button[data-date="${start}"][aria-pressed="true"]:focus`).waitFor();
+  await page.keyboard.press("Tab");
+  assert.equal(await grid.locator("button[data-date]:focus").count(), 0);
+  assert.equal(page.url(), address);
+  console.log("Public bulletin calendar keyboard focus and month boundaries passed");
+}
+
 async function checkReader(page, mobile) {
   await visit(page, "/", guest);
   // Streamed markup may include a hidden copy. Still require exactly one visible shortcut.
@@ -1452,6 +1472,39 @@ async function checkHomeLists(page) {
   assert.equal(await expand.getAttribute("aria-expanded"), "false");
 }
 
+async function checkCalendarWidget(page, lang) {
+  const calendar = page.locator('section[aria-labelledby="home-calendar-title"]');
+  const option = page.locator("#home-options button").filter({ hasText: /^(캘린더|Calendar)$/ });
+  const toggle = async () => {
+    await page.locator('button[aria-controls="home-options"]').click();
+    await option.click();
+    await page.locator("#home-options button").filter({ hasText: /^(완료|Done)$/ }).click();
+  };
+  assert.equal(await calendar.count(), 0);
+  await toggle();
+  await calendar.waitFor();
+  await page.reload();
+  await calendar.waitFor();
+  const next = calendar.getByRole("button", { name: /^(다음 달|Next month)$/ });
+  if (lang === "ko") await next.click();
+  const day = calendar.locator("button[data-event]").filter({ hasText: /^3$/ });
+  await day.click();
+  await calendar.locator('time[datetime="2027-01-03"]').waitFor();
+  assert.match(await calendar.innerText(), /소그룹실|Small group room/);
+  assert.equal(await calendar.getByText(/뉴웨이브 주일 예배|Newave Sunday Worship/).count(), 1);
+  assert.equal(await calendar.locator("a").first().getAttribute("href"), "/calendar?date=2027-01-03#calendar-selected-date");
+  assert.ok(await day.evaluate(el => {
+    const dot = getComputedStyle(el, "::before");
+    return dot.content !== "none" && dot.opacity === "1" && parseFloat(dot.width) > 0;
+  }));
+  await next.click();
+  await calendar.locator('a[href="/calendar?date=2027-02-01#calendar-selected-date"]').first().waitFor();
+  await calendar.getByRole("button", { name: /^(오늘|Today)$/ }).click();
+  await calendar.locator('button[aria-current="date"][aria-pressed="true"]').waitFor();
+  await toggle();
+  await calendar.waitFor({ state: "detached" });
+}
+
 async function checkUpcomingDay(page, lang) {
   const path = "/design-preview?view=member-home";
   const href = "/calendar?date=2027-01-03#calendar-selected-date";
@@ -1847,6 +1900,7 @@ await withRoutingServer(async () => {
         if (mobile) await checkDestinations(page);
         await checkBulletinImagePreview(page, lang);
         await checkReader(page, mobile);
+        await checkBulletinCalendarKeyboard(page);
         await checkMediaLoading(page, mobile);
         if (mobile) {
           await checkDock(page);
@@ -1887,6 +1941,7 @@ await withRoutingServer(async () => {
         }
         await checkHomeGreeting(page, mobile);
         await checkHomeLists(page);
+        await checkCalendarWidget(page, lang);
         await checkUpcomingDay(page, lang);
         await checkAttendanceHomeWidget(page);
         await checkGuestLandscapeHelp(page);
