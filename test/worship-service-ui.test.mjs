@@ -25,13 +25,13 @@ function render(week = {}, props = {}) {
 
 test("service editors only edit slides, individual slide duties cannot open neighboring tasks", () => {
   const limited = {editor:false,overviewTeams:[],dutySteps:["sermonSlides"],editableSteps:["sermonSlides"]};
-  const one = render(limited, {task:"sermonSlides",canOpenAds:false});
-  assert.equal(one("form").length,1);
+  const one = render({...limited, materials: {sermonZip:"file"}}, {task:"sermonSlides",canOpenAds:false});
+  assert.equal(one("#prep-sermonSlides button[data-complete=false]").length,1);
   assert.equal(one("#worship-material-files").length,0);
   assert.equal(one("#prep-adSlides, #prep-ads, #prep-bulletin, a[href^='/worship/cue']").length,0);
   const team = {...limited,overviewTeams:["service"],editableSteps:["sermonSlides","adSlides"]};
-  const teamBoard = render(team,{task:"adSlides"});
-  assert.equal(teamBoard("form").length,1);
+  const teamBoard = render({...team, advertisementsConfirmed:true, materials:{adsZip:"file"}},{task:"adSlides"});
+  assert.equal(teamBoard("#prep-adSlides button[data-complete=false]").length,1);
   assert.equal(teamBoard("#worship-material-files").length,1);
   assert.equal(render(team,{task:"bulletin"})("form").length,0);
   assert.equal(render(team,{task:"ads"})("form").length,0);
@@ -59,13 +59,13 @@ test("real source failures stay visible and spreadsheet weeks retain the manual 
   assert.equal(ready("#prep-ads input[value=done]:enabled").length, 1);
 });
 test("slide completion waits for an upload and ad approval while bulletin status is read-only", () => {
-  const missing = render({}, { task: "adSlides" });
-  assert.equal(missing("form input[type=radio]:disabled").val(), "done");
-  assert.equal(missing("form input[type=radio]:disabled").length, 1);
-  assert.match(missing("body").text(), /wwSlideFileRequired/);
+  const missing = render({advertisementsConfirmed:true}, { task: "adSlides" });
+  assert.equal(missing("#prep-adSlides [data-complete]").length, 0);
+  assert.match(missing("#prep-adSlides").text(), /wwSlideFileRequired.*wwSlideRecheck/);
   const uploaded = render({ materials: { ...pending, adsZip: "file" } }, { task: "adSlides" });
   assert.match(uploaded("body").text(), /wwSlideFileUploaded.*wwAfterApproval/);
-  assert.equal(uploaded("form input[type=radio]:disabled").val(), "done");
+  assert.equal(uploaded("#prep-adSlides [data-complete]").length, 0);
+  assert.equal(uploaded("#prep-adSlides a").attr("href"), "/worship/announcements?date=" + day);
 
   const bulletin = render({ bulletin: "draft" }, { task: "bulletin" });
   assert.equal(bulletin("#prep-bulletin form, #prep-bulletin a, button[aria-controls='prep-bulletin']").length, 0);
@@ -76,6 +76,29 @@ test("slide completion waits for an upload and ad approval while bulletin status
   assert.match($("#prep-ads").text(), /wwApproved.*메모 예시/);
   assert.equal($("form, select").length, 0);
   assert.doesNotMatch($("body").text(), /wwServiceAdsHint|wwNoNote/);
+});
+
+test("both slide panels offer a single review action and preserve existing handoff information", () => {
+  for (const task of ["sermonSlides", "adSlides"]) {
+    const row = "#prep-" + task;
+    const record = { state: "done", basis: "one", assignee: "담당자", note: "확인할 부분", revision: 4, at: day };
+    const ready = { advertisementsConfirmed: true, materials: { adsZip: "file", sermonZip: "file" },
+      links: { [task]: "/folder" }, tasks: { [task]: record }, basis: { [task]: "one" } };
+    const done = render(ready, {task});
+    assert.equal(done(row + " button").text(), "wwSlideUndo");
+    assert.equal(done(row + " a").attr("href"), "/folder");
+    assert.equal(done(row + " form," + row + " time").length, 0);
+    assert.match(done(row).text(), /확인할 부분/);
+    assert.match(done("button[aria-controls=prep-" + task + "]").text(), /담당자/);
+    const changed = render({ ...ready, basis: { [task]: "two" } }, {task});
+    assert.match(changed(row).text(), /wwSlideChanged/);
+    assert.equal(changed(row + " button").text(), "wwSlideReviewed");
+    const read = render({ ...ready, editor: false }, {task});
+    assert.equal(read(row + " button").length, 0);
+    assert.equal(read(row + " a").length, 1);
+    const failed = render({ ...ready, materials: { ...ready.materials, driveError: true } }, {task});
+    assert.equal(failed(row + " [data-complete]").length, 0);
+  }
 });
 
 test("service progress counts only reviewed uploads and actual confirmations and publications", () => {

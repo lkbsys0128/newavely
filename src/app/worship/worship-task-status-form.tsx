@@ -3,20 +3,17 @@
 import { useId } from "react";
 import { useLanguage } from "@/components/language-provider";
 import type { MessageKey } from "@/lib/i18n";
-import { slideReviewLabels } from "@/lib/worship-progress";
 import { stateLabels, states, type Update } from "@/lib/weekly-worship";
 import css from "./worship.module.css";
 
 export function WorshipTaskStatusForm({
-  draft, day, busy, blocked, verified, slide, automatic, needsDateConfirmation, error,
+  draft, day, busy, verified, automatic, needsDateConfirmation, error,
   onChange, onVerify, onClose, onSave,
 }: {
   draft: Update;
   day: string;
   busy: boolean;
-  blocked: boolean;
   verified: boolean;
-  slide: boolean;
   automatic: boolean;
   needsDateConfirmation: boolean;
   error?: MessageKey;
@@ -27,20 +24,20 @@ export function WorshipTaskStatusForm({
 }) {
   const { t } = useLanguage();
   const statusGroup = useId();
-  const confirm = needsDateConfirmation && draft.state === "done" && !blocked;
-  const saveDisabled = busy || (draft.state === "done" && blocked) || (confirm && !verified);
+  const confirm = needsDateConfirmation && draft.state === "done";
+  const saveDisabled = busy || (confirm && !verified);
 
   return <form onSubmit={event => {
     event.preventDefault();
     if (!saveDisabled) onSave();
   }}>
     <fieldset disabled={busy}>
-      <legend>{t(automatic ? "wwReady" : slide ? "wwSlideReviewStatus" : "wwStatus")}</legend>
+      <legend>{t(automatic ? "wwReady" : "wwStatus")}</legend>
       {!automatic && <div className={css.statusChoices}>
         {states.map(value => <label key={value} className={css.statusChoice}>
           <input type="radio" name={statusGroup} value={value} checked={draft.state === value}
-            disabled={value === "done" && blocked} onChange={() => onChange({ ...draft, state: value })} />
-          {t((slide ? slideReviewLabels : stateLabels)[value])}
+            onChange={() => onChange({ ...draft, state: value })} />
+          {t(stateLabels[value])}
         </label>)}
       </div>}
       {confirm && <label className={css.check}>

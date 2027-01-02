@@ -175,7 +175,7 @@ const guides = {
   service: guide("예배운영팀", "Service team",
     ["가사 순서 보기", "곡을 눌러 가사가 나오는 순서와 반복 횟수를 확인하세요. 다시 누르면 접혀요.", "Lyrics order", "Select a song to see the lyric sequence and repeats. Select it again to collapse."],
     ["가사 다운로드", "한 곡은 ‘TXT’, 가사가 있는 곡 전체는 ‘전체 다운로드 (ZIP)’으로 받으세요. 파일에 반복 순서도 반영돼요.", "Download lyrics", "Choose TXT for one song or Download all (ZIP) for every song with lyrics. Files include repeated sections."],
-    ["예배 자료", "광고를 눌러 내용을 확인하세요. 슬라이드와 주보를 펼치면 자료와 인계 메모를 볼 수 있어요.", "Materials", "Select announcements to review them. Expand the slides or bulletin to see materials and handoff notes."]),
+    ["예배 자료", "슬라이드를 펼쳐 파일과 인계 메모를 확인하세요. 광고와 주보는 열람 권한이 있으면 항목을 눌러 바로 열 수 있어요.", "Materials", "Expand a slide task to check files and handoff notes. Open announcements and the bulletin directly when you have access."]),
   sync: guide("주보 동기화", "Bulletin sync",
     ["변경점 검토", "주일이 맞는지 확인하고 설교, 찬양, 광고를 주보 초안과 비교하세요.", "Review", "Check the date and compare the sermon, songs and announcements with the draft."],
     ["초안 반영", "유지할 내용과 바꿀 내용을 선택하세요. 초안에 적용한 뒤에는 게시 전 다시 확인하세요.", "Apply", "Choose what to keep or update. Review the draft before publishing."]),
@@ -233,6 +233,9 @@ const prayerTip: Tip = ["대표기도", "예배 준비와 큐시트에는 대표
 const statusTip: Tip = ["상태 변경", "업무를 펼쳐 진행 상태를 고르고 ‘상태 저장’을 누르세요. 담당자와 인계 메모도 남길 수 있어요.",
   "Change status", "Expand a task, choose a status and save. You can also add an assignee and handoff note."];
 
+const slideTip: Tip = ["상태 변경", "슬라이드 파일을 검토한 뒤 ‘검토 완료’를 누르세요. 잘못 눌렀다면 다시 펼쳐 ‘완료 취소’를 누르세요.",
+  "Review status", "After checking the file, select Review complete. Reopen the task and select Undo review if needed."];
+
 function serviceTask(task: string | null, edit: boolean) {
   const title = task === "sermonSlides" ? ["설교 슬라이드", "Sermon slides"] :
     task === "adSlides" ? ["광고 슬라이드", "Announcement slides"] :
@@ -243,15 +246,16 @@ function serviceTask(task: string | null, edit: boolean) {
     return guide("예배운영팀", "Service team",
       ["찬양 가사", "곡을 눌러 순서와 반복 횟수를 확인하세요. 한 곡은 ‘TXT’, 가사가 있는 곡 전체는 ‘전체 다운로드 (ZIP)’으로 받으세요.", "Song lyrics", "Select a song to check the order and repeats. Choose TXT for one song or Download all (ZIP) for every song with lyrics."],
       prayerTip,
-      statusTip);
+      slideTip);
   }
   const topic = guide(title[0], title[1],
     task === "ads" ? ["확정 순서", "광고가 확정되면 광고 슬라이드와 주보를 완료할 수 있어요.", "Approval", "Announcement approval unlocks completion of the announcement slides and bulletin."] :
+    task === "bulletin" ? ["주보 열기", "열람 권한이 있으면 주보를 눌러 해당 주일의 주보를 여세요.", "Open bulletin", "If you have access, select the bulletin to open the issue for that Sunday."] :
     ["준비 상태", "해당 주일의 업무를 펼쳐 담당자와 준비 상태, 인계 메모를 확인하세요.", "Status", "Expand the task for the selected Sunday to check its owner, status and handoff notes."],
     task === "ads" ? ["주간 광고", "주간 광고를 열어 순서와 확정 여부를 확인하세요.", "Announcements", "Open weekly announcements to check the order and approval status."] :
     task === "bulletin" ? ["주보 확인", "초안과 게시 상태를 구분하세요. 동기화한 내용은 초안에서 먼저 확인해요.", "Check the bulletin", "Check whether the bulletin is a draft or published. Review synced content in the draft."] :
     ["슬라이드 확인", "원본이 연결돼 있으면 열어 설교 또는 확정된 광고와 대조하세요.", "Review slides", "Open the linked file when available and check it against the sermon or approved announcements."]);
-  return edit && task !== "ads" ? withTip(topic, statusTip) : topic;
+  return edit && (task === "sermonSlides" || task === "adSlides") ? withTip(topic, slideTip) : topic;
 }
 
 type Query = Pick<URLSearchParams, "get" | "has">;

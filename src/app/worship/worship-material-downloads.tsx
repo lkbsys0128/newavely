@@ -39,7 +39,6 @@ export function WorshipMaterialDownloads({ week, songExports, previewSongs, stud
       <div className={css.detail}>
         <h3>{t("worshipMaterialSermon")}</h3>
         <p data-ready={approvedSermon}>{t(approvedSermon ? "wwSlideReviewed" : sermonFile)}</p>
-        {!approvedSermon && sermonFile === "wwSlideFileUploaded" && <p>{t("wwSlideReviewPending")}</p>}
       </div>
       {sermonDrive && <a className={css.action} href={sermonDrive} target="_blank" rel="noopener noreferrer"
         aria-label={t("worshipMaterialSermon") + " · " + t("worshipMaterialDrive")}>
@@ -57,7 +56,6 @@ export function WorshipMaterialDownloads({ week, songExports, previewSongs, stud
       <div className={css.detail}>
         <h3>{t("wwAdSlides")}</h3>
         <p data-ready={approvedAds}>{t(!confirmed ? "worshipMaterialAwaitingAds" : approvedAds ? "wwSlideReviewed" : adsFile)}</p>
-        {confirmed && !approvedAds && adsFile === "wwSlideFileUploaded" && <p>{t("wwSlideReviewPending")}</p>}
       </div>
       <div className={css.actions}>
         {adsDrive && <a className={css.action} href={adsDrive} target="_blank" rel="noopener noreferrer"

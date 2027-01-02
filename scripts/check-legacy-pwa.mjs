@@ -184,6 +184,13 @@ export async function checkLegacyPwa(browser, origin = base) {
     await checkWidths(".prayer-sharing-toggle", 80, 80);
     await page.locator(".prayer-sharing-toggle").tap();
     assert.equal(await page.locator(".prayer-sharing-toggle").getAttribute("aria-expanded"), "true");
+    const sharingInset = await page.locator(".prayer-sharing-panel > p").first().evaluate(text => {
+      const row = text.closest(".prayer-worship-row");
+      const line = getComputedStyle(row, "::before");
+      return text.getBoundingClientRect().left - row.getBoundingClientRect().left
+        - parseFloat(line.left) - parseFloat(line.borderLeftWidth);
+    });
+    assert.ok(sharingInset >= 12, "Prayer sharing notice overlaps the vertical program line");
 
     await open(preview + "prayer-reader&edit=1&state=edit", ".prayer-add-row");
     await page.locator(".prayer-row-summary").filter({ hasText: "주님의 사랑" }).first().tap();
