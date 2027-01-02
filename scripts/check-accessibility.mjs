@@ -34,7 +34,7 @@ const allRoutes = [
   "/design-preview?view=pastoral", "/design-preview?view=calendar#calendar-list",
   "/design-preview?view=new-family&state=registered-assignment", "/design-preview?view=new-family&state=registered-assigned",
   "/week-preview?day=thu", "/week-preview?day=fri",
-  "/worship/preview", "/worship/preview?cue=1&first=1", "/worship/preview/announcements",
+  "/worship/preview", "/worship/preview?view=shared&first=1", "/worship/preview?cue=1&first=1", "/worship/preview/announcements",
   "/worship/preview?task=script&view=editor", "/worship/preview?team=music&view=team",
 ];
 
@@ -380,6 +380,8 @@ async function checkLargeTextLayout(browser) {
       [303, "visits", 'main [role="group"]:has(> table)'],
       [303, "pastoral", "main ol li time"],
       [303, "/worship/preview?cue=1&mine=host", 'nav[aria-label="My cues"] small'],
+      [303, "/worship/preview", "a[data-cue-primary]"],
+      [303, "/worship/preview?view=shared&first=1", "a[data-cue-primary]"],
       [320, "bulletin-december", ".web-bulletin-reader-nav[data-section-tabs] > button"],
       [320, "members&state=participation", ".member-filter-search input"],
       [320, "prayer&edit=1", ".prayer-heading.editor-toolbar"],
@@ -888,6 +890,26 @@ try {
       // The server-rendered title is visible before its client controls are ready.
       const titleHelp = page.locator('main :is(h1 button, h1 + button)[aria-controls="page-help"]');
       if (await titleHelp.count()) await titleHelp.and(page.locator(":enabled")).first().waitFor({ state: "attached" });
+      if (path === "/worship/preview" || path === "/worship/preview?view=shared&first=1") {
+        const cue = page.locator("a[data-cue-primary]");
+        await cue.waitFor({ state: "visible" });
+        const aligned = await cue.evaluate(link => {
+          const heading = link.closest("main").querySelector("h1");
+          const rect = link.getBoundingClientRect(), title = heading.getBoundingClientRect();
+          return rect.height >= 44 && Math.abs(rect.left - title.left) <= 2 &&
+            rect.right <= document.documentElement.clientWidth + 1 &&
+            link.scrollWidth <= link.clientWidth + 1 &&
+            getComputedStyle(link).backgroundColor !== "rgba(0, 0, 0, 0)" &&
+            new URL(link.href).searchParams.get("cue") === "1";
+        });
+        if (!aligned) throw new Error("Cue sheet must be a visible, aligned primary link with a 44px target");
+        await page.keyboard.press("Tab");
+        await cue.focus();
+        if (!await cue.evaluate(link => getComputedStyle(link).outlineStyle !== "none")) {
+          throw new Error("Cue sheet must retain visible keyboard focus");
+        }
+        await cue.blur();
+      }
       if (path.startsWith("/design-preview?view=new-family&state=registered-")) {
         await page.locator(".new-family-open-applicant").first().click();
         const card = page.locator(".new-family-management-modal .new-family-conversion-form");

@@ -272,7 +272,7 @@ export default async function Preview({ searchParams }: { searchParams: Promise<
   } : undefined;
   return <main className="main-content"><PreviewContext worship />
     <WorshipBoard key={`${day}:${team ?? ""}:${task ?? ""}`} initial={week} current={current} tips={tips}
-      team={team} task={task} musicPlan={musicPlan} songExports={songExports} previewSongs={songExports ? exampleSongs : undefined}
+      team={team} task={task} teamRoster={team && !task ? ["김예시", "박가명", "이가온", "최하람"] : undefined} musicPlan={musicPlan} songExports={songExports} previewSongs={songExports ? exampleSongs : undefined}
       prayer={week.canBulletin ? { initial: { name: params.draft === "1" ? "" : rosterPrayer ? "김예시" : "이하람", rotation: "" }, canPublish: !!week.canManageOpening } : undefined}
       preview={notices} previewParams={previewParams} scriptSample={scriptSample ?? undefined}
       permittedTeams={assignedTeam ? [assignedTeam] : undefined} />

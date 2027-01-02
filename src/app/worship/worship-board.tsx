@@ -43,6 +43,7 @@ import type { Slot } from "@/lib/worship-duties";
 import { PrayerPrepLink } from "@/components/prayer-prep-link";
 import { PrayerEditor } from "./prayer-assignment";
 import type { PrayerAssignment } from "./prayer-actions";
+import { MinistryTeamRoster } from "./ministry-team-roster";
 import { DutyManager } from "./duty-manager";
 
 const serviceIcons: Partial<Record<Step, typeof Megaphone>> = { ads: Megaphone, sermonSlides: Presentation, adSlides: GalleryHorizontalEnd, bulletin: Newspaper };
@@ -55,6 +56,7 @@ type BoardProps = {
   initial: Week;
   tips?: React.ReactNode;
   roster?: Slot[] | null;
+  teamRoster?: string[] | null;
   prayer?: { initial: PrayerAssignment | null; canPublish: boolean };
   current: string;
   team?: WorshipTeam;
@@ -81,7 +83,7 @@ function taskFields(week: Week, key: Step) {
   return value;
 }
 
-export function WorshipBoard({ initial, current, tips, roster, prayer, team, task, musicPlan, songExports, previewSongs,
+export function WorshipBoard({ initial, current, tips, roster, teamRoster, prayer, team, task, musicPlan, songExports, previewSongs,
   preview, previewParams, scriptSample, permittedTeams, canDiagnose = false, slidePreview = false, canSyncBulletin = false, canOpenAds = false }: BoardProps) {
   const { locale, t } = useLanguage();
   const [savedTask, setSavedTask] = useState<Step>();
@@ -421,6 +423,7 @@ export function WorshipBoard({ initial, current, tips, roster, prayer, team, tas
   </label>;
   const heading = team ? worshipTeams[team].title : task ? (task === "script" ? "wwScriptText" : labels[task][0]) : "wwProgressTitle";
   const localEdit = hostPage ? scriptEditor && isCurrent : team ? shownTasks.some(assigned) : task ? assigned(task) : !!week.editableSteps?.length;
+  const teamNames = team && !task && teamRoster !== undefined && <MinistryTeamRoster names={teamRoster} />;
   const helpEditable = team === "music" ? canEditSetlist : localEdit || (editor && (!hostPage || isCurrent));
   return <div className={`${css.board} ${dashboard ? css.dashboard : ""}`} lang={locale}
     data-team={team} data-with-songs={service && songExports ? true : undefined} data-with-materials={showMaterialDownloads ? true : undefined}
@@ -454,8 +457,10 @@ export function WorshipBoard({ initial, current, tips, roster, prayer, team, tas
       </div>
       <div className={css.workspaceMeta}>
         {(!week.overviewTeams || availableTeams.length > 0) && (dashboard || service || (!task && team === "music")) &&
-          <Link href={cueHref(day, previewParams)} prefetch={false} onNavigate={beforeNavigate}>
-            {teamMasthead ? <ListMusic size={18} aria-hidden /> : <Clock3 size={16} aria-hidden />}{t("cueTitle")}
+          <Link data-cue-primary={dashboard || undefined} href={cueHref(day, previewParams)} prefetch={false} onNavigate={beforeNavigate}>
+            {teamMasthead ? <ListMusic size={18} aria-hidden /> : <Clock3 size={dashboard ? 18 : 16} aria-hidden />}
+            <span>{t("cueTitle")}</span>
+            {dashboard && <ChevronRight size={18} aria-hidden />}
           </Link>}
         {team === "music" && availableTeams.includes("music") &&
           <Link href={preview ? worshipHref({team}, day, {...previewParams,view:"space"}) : ministryTeamHref(team, day)}
@@ -512,6 +517,7 @@ export function WorshipBoard({ initial, current, tips, roster, prayer, team, tas
       {error && (!open || (hostPage && !scriptEditor)) && <p role="alert">{t(error)}</p>}
     </header>
 
+    {!showMaterialDownloads && teamNames}
     {showMaterialDownloads && <WorshipMaterialDownloads week={week} songExports={songExports}
       previewSongs={preview ? previewSongs : undefined} studioHref={studioHref}
       hasAdsReviewRow={directAds && !!adsPage && shownTasks.includes("ads")}
@@ -571,7 +577,7 @@ export function WorshipBoard({ initial, current, tips, roster, prayer, team, tas
         </fieldset>
       </form> : null}
     </section>}
-    {!hostPage && shownTasks.length > 0 && <section className={css.section}>
+    {!hostPage && shownTasks.length > 0 && <section data-worship-tasks className={css.section}>
       <div className={css.teamSectionHeading}>
         <h2>{t(service ? "wwServiceTasks" : team ? "wwTeamTasks" : "wwTaskDetails")}</h2>
         {team && <small>{service ? <b>{teamDone}</b> : teamDone} / {shownTasks.length} {t("wwDone")}</small>}
@@ -704,6 +710,7 @@ export function WorshipBoard({ initial, current, tips, roster, prayer, team, tas
       })}
     </section>}
 
+    {showMaterialDownloads && teamNames}
     {dashboard && <details className={css.prepSources}>
       <summary>{t("wwPrepSources")}</summary>
       {sources}

@@ -26,6 +26,10 @@ const planInput = z.object({
     flow: z.string().trim().max(worshipFlowLimit),
     scoreUrl: link,
     referenceUrl: link,
+    listen: z.union([
+      z.object({ artist: z.string().trim().max(80).refine(v => !/[\p{Cc}]/u.test(v)) }).strict(),
+      z.object({ videoId: z.string().regex(/^[\w-]{11}$/) }).strict(),
+    ]).optional(),
     partLyrics: partLyrics.optional(),
     segue: z.literal(true).optional(),
   }).strict()).max(worshipSongLimit),
@@ -73,6 +77,7 @@ export async function saveWorshipMusicPlan(input: unknown): Promise<MusicResult>
     const bulletinNotice = "error" in sync || sync.view.conflicts.length
       ? "worshipMusicBulletinReview" : sync.view.updated ? "worshipMusicBulletinUpdated" : undefined;
     revalidatePath("/worship");
+    if (plan.ready) { revalidatePath("/praise"); revalidatePath("/bulletin"); }
     return { plan: data as WorshipMusicPlan, bulletinNotice };
   } catch {
     return { error: "worshipMusicError" };
