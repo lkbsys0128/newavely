@@ -816,13 +816,24 @@ a.workspaceLink:hover { background: var(--interaction-hover); }
     .rowAction { gap: 4px; max-width: 7rem; }
     .progressState { padding-inline: 6px; }
   }
-  .adsHint {
+  .taskNote {
     margin: -6px 0 0;
     padding: 0 12px 16px;
     color: var(--secondary-ink);
     font-size: .8125rem;
     line-height: 1.6;
     white-space: pre-wrap;
+  }
+  @media (max-width: 560px) {
+    :global(html:is([data-text-size="larger"], [data-text-size="largest"])) & .row {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 8px;
+      .taskIcon { display: none; }
+      .detail { grid-column: 1 / -1; }
+      .rowAction { display: contents; }
+      .progressState { grid-area: 2 / 1; justify-self: start; text-align: start; }
+      .rowAction > svg { grid-area: 2 / 2; }
+    }
   }
   .taskPanel { padding: 12px 12px 20px; margin: 0; background: transparent; }
   .taskPanel .source { margin-bottom: 12px; }
@@ -987,7 +998,6 @@ a.workspaceLink:hover { background: var(--interaction-hover); }
 .scriptPhaseBody[hidden] { display:none; }
 
 .sourceDate { flex-basis:100%; display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; font-variant-numeric:tabular-nums; }
-.sourcePublication { font-weight:var(--font-weight-ui); color:var(--interaction-ink); }
 .shortcutSection h2 { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
 .shortcutSection h2 small { color:var(--muted); font-size:.75rem; font-weight:normal; }
 .shortcutSection .workspaceLink { min-height:56px; }

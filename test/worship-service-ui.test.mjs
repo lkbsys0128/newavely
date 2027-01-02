@@ -45,7 +45,7 @@ test("a managed draft opens weekly announcements directly without a false source
   assert.match($("#prep-ads").text(), /wwServiceAdsHint/);
   assert.doesNotMatch($("body").text(), /wwPartial|wwAdsSheetUnavailable|wwNoNote/);
   assert.equal($("button[aria-controls=prep-ads],form").length, 0);
-  assert.equal($("button[aria-controls^=prep-]").length, 3);
+  assert.equal($("button[aria-controls^=prep-]").length, 2);
 });
 test("real source failures stay visible and spreadsheet weeks retain the manual workflow", () => {
   const $ = render({ materials: { ...pending, driveError: true, docsError: true } });
@@ -68,8 +68,8 @@ test("slide completion waits for an upload and ad approval while bulletin status
   assert.equal(uploaded("form input[type=radio]:disabled").val(), "done");
 
   const bulletin = render({ bulletin: "draft" }, { task: "bulletin" });
-  assert.equal(bulletin("#prep-bulletin form").length, 0);
-  assert.match(bulletin('button[aria-controls="prep-bulletin"]').text(), /wwBulletinDraftPending/);
+  assert.equal(bulletin("#prep-bulletin form, #prep-bulletin a, button[aria-controls='prep-bulletin']").length, 0);
+  assert.match(bulletin("#prep-bulletin").text(), /wwAdsWaiting.*bulletinDraft/);
   const ads = { state: "done", note: "메모 예시", assignee: "예시", at: day };
   const $ = render({ editor: false, advertisementsConfirmed: true, tasks: { ads }, materials: {} },
     { permittedTeams: ["service"], task: "sermonSlides" });
@@ -93,7 +93,25 @@ test("service progress counts only reviewed uploads and actual confirmations and
   const approved = render({ tasks, basis, bulletin: "published", advertisementsConfirmed: true,
     materials: { managedAds: true, sermonZip: "file" } });
   assert.equal(approved('[role="progressbar"]').attr("aria-valuenow"), "3");
-  assert.match(approved('button[aria-controls="prep-bulletin"]').text(), /wwPublished/);
+  assert.match(approved("#prep-bulletin").text(), /wwPublished/);
+});
+
+test("the bulletin row opens the dated issue once and keeps missing issues out of the latest reader", () => {
+  const props = { task: "bulletin", canSyncBulletin: true };
+  const links = { bulletin: "/bulletin?date=" + day };
+  const week = { links, advertisementsConfirmed: true, checked: day };
+  for (const bulletin of ["draft", "published"]) {
+    const $ = render({ ...week, bulletin }, props);
+    assert.equal($("#prep-bulletin a").length, 1);
+    assert.equal($("#prep-bulletin a").attr("href"), links.bulletin);
+    assert.equal($("#prep-bulletin").text(), "wwBulletin" + (bulletin === "draft" ? "bulletinDraft" : "wwPublished"));
+    assert.equal($("#prep-bulletin time, #prep-bulletin button, #prep-bulletin [target]").length, 0);
+  }
+  const missing = render(week, props);
+  assert.equal(missing("#prep-bulletin a").attr("href"), links.bulletin + "&worshipSync=1#worship-bulletin-sync");
+  assert.equal(render(week, { task: "bulletin" })("#prep-bulletin a").length, 0);
+  const preview = render({ ...week, bulletin: "draft" }, { ...props, preview: [] });
+  assert.equal(preview("#prep-bulletin a").attr("href"), "/worship/preview/bulletin-sync");
 });
 
 test("announcement navigation respects the workspace permission and preview scope", () => {
