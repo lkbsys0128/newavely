@@ -203,6 +203,16 @@
   }
 }
 
+/* Leave room for the fixed January waterfront and the gesture inset. */
+@media screen and (orientation: landscape) and (max-height: 380px) {
+  @container (min-width: 490px) {
+    :global(html[data-new-year="dawn"]) .banner[data-member] .landscape {
+      align-content: start;
+      padding-block-start: 12px;
+    }
+  }
+}
+
 /* The guest heading now precedes the artwork. Keep the verse above the fixed scenery. */
 @media screen and (orientation: landscape) and (max-height: 600px) {
   .banner:not([data-member]) { margin-block-start: 0; }
