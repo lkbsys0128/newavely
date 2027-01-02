@@ -1538,6 +1538,8 @@ async function checkHomeGreeting(page, mobile) {
   const path = "/design-preview?view=member-home";
   const today = 'header h1 time[datetime="' + date + '"]';
   await visit(page, path, today);
+  const visibleDate = page.locator(today + ' span[aria-hidden="true"]:visible');
+  const fullDate = mobile ? "2026년 12월 31일 목요일" : "Friday, January 1, 2027";
   const check = async theme => {
     const scene = theme === "light" ? "dawn" : "eve";
     await at(page, path, 'html[data-theme="' + theme + '"] ' + today);
@@ -1549,7 +1551,8 @@ async function checkHomeGreeting(page, mobile) {
     assert.match(await verse.innerText(), theme === "light" ? /이사야|Isaiah/ : /사무엘상|1 Samuel/);
     const art = await banner.locator(":scope > div").evaluate(el => getComputedStyle(el).backgroundImage);
     assert.ok(art.includes("/new-year/" + scene + ".webp"), art);
-    assert.deepEqual(await page.locator(today + " span:visible").allTextContents(),
+    assert.equal(await page.getByRole("heading", { level: 1, name: fullDate, exact: true }).count(), 1);
+    assert.deepEqual(await visibleDate.allTextContents(),
       mobile ? ["12월 31일", "목요일"] : ["Jan 1", "Friday"]);
   };
   await check(initial);
@@ -1582,7 +1585,7 @@ async function checkHomeGreeting(page, mobile) {
   await page.reload();
   await at(page, path, 'html[data-new-year="none"] ' + today);
   await checkBrandMark(logo);
-  assert.deepEqual(await page.locator(today + " span:visible").allTextContents(),
+  assert.deepEqual(await visibleDate.allTextContents(),
     mobile ? ["12.31", "목요일"] : ["01.01", "Friday"]);
 }
 

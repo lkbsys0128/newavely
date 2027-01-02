@@ -212,9 +212,10 @@ test("member home puts linked news directly below the bulletin and before events
     ], ...props,
   })));
   const home = render();
-  const dateParts = $ => $("h1 time span").map((_, el) => $(el).text()).get();
+  const dateParts = $ => $('h1 time span[aria-hidden="true"]').map((_, el) => $(el).text()).get();
   assert.deepEqual(dateParts(home), ["12.25", "12월 25일", "금요일"]);
-  assert.equal(home("h1 time").attr("aria-label"), "2026년 12월 25일 금요일");
+  assert.equal(home("h1 time[aria-label]").length, 0);
+  assert.equal(home("h1 time .visually-hidden").text(), "2026년 12월 25일 금요일");
   assert.equal(home('header button[aria-controls="home-options"]').attr("aria-label"), translate("ko", "homeCustomize"));
   const newYear = render({ today: "2027-01-01" });
   assert.equal(newYear('a[href="/bulletin"]').attr("data-month"), "12");
@@ -222,7 +223,7 @@ test("member home puts linked news directly below the bulletin and before events
   assert.equal(january('a[href="/bulletin"]').attr("data-month"), "01");
   assert.equal(newYear("header time").length, 1);
   assert.deepEqual(dateParts(newYear), ["01.01", "1월 1일", "금요일"]);
-  assert.deepEqual(newYear("h1").nextAll().find("span").map((_, el) => newYear(el).text()).get(),
+  assert.deepEqual(newYear("h1").parent().nextAll().find("span").map((_, el) => newYear(el).text()).get(),
     ["누가복음 2장 11절", "마태복음 28장 6절", "사무엘상 7장 12절", "이사야 43장 19절"]);
   assert.equal(newYear("h1 time").attr("datetime"), "2027-01-01");
   assert.equal(home('a[href="/bulletin"] time').attr("datetime"), "2026-12-27");
@@ -314,7 +315,7 @@ test("member home puts linked news directly below the bulletin and before events
   assert.equal(nextMonth('time[aria-current="date"]').length, 0);
   assert.match(render({ today: event.date, events: [event] })("#home-events time").text(), /Today/);
   assert.deepEqual(dateParts(en), ["12.25", "Dec 25", "Friday"]);
-  assert.equal(en("h1 time").attr("aria-label"), "Friday, December 25, 2026");
+  assert.equal(en("h1 time .visually-hidden").text(), "Friday, December 25, 2026");
   assert.equal(en('a[href^="/bulletin#news?"] time').text(), "Due today");
   assert.equal(en('a[href="/bulletin"] h2').text(), "Light");
   const empty = render({ edition: null, editionState: "empty", announcements: [] });
